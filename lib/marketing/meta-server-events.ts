@@ -64,6 +64,59 @@ function readFbpCookie(): string | null {
   }
 }
 
+// This site is served over IPv4 only (no AAAA record on the Vercel domain), so the IP the
+// Conversions API route sees in the request headers is always the visitor's IPv4 -- while a
+// dual-stack visitor's browser reaches Meta's pixel over IPv6. Meta then flags the server events
+// ("Uppdatera till IPv6") and matches them worse. So the browser asks an IPv6-only endpoint for its
+// own IPv6 address and hands it to the route. IPv4-only visitors simply fail this lookup and keep
+// the header IP. Only ever runs after marketing consent (callers are consent-gated), once per tab
+// session, and the answer is cached in sessionStorage.
+const IP6_STORAGE_KEY = "jawhara_ip6";
+const IP6_LOOKUP_URL = "https://api6.ipify.org?format=json";
+const IP6_WAIT_MS = 1500;
+let ipv6Promise: Promise<string | null> | null = null;
+
+function looksLikeIpv6(v: unknown): v is string {
+  return typeof v === "string" && v.length <= 45 && v.includes(":") && /^[0-9a-fA-F:.]+$/.test(v);
+}
+
+function clientIpv6(): Promise<string | null> {
+  if (ipv6Promise) return ipv6Promise;
+  try {
+    const cached = sessionStorage.getItem(IP6_STORAGE_KEY);
+    if (cached !== null) return (ipv6Promise = Promise.resolve(looksLikeIpv6(cached) ? cached : null));
+  } catch {
+    // storage unavailable -- look it up below
+  }
+  ipv6Promise = (async () => {
+    let ip: string | null = null;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(IP6_LOOKUP_URL, { signal: controller.signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
+      clearTimeout(timer);
+      if (res.ok) {
+        const data = await res.json();
+        if (looksLikeIpv6(data?.ip)) ip = data.ip;
+      }
+    } catch {
+      // no IPv6 connectivity (the common IPv4-only case), blocked or timed out
+    }
+    try {
+      sessionStorage.setItem(IP6_STORAGE_KEY, ip ?? "");
+    } catch {
+      // ignore
+    }
+    return ip;
+  })();
+  return ipv6Promise;
+}
+
+/** The visitor's IPv6, waiting at most IP6_WAIT_MS for the first lookup of the session. */
+function clientIpv6Bounded(): Promise<string | null> {
+  return Promise.race([clientIpv6(), new Promise<null>((resolve) => setTimeout(() => resolve(null), IP6_WAIT_MS))]);
+}
+
 function post(body: string): void {
   const url = "/api/meta/event";
   try {
@@ -77,19 +130,27 @@ function post(body: string): void {
 export function sendMetaServerEvent(eventName: string, eventId: string, customData: Record<string, unknown> = {}): void {
   if (typeof window === "undefined" || getConsent() !== "accepted") return;
 
+  // Captured now: the page may navigate before the IPv6 lookup below finishes.
+  const sourceUrl = window.location.href;
+  // Start the lookup right away so it runs alongside the _fbp wait below.
+  const ip6 = clientIpv6Bounded();
+
   const send = () => {
     const tracking = getClientTracking();
-    post(
-      JSON.stringify({
-        event_name: eventName,
-        event_id: eventId,
-        event_source_url: window.location.href,
-        custom_data: customData,
-        fbp: tracking.fbp,
-        fbc: tracking.fbc,
-        external_id: getVisitorId(),
-        em: getHashedEmail(),
-      })
+    void ip6.then((clientIp) =>
+      post(
+        JSON.stringify({
+          event_name: eventName,
+          event_id: eventId,
+          event_source_url: sourceUrl,
+          custom_data: customData,
+          fbp: tracking.fbp,
+          fbc: tracking.fbc,
+          external_id: getVisitorId(),
+          em: getHashedEmail(),
+          client_ip: clientIp,
+        })
+      )
     );
   };
 
