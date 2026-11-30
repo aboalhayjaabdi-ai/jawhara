@@ -1,5 +1,5 @@
 /**
- * Black Week campaign (was Black Month; the code names and the /black-month URL are kept so links
+ * Black Friday campaign (was Black Month; the code names and the /black-month URL are kept so links
  * and ads keep working) -- the ONE place campaign-specific copy and switches live.
  *
  * Turning the campaign off later:
@@ -22,38 +22,38 @@
  */
 export const BLACK_MONTH = {
   active: true,
-  name: "Black Week",
+  name: "Black Friday",
   path: "/black-month",
   collectionHandle: "black-month",
 
   /** Product-card / product-page label for products with a compare-at price (replaces "Rea"). */
-  saleLabel: "Black Week",
+  saleLabel: "Black Friday",
 
-  announcements: ["BLACK WEEK – UPPTÄCK VÅRA ERBJUDANDEN", "3 FÖR 2 PÅ ALLA SMYCKEN", "FRI FRAKT PÅ ALLA BESTÄLLNINGAR INOM SVERIGE"],
+  announcements: ["BLACK FRIDAY – UPPTÄCK VÅRA ERBJUDANDEN", "3 FÖR 2 PÅ ALLA SMYCKEN", "FRI FRAKT PÅ ALLA BESTÄLLNINGAR INOM SVERIGE"],
 
   threeForTwo: {
     heading: "3 FÖR 2 PÅ ALLA SMYCKEN",
-    pdpHeading: "BLACK WEEK – 3 FÖR 2",
+    pdpHeading: "BLACK FRIDAY – 3 FÖR 2",
     body: "Köp 3 smycken och få det billigaste på köpet.",
     pdpBody: "Köp 3 smycken och få det billigaste på köpet. Rabatten dras automatiskt i varukorgen.",
   },
 
   /** Short line under the price on bag product pages (only shown when the product has a compare-at price). */
-  bagPriceNote: "Black Week-pris · Fri frakt inom Sverige",
+  bagPriceNote: "Black Friday-pris · Fri frakt inom Sverige",
   /** The offer ends at the end of 30 November (Swedish time): the red countdown under bagPriceNote counts down to this. */
   saleEndsAt: "2026-11-30T23:59:59+01:00",
   /** products.template_suffix values that identify a bag product page. */
   bagTemplateKeys: ["vaskor", "erbjudande-vaskor", "gift-sets"],
 
   page: {
-    title: "BLACK WEEK",
+    title: "BLACK FRIDAY",
     subtitle: "Våra mest sålda väskor och smycken till kampanjpriser – och 3 för 2 på alla smycken.",
-    seoTitle: "Black Week – väskor och smycken till kampanjpris",
-    seoDescription: "Upptäck Jawharas Black Week: våra mest sålda väskor och smycken till kampanjpriser, 3 för 2 på alla smycken och fri frakt inom Sverige.",
+    seoTitle: "Black Friday – väskor och smycken till kampanjpris",
+    seoDescription: "Upptäck Jawharas Black Friday: våra mest sålda väskor och smycken till kampanjpriser, 3 för 2 på alla smycken och fri frakt inom Sverige.",
     /** Order on the page: best-selling bags first, then jewelry (see app/(storefront)/black-month/page.tsx). */
     bestBags: {
       heading: "Våra mest sålda väskor",
-      intro: "Kundernas favoriter – nu till Black Week-pris.",
+      intro: "Kundernas favoriter – nu till Black Friday-pris.",
       collectionHandle: "vaskor-och-tillbehor",
       limit: 12,
       buttonText: "Shoppa alla väskor",
@@ -61,7 +61,7 @@ export const BLACK_MONTH = {
     },
     jewelryOffers: {
       heading: "Smycken till kampanjpris",
-      intro: "Armband, halsband, örhängen och ringar – nu till Black Week-pris. Köp 3 och få det billigaste på köpet.",
+      intro: "Armband, halsband, örhängen och ringar – nu till Black Friday-pris. Köp 3 och få det billigaste på köpet.",
       collectionHandle: "alla-smycken",
       limit: 12,
       buttonText: "Se alla smycken",
@@ -81,7 +81,7 @@ export const BLACK_MONTH = {
   },
 } as const;
 
-/** Label for the "has a compare-at price" badge -- "Black Week" during the campaign, "Rea" otherwise. */
+/** Label for the "has a compare-at price" badge -- "Black Friday" during the campaign, "Rea" otherwise. */
 export const SALE_LABEL: string = BLACK_MONTH.active ? BLACK_MONTH.saleLabel : "Rea";
 
 /** Announcement-bar messages used when the campaign is off (the bar's previous content). */
