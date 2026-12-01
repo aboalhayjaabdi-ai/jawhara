@@ -29,7 +29,7 @@ export const BLACK_MONTH = {
   /** Product-card / product-page label for products with a compare-at price (replaces "Rea"). */
   saleLabel: "Cyber Week",
 
-  announcements: ["CYBER WEEK – UPPTÄCK VÅRA ERBJUDANDEN", "3 FÖR 2 PÅ ALLA SMYCKEN", "FRI FRAKT PÅ ALLA BESTÄLLNINGAR INOM SVERIGE"],
+  announcements: ["CYBER WEEK – FÖRLÄNGT ERBJUDANDE", "3 FÖR 2 PÅ ALLA SMYCKEN", "FRI FRAKT PÅ ALLA BESTÄLLNINGAR INOM SVERIGE"],
 
   threeForTwo: {
     heading: "3 FÖR 2 PÅ ALLA SMYCKEN",
@@ -47,7 +47,7 @@ export const BLACK_MONTH = {
 
   page: {
     title: "CYBER WEEK",
-    subtitle: "Våra mest sålda väskor och smycken till kampanjpriser – och 3 för 2 på alla smycken.",
+    subtitle: "Förlängt erbjudande! Våra mest sålda väskor och smycken till kampanjpriser – och 3 för 2 på alla smycken.",
     seoTitle: "Cyber Week – väskor och smycken till kampanjpris",
     seoDescription: "Upptäck Jawharas Cyber Week: våra mest sålda väskor och smycken till kampanjpriser, 3 för 2 på alla smycken och fri frakt inom Sverige.",
     /** Order on the page: best-selling bags first, then jewelry (see app/(storefront)/black-month/page.tsx). */

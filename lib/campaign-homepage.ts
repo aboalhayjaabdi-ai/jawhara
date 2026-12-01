@@ -76,7 +76,7 @@ export async function applyBlackMonthHomepage(
     type: "product_list",
     visible: true,
     config: {
-      heading: "Cyber Week – våra bästa erbjudanden",
+      heading: "Cyber Week – förlängt erbjudande",
       intro: "3 för 2 på alla smycken och våra mest sålda väskor till kampanjpris.",
       collectionHandle: BLACK_MONTH.collectionHandle,
       style: "campaign",
