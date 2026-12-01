@@ -496,7 +496,7 @@ export function ProductDetail({
             </div>
           )}
 
-          {/* Red countdown to the end of Black Friday on every product with a campaign price: under the
+          {/* Red countdown to the end of Cyber Week on every product with a campaign price: under the
               3 för 2 box on jewelry, under the price line on bags. */}
           {BLACK_MONTH.active && (onSale || promoBox) && (
             <div className={promoBox ? "mt-2.5" : ""}>

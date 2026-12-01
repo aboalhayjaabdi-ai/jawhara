@@ -15,7 +15,7 @@ if (typeof window !== "undefined") {
  * Jewelry first, bags second, and where bags show the H bags lead (Noélle Väska, then Noélle
  * Väska Mini):
  *    1. Banner + rullande text        (admin's own; "3 FÖR 2 PÅ ALLA SMYCKEN" added to the text)
- *    2. Black Friday – våra bästa erbjudanden: jewelry from every category mixed with the best-selling
+ *    2. Cyber Week – våra bästa erbjudanden: jewelry from every category mixed with the best-selling
  *       bags (real units sold, last 90 days, all bags)
  *    3. 3 för 2 på alla smycken        (replaces "Smycken att älska"; mixed jewelry categories)
  *    4. Shoppa efter kategori          (jewelry categories first)
@@ -76,7 +76,7 @@ export async function applyBlackMonthHomepage(
     type: "product_list",
     visible: true,
     config: {
-      heading: "Black Friday – våra bästa erbjudanden",
+      heading: "Cyber Week – våra bästa erbjudanden",
       intro: "3 för 2 på alla smycken och våra mest sålda väskor till kampanjpris.",
       collectionHandle: BLACK_MONTH.collectionHandle,
       style: "campaign",

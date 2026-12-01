@@ -30,7 +30,7 @@ const JEWELRY_CATEGORIES = [
 ];
 
 /**
- * Black Friday landing page -- bags first, then jewelry:
+ * Cyber Week landing page -- bags first, then jewelry:
  *   intro -> the best-selling bags -> 3 för 2 band -> jewelry from every category -> more best-selling
  *   bags -> more jewelry -> categories (bags first).
  * "Best-selling" = real units sold over the last 90 days (lib/product-sections.ts). No product is
