@@ -3,7 +3,7 @@ import { sendDueDeliveryChecks } from "@/lib/email/delivery-check";
 import { logIntegrationError } from "@/lib/monitoring/log-integration-error";
 
 /**
- * Daily: sends "Har du fått ditt paket?" 20 days after an order was placed, for orders placed
+ * Daily: sends "Har du fått ditt paket?" 25 days after an order was placed, for orders placed
  * from 1 November 2026 (lib/email/delivery-check.ts). Run by Vercel Cron (vercel.json,
  * CRON_SECRET); safe to call any number of times -- each order is marked before its email is sent.
  */

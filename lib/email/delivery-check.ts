@@ -25,7 +25,7 @@ export function deliveryCheckContactUrl(orderNumber: string): string {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Sent this long after the order was placed (orders.created_at). */
-const DELIVERY_CHECK_AFTER_DAYS = 20;
+const DELIVERY_CHECK_AFTER_DAYS = 25;
 /** ...and only considered for this long after that, so a scheduler that skipped a day still sends
  * it, but orders from weeks back are never emailed out of the blue. */
 const DELIVERY_CHECK_WINDOW_DAYS = 7;
@@ -60,7 +60,7 @@ async function orderFirstName(shippingAddressId: string | null): Promise<string 
 export type DeliveryCheckRun = { due: number; sent: number; skipped: number; failed: number; orders: string[] };
 
 /**
- * Sends "Har du fått ditt paket?" once per order, 20 days after the order was placed, to every
+ * Sends "Har du fått ditt paket?" once per order, 25 days after the order was placed, to every
  * eligible order placed from 1 November 2026 (whether or not it has shipped yet). Each order is marked in audit_log before its email is sent and the
  * mark is removed if Resend rejects it, so it goes out exactly once. Replies go to support.
  *
