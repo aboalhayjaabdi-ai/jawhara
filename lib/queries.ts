@@ -39,6 +39,20 @@ export type ProductCard = {
   threeForTwo: boolean;
 };
 
+/**
+ * Variants in the order Shopify lists them (by Shopify's variant id, which grows in the order the
+ * variants were added), so "17 cm (Standard)" comes before "19 cm" and sizes run 16, 17, 18, 19.
+ * The database returns embedded rows in no fixed order. Variants without a Shopify id come last.
+ */
+export function inShopifyOrder<T extends { shopify_id?: string | null }>(variants: T[]): T[] {
+  const key = (v: T) => (v.shopify_id && /^\d+$/.test(v.shopify_id) ? BigInt(v.shopify_id) : null);
+  return [...variants].sort((a, b) => {
+    const x = key(a), y = key(b);
+    if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1;
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+}
+
 function cheapestVariant<T extends { price: number }>(variants: T[]) {
   return variants.reduce((min, v) => (v.price < min.price ? v : min), variants[0]);
 }
@@ -52,6 +66,7 @@ function toCard(
     media: { storage_path: string; position: number; variant_id?: string | null }[];
     product_variants: {
       id?: string;
+      shopify_id?: string | null;
       sku?: string | null;
       price: number;
       compare_at_price: number | null;
@@ -66,6 +81,7 @@ function toCard(
   },
   threeForTwoCollectionIds: Set<string>
 ): ProductCard {
+  p = { ...p, product_variants: inShopifyOrder(p.product_variants) };
   const sorted = [...p.media].sort((a, b) => a.position - b.position);
   const variant = p.product_variants.length ? cheapestVariant(p.product_variants) : null;
   // Real per-variant image links, same mechanism as getProductByHandle's variantImageIndex --
@@ -124,7 +140,7 @@ export async function getCollectionProductCards(handle: string, limit: number, o
     supabase
       .from("collection_products")
       .select(
-        "position, products!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
+        "position, products!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
       )
       .eq("collection_id", collection.id)
       .eq("products.status", "active")
@@ -158,7 +174,7 @@ export async function getProductCardsByIds(ids: string[]): Promise<ProductCard[]
     supabase
       .from("products")
       .select(
-        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
+        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
       )
       .eq("status", "active")
       .in("id", ids),
@@ -174,7 +190,7 @@ export async function getAllProductCards(limit: number, offset = 0): Promise<{ c
     supabase
       .from("products")
       .select(
-        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))",
+        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))",
         { count: "exact" }
       )
       .eq("status", "active")
@@ -211,6 +227,7 @@ type RawProductRow = {
   media: { storage_path: string; position: number; variant_id?: string | null }[];
   product_variants: {
     id?: string;
+    shopify_id?: string | null;
     sku?: string | null;
     price: number;
     compare_at_price: number | null;
@@ -299,7 +316,7 @@ export async function getFilteredCollectionProducts(
     supabase
       .from("collection_products")
       .select(
-        "products!inner(id, title, handle, status, created_at, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
+        "products!inner(id, title, handle, status, created_at, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
       )
       .eq("collection_id", collection.id)
       .eq("products.status", "active"),
@@ -316,7 +333,7 @@ export async function getFilteredAllProducts(options: CollectionFilterOptions, l
     supabase
       .from("products")
       .select(
-        "id, title, handle, status, created_at, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
+        "id, title, handle, status, created_at, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
       )
       .eq("status", "active"),
     getThreeForTwoCollectionIds(),
@@ -496,7 +513,7 @@ export const getProductByHandle = cache(async (handle: string) => {
   const { data: product, error } = await supabase
     .from("products")
     .select(
-      "id, shopify_id, title, handle, description_html, vendor, tags, seo_title, seo_description, status, template_suffix, media(shopify_id, storage_path, position, alt_text, variant_id), product_variants(id, title, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), reviews(rating, author_name, body, verified_buyer, created_at, merchant_reply_body, merchant_reply_at, photo_urls)"
+      "id, shopify_id, title, handle, description_html, vendor, tags, seo_title, seo_description, status, template_suffix, media(shopify_id, storage_path, position, alt_text, variant_id), product_variants(id, shopify_id, title, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), reviews(rating, author_name, body, verified_buyer, created_at, merchant_reply_body, merchant_reply_at, photo_urls)"
     )
     .eq("handle", handle)
     .single();
@@ -507,7 +524,7 @@ export const getProductByHandle = cache(async (handle: string) => {
 
   const sortedMedia = [...product.media].sort((a, b) => a.position - b.position);
   const images = sortedMedia.map((m) => mediaUrl(m.storage_path));
-  const variants = [...product.product_variants];
+  const variants = inShopifyOrder(product.product_variants);
   const options = Array.from(new Set(variants.map((v) => v.option1).filter(Boolean))) as string[];
 
   // Real per-variant image links (Shopify's own variant.image), where that data exists -- lets
@@ -626,7 +643,7 @@ export async function getComplementaryProductCards(productId: string, limit = 8)
     supabase
       .from("product_complementary")
       .select(
-        "position, products!product_complementary_complementary_product_id_fkey!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
+        "position, products!product_complementary_complementary_product_id_fkey!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
       )
       .eq("product_id", productId)
       .eq("products.status", "active")
@@ -644,7 +661,7 @@ export async function searchProductCards(query: string, limit = 24): Promise<Pro
     supabase
       .from("products")
       .select(
-        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
+        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
       )
       .eq("status", "active")
       .ilike("title", `%${query}%`)
@@ -704,7 +721,7 @@ export async function getRelatedProductCards(productId: string, excludeHandle: s
       supabase
         .from("collection_products")
         .select(
-          "position, products!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
+          "position, products!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
         )
         .eq("collection_id", collection.id)
         .eq("products.status", "active")
