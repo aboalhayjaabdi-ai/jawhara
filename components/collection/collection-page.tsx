@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { canonicalCollectionHandle, clip, isInternalCollection, openGraphFor, stripHtml } from "@/lib/seo";
 import type { Metadata } from "next";
 import {
   getAllCollectionHandles,
@@ -61,20 +62,32 @@ export async function collectionStaticParams() {
 
 export async function collectionMetadata(handle: string): Promise<Metadata> {
   if (handle === "all") {
-    // Shopify's reserved /collections/all route has no backing collection row, so no
-    // real SEO title/description exists for it in the export -- see docs for this gap.
-    return { title: "Alla produkter", alternates: { canonical: "/collections/all" } };
+    // Shopify's reserved /collections/all route has no backing collection row.
+    const title = "Alla produkter";
+    const description = "Se hela Jawharas sortiment – armband, halsband, ringar, örhängen, väskor och plånböcker samlade på ett ställe.";
+    return { title, description, alternates: { canonical: "/collections/all" }, openGraph: openGraphFor({ title, description, path: "/collections/all" }) };
   }
   const meta = await getCollectionMeta(handle);
   if (!meta) return {};
   const title = meta.seo_title || meta.title;
-  // Falls back to the site's own real description (app/(storefront)/layout.tsx) rather than
-  // omitting the tag -- some collections have neither seo_description nor description_html set.
-  const description =
+  // No collection has its own SEO text yet: rather than one generic sentence on every collection,
+  // each gets a description naming its own category.
+  const description = clip(
     meta.seo_description ||
-    (meta.description_html ? meta.description_html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160) : undefined) ||
-    "Jawhara — smycken och accessoarer";
-  return { title, description, alternates: { canonical: `/collections/${handle}` } };
+      stripHtml(meta.description_html) ||
+      `Upptäck ${meta.title.toLowerCase()} hos Jawhara – handla smycken, väskor och accessoarer online.`
+  );
+  // Ad/feed/internal collections stay reachable by link but out of search results; a "-copy"
+  // collection (same products as its original) points its canonical at the original.
+  const internal = isInternalCollection(handle);
+  const canonicalHandle = canonicalCollectionHandle(handle);
+  return {
+    title,
+    description,
+    alternates: { canonical: `/collections/${canonicalHandle}` },
+    openGraph: openGraphFor({ title, description, path: `/collections/${canonicalHandle}` }),
+    ...(internal && canonicalHandle === handle ? { robots: { index: false, follow: true } } : {}),
+  };
 }
 
 /** Only sorting is offered on the storefront -- the stock/price filter UI was removed, so stale

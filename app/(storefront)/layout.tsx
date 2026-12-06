@@ -12,6 +12,7 @@ import { CookieConsentAndTracking } from "@/components/marketing/cookie-consent-
 import { getSiteMenus, getLogoUrl } from "@/lib/queries";
 import { getPublicMarketingIds } from "@/lib/admin/marketing-settings";
 import { getGiftBoxOffer } from "@/lib/gift-box";
+import { SITE_URL, SITE_NAME, DEFAULT_TITLE, DEFAULT_DESCRIPTION, DEFAULT_OG_IMAGE } from "@/lib/seo";
 
 const newsreader = Newsreader({
   subsets: ["latin"],
@@ -26,9 +27,12 @@ const redHatText = Red_Hat_Text({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://jawhara.se"),
-  title: { default: "Jawhara", template: "%s | Jawhara" },
-  description: "Jawhara — smycken och accessoarer",
+  // Always the www origin (lib/seo.ts): canonical/og URLs must not point at the redirecting bare domain.
+  metadataBase: new URL(SITE_URL),
+  title: { default: DEFAULT_TITLE, template: "%s | Jawhara" },
+  description: DEFAULT_DESCRIPTION,
+  openGraph: { siteName: SITE_NAME, locale: "sv_SE", type: "website", title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, images: [DEFAULT_OG_IMAGE] },
+  twitter: { card: "summary_large_image" },
 };
 
 // This layout wraps EVERY storefront route, including ones that can never be statically

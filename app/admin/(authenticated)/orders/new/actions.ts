@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { shopifyGraphQL } from "@/lib/shopify/client";
 import { activeStore, ID_COLUMNS } from "@/lib/shopify/stores";
@@ -26,7 +26,7 @@ export async function createManualOrder(input: {
   note?: string;
   paymentMode: "shopify_invoice" | "mark_paid";
 }): Promise<CreateManualOrderResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!input.items.length) return { ok: false, error: "Lägg till minst en artikel." };
   if (input.paymentMode === "shopify_invoice") return createShopifyInvoiceOrder(admin.adminId, input);
 

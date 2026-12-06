@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { sendEmail } from "@/lib/email/send";
 import { renderSampleEmail } from "@/lib/email/sample-data";
@@ -12,7 +12,7 @@ export type ActionResult = { ok: true } | { ok: false; error: string };
 export type EmailTemplateDraftInput = { subject: string; heading: string; introHtml: string; outroHtml: string };
 
 export async function updateEmailTemplateDraft(id: string, input: EmailTemplateDraftInput): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!input.subject.trim() || !input.heading.trim()) return { ok: false, error: "Ämne och rubrik krävs." };
   if (!input.subject.includes("{{orderNumber}}")) return { ok: false, error: "Ämnesraden måste innehålla platshållaren {{orderNumber}}." };
 
@@ -36,7 +36,7 @@ export async function updateEmailTemplateDraft(id: string, input: EmailTemplateD
 }
 
 export async function publishEmailTemplate(id: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { data: row, error: readError } = await supabaseService.from("email_templates").select("draft_subject, draft_heading, draft_intro_html, draft_outro_html").eq("id", id).single();
   if (readError || !row) return { ok: false, error: readError?.message ?? "Mallen hittades inte." };
 
@@ -60,7 +60,7 @@ export async function publishEmailTemplate(id: string): Promise<ActionResult> {
 }
 
 export async function discardEmailTemplateDraft(id: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { data: row, error: readError } = await supabaseService.from("email_templates").select("subject, heading, intro_html, outro_html").eq("id", id).single();
   if (readError || !row) return { ok: false, error: readError?.message ?? "Mallen hittades inte." };
 
@@ -80,7 +80,7 @@ export async function discardEmailTemplateDraft(id: string): Promise<ActionResul
  * customer, never real order data. Uses the DRAFT content, so an admin can see exactly what an
  * edit will look like in a real inbox before publishing it. */
 export async function sendTestEmail(id: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!admin.email) return { ok: false, error: "Ditt konto saknar en e-postadress att skicka till." };
 
   const template = await getEmailTemplateById(id);

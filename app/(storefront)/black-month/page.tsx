@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { BLACK_MONTH } from "@/lib/campaign";
+import { openGraphFor } from "@/lib/seo";
 import { resolveProductList } from "@/lib/product-sections";
 import { getCollectionProductIds } from "@/lib/queries";
 import { resolveMixedJewelry } from "@/lib/campaign-products";
@@ -16,7 +17,12 @@ export const metadata: Metadata = {
   title: page.seoTitle,
   description: page.seoDescription,
   alternates: { canonical: BLACK_MONTH.path },
-  openGraph: { title: `${page.seoTitle} | Jawhara`, description: page.seoDescription, url: BLACK_MONTH.path },
+  openGraph: openGraphFor({
+    title: `${page.seoTitle} | Jawhara`,
+    description: page.seoDescription,
+    path: BLACK_MONTH.path,
+    images: ["/campaign/black-month-banner-desktop.webp"],
+  }),
 };
 
 // Every line here is a verified, standing offer -- see lib/campaign.ts.

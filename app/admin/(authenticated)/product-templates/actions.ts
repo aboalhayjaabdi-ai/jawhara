@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -40,7 +40,7 @@ function toRow(input: ProductTemplateInput) {
 }
 
 export async function createProductTemplate(input: ProductTemplateInput): Promise<CreateResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!input.key.trim() || !input.name.trim()) return { ok: false, error: "Nyckel och namn krävs." };
 
   const { data, error } = await supabaseService.from("product_templates").insert(toRow(input)).select("id").single();
@@ -52,7 +52,7 @@ export async function createProductTemplate(input: ProductTemplateInput): Promis
 }
 
 export async function updateProductTemplate(id: string, input: ProductTemplateInput): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { error } = await supabaseService.from("product_templates").update({ ...toRow(input), updated_at: new Date().toISOString() }).eq("id", id);
   if (error) return { ok: false, error: error.message };
 

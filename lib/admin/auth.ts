@@ -111,6 +111,22 @@ export function requireFullAdmin(admin: AdminSession): { ok: false; error: strin
 }
 
 /**
+ * requireAdmin() for every Server Action the restricted "fulfillment_staff" role must never run --
+ * everything outside its own fulfillment work (discounts, settings, customers, content, collections,
+ * reviews, storefront, email templates, manual orders, delay e-mails). Middleware only keeps that
+ * role away from those PAGES; a Server Action can be posted to any allowed page, so the role is
+ * checked here too, at the point of mutation. Throws (a hard failure, like requireAdmin's own
+ * "not authorized") -- this role is never shown these actions, so there is no form error to render.
+ */
+export async function requireFullAdminSession(): Promise<AdminSession> {
+  const admin = await requireAdmin();
+  if (admin.role === "fulfillment_staff") {
+    throw new Error("Not authorized: this action is not allowed for the fulfillment_staff role.");
+  }
+  return admin;
+}
+
+/**
  * Writes one row to the audit_log table (defined since the original schema, never previously
  * written to). Call from every mutating admin action after requireAdmin() succeeds. Uses the
  * service-role client -- consistent with every other admin write in this project -- and never

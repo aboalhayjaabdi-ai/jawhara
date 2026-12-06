@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export async function getReviewRequestEmailsEnabled(): Promise<boolean> {
@@ -10,7 +10,7 @@ export async function getReviewRequestEmailsEnabled(): Promise<boolean> {
 }
 
 export async function setReviewRequestEmailsEnabled(enabled: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { error } = await supabaseService
     .from("store_settings")
     .update({ value: enabled, updated_at: new Date().toISOString() })

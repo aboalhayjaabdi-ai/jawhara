@@ -1,6 +1,5 @@
 import { getProductFeedItems } from "@/lib/queries";
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://jawhara.se";
+import { SITE_URL } from "@/lib/seo";
 
 function escapeXml(value: string): string {
   return value

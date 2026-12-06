@@ -2,7 +2,9 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getProductByHandle, isEligibleForGiftPromo, isEligibleForThreeForTwo } from "@/lib/queries";
 import { PRODUCT_INTROS } from "@/lib/product-intros";
-import { getColorOptions } from "@/lib/product-colors";
+import { getColorName, getColorOptions } from "@/lib/product-colors";
+import { SITE_URL, clip, jsonLd, openGraphFor, stripHtml } from "@/lib/seo";
+import { isVariantAvailable } from "@/lib/inventory";
 import { getProductTemplateContent } from "@/lib/product-templates";
 import { ProductDetail } from "@/components/product/product-detail";
 import { RelatedProducts } from "@/components/product/related-products";
@@ -20,22 +22,80 @@ export async function generateStaticParams() {
   return [];
 }
 
-function stripHtml(html: string | null): string | undefined {
-  if (!html) return undefined;
-  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160) || undefined;
+type SeoProduct = { handle: string; title: string; seo_title: string | null; seo_description: string | null; description_html: string | null };
+
+/**
+ * Many products are the same model in another colour and share one title ("H armband smal" x49),
+ * which gave dozens of pages the identical <title>. The colour the product is sold as
+ * (lib/product-colors.ts) tells them apart; it is only added when the title doesn't already say it.
+ */
+function seoTitle(p: SeoProduct): string {
+  if (p.seo_title) return p.seo_title;
+  const color = getColorName(p.handle);
+  return color && !p.title.toLowerCase().includes(color.toLowerCase()) ? `${p.title} – ${color}` : p.title;
+}
+
+/** Own SEO text if set, else the product's own intro paragraph (unique per product), else its description. */
+function seoDescription(p: SeoProduct): string {
+  if (p.seo_description) return clip(p.seo_description);
+  const intro = PRODUCT_INTROS[p.handle];
+  if (intro) return clip(intro);
+  const body = stripHtml(p.description_html);
+  return clip(body ? `${seoTitle(p)}. ${body}` : `${seoTitle(p)} från Jawhara.`);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
   const { handle } = await params;
   const product = await getProductByHandle(handle);
   if (!product) return {};
-  const title = product.seo_title || product.title;
-  const description = product.seo_description || stripHtml(product.description_html);
+  const title = seoTitle(product);
+  const description = seoDescription(product);
   return {
     title,
     description,
     alternates: { canonical: `/products/${handle}` },
-    openGraph: { title, description, images: product.images[0] ? [product.images[0]] : undefined },
+    openGraph: openGraphFor({ title, description, path: `/products/${handle}`, images: product.images.slice(0, 4) }),
+  };
+}
+
+/** schema.org Product for rich results: price, stock and (when there are any) review stars. */
+function productJsonLd(product: NonNullable<Awaited<ReturnType<typeof getProductByHandle>>>) {
+  const url = `${SITE_URL}/products/${product.handle}`;
+  const offers = product.variants.map((v) => ({
+    "@type": "Offer",
+    url,
+    price: Number(v.price).toFixed(2),
+    priceCurrency: "SEK",
+    itemCondition: "https://schema.org/NewCondition",
+    availability: isVariantAvailable(
+      { productStatus: product.status, inventoryTracked: v.inventory_tracked, inventoryPolicy: v.inventory_policy, inventoryQuantity: v.inventory_quantity },
+      1
+    )
+      ? "https://schema.org/InStock"
+      : "https://schema.org/OutOfStock",
+  }));
+  const ratings = product.reviews.map((r) => Number(r.rating)).filter((n) => n >= 1 && n <= 5);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: seoTitle(product),
+    url,
+    image: product.images.slice(0, 6),
+    description: PRODUCT_INTROS[product.handle] ?? (stripHtml(product.description_html) || undefined),
+    // No sku: the catalogue's SKU field holds the material ("18K GULDPLÄTERAT TITAN STÅL"), not an article number.
+    brand: { "@type": "Brand", name: "Jawhara" },
+    offers: offers.length === 1 ? offers[0] : offers,
+    ...(ratings.length > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1),
+            reviewCount: ratings.length,
+            bestRating: 5,
+            worstRating: 1,
+          },
+        }
+      : {}),
   };
 }
 
@@ -58,6 +118,8 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
   const salePriceNote = BLACK_MONTH.active && isBag ? BLACK_MONTH.bagPriceNote : null;
 
   return (
+    <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productJsonLd(product)) }} />
     <ProductDetail
       productId={product.id}
       title={product.title}
@@ -87,5 +149,6 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
       promoBox={promoBox}
       salePriceNote={salePriceNote}
     />
+    </>
   );
 }

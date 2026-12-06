@@ -3,6 +3,8 @@ import { supabaseService } from "@/lib/supabase/service-client";
 import { syncOrdersFromShopify } from "@/lib/shopify/sync-orders";
 import { logIntegrationError } from "@/lib/monitoring/log-integration-error";
 import { recoverShipmentIntents } from "@/lib/fulfillment/shipment-intents";
+import { syncDiscountStatuses } from "@/lib/admin/discount-scheduler";
+import { syncDiscountToShopify } from "@/lib/shopify/discount-sync";
 
 /**
  * Reconciliation safety net, hit by three independent schedulers:
@@ -58,5 +60,19 @@ export async function GET(req: NextRequest) {
   // Never throws, never repeats a step that is already done.
   const shipments = await recoverShipmentIntents();
 
-  return NextResponse.json({ ...result, shipments });
+  // Discount scheduling: flips scheduled -> active and active/scheduled -> expired by their dates
+  // and pushes exactly those changes to Shopify -- the same sweep Admin -> Rabatter runs on page
+  // load, here so it no longer depends on someone opening that page (an ended code kept showing as
+  // active). Never fails the order sync.
+  let discounts: { activated: number; expired: number } | { error: string };
+  try {
+    const { activated, expired, changedIds } = await syncDiscountStatuses();
+    await Promise.all(changedIds.map((id) => syncDiscountToShopify(id)));
+    discounts = { activated, expired };
+  } catch (err) {
+    discounts = { error: (err as Error).message };
+    await logIntegrationError("cron_sync", `discount schedule: ${(err as Error).message}`, { source });
+  }
+
+  return NextResponse.json({ ...result, shipments, discounts });
 }

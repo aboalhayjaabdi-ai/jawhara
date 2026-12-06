@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { reviewProductHandles, revalidateProductPages } from "@/lib/reviews/revalidate";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -16,7 +16,7 @@ export type ReviewFormInput = {
 };
 
 export async function updateReview(reviewId: string, input: ReviewFormInput): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   if (input.rating < 1 || input.rating > 5) return { ok: false, error: "Betyg måste vara mellan 1 och 5." };
 
@@ -47,7 +47,7 @@ export async function updateReview(reviewId: string, input: ReviewFormInput): Pr
 }
 
 export async function setMerchantReply(reviewId: string, replyBody: string | null): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   const trimmed = replyBody?.trim() || null;
   const { error } = await supabaseService
@@ -68,7 +68,7 @@ export async function setMerchantReply(reviewId: string, replyBody: string | nul
 }
 
 export async function deleteReview(reviewId: string, confirmed: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!confirmed) return { ok: false, error: "Bekräfta för att radera permanent." };
 
   const { data: review } = await supabaseService.from("reviews").select("author_name").eq("id", reviewId).maybeSingle();

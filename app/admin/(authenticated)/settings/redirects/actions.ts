@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -16,7 +16,7 @@ export type CreateRedirectResult =
   | { ok: false; error: string };
 
 export async function createRedirect(sourcePath: string, destinationPath: string): Promise<CreateRedirectResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   const source = normalizePath(sourcePath);
   const destination = normalizePath(destinationPath);
@@ -36,7 +36,7 @@ export async function createRedirect(sourcePath: string, destinationPath: string
 }
 
 export async function deleteRedirect(id: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { error } = await supabaseService.from("url_redirects").delete().eq("id", id);
   if (error) return { ok: false, error: error.message };
 

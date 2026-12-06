@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type BulkResult = { ok: true; count: number; skipped: string[] } | { ok: false; error: string };
 
 export async function bulkAddTags(customerIds: string[], tags: string[]): Promise<BulkResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const cleaned = tags.map((t) => t.trim()).filter(Boolean);
   if (customerIds.length === 0 || cleaned.length === 0) return { ok: false, error: "Inga kunder eller taggar valda." };
 
@@ -22,7 +22,7 @@ export async function bulkAddTags(customerIds: string[], tags: string[]): Promis
 }
 
 export async function bulkRemoveTags(customerIds: string[], tags: string[]): Promise<BulkResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const toRemove = new Set(tags.map((t) => t.trim()).filter(Boolean));
   if (customerIds.length === 0 || toRemove.size === 0) return { ok: false, error: "Inga kunder eller taggar valda." };
 
@@ -37,7 +37,7 @@ export async function bulkRemoveTags(customerIds: string[], tags: string[]): Pro
 }
 
 export async function bulkSetMarketingConsent(customerIds: string[], accepts: boolean): Promise<BulkResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (customerIds.length === 0) return { ok: false, error: "Inga kunder valda." };
 
   const { error } = await supabaseService
@@ -60,7 +60,7 @@ export async function bulkSetMarketingConsent(customerIds: string[], accepts: bo
  * customer link via a bulk click.
  */
 export async function bulkDelete(customerIds: string[], confirmed: boolean): Promise<BulkResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (customerIds.length === 0) return { ok: false, error: "Inga kunder valda." };
 
   const { data: stats } = await supabaseService.from("customer_order_stats").select("customer_id, order_count").in("customer_id", customerIds);

@@ -86,6 +86,11 @@ export const COLOR_GROUPS: ColorGroup[] = [
 
 const groupByHandle = new Map(COLOR_GROUPS.flatMap((g) => g.members.map((m) => [m.handle, g] as const)));
 
+/** The colour/metal name a grouped product is sold as ("Limegrön", "Guld"), or null. */
+export function getColorName(handle: string): string | null {
+  return groupByHandle.get(handle)?.members.find((m) => m.handle === handle)?.color ?? null;
+}
+
 export type ColorOption = { handle: string; color: string; image: string | null; current: boolean };
 
 /** The colour choices for a product page: every active member of its group, in the group's order,

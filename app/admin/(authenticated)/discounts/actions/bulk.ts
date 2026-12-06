@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { syncDiscountToShopify, deactivateShopifyDiscount } from "@/lib/shopify/discount-sync";
 import { activeStore, ID_COLUMNS } from "@/lib/shopify/stores";
@@ -9,7 +9,7 @@ import { activeStore, ID_COLUMNS } from "@/lib/shopify/stores";
 export type BulkResult = { ok: true; count: number; shopifyWarning?: string } | { ok: false; error: string };
 
 export async function bulkSetDiscountStatus(discountIds: string[], status: "active" | "draft"): Promise<BulkResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (discountIds.length === 0) return { ok: false, error: "Inga rabatter valda." };
 
   const { error } = await supabaseService.from("discounts").update({ status }).in("id", discountIds);
@@ -35,7 +35,7 @@ export async function bulkSetDiscountStatus(discountIds: string[], status: "acti
 }
 
 export async function bulkDeleteDiscounts(discountIds: string[], confirmed: boolean): Promise<BulkResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (discountIds.length === 0) return { ok: false, error: "Inga rabatter valda." };
   if (!confirmed) return { ok: false, error: "Bekräfta för att radera permanent." };
 

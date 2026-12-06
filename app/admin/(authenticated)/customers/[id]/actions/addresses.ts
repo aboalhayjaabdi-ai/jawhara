@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -41,7 +41,7 @@ function toRow(input: AddressInput) {
 }
 
 export async function addAddress(customerId: string, input: AddressInput): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   if (input.isDefault) await supabaseService.from("addresses").update({ is_default: false }).eq("customer_id", customerId);
 
@@ -54,7 +54,7 @@ export async function addAddress(customerId: string, input: AddressInput): Promi
 }
 
 export async function updateAddress(customerId: string, addressId: string, input: AddressInput): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   if (input.isDefault) await supabaseService.from("addresses").update({ is_default: false }).eq("customer_id", customerId).neq("id", addressId);
 
@@ -67,7 +67,7 @@ export async function updateAddress(customerId: string, addressId: string, input
 }
 
 export async function deleteAddress(customerId: string, addressId: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   const { error } = await supabaseService.from("addresses").delete().eq("id", addressId).eq("customer_id", customerId);
   if (error) return { ok: false, error: error.message };
@@ -78,7 +78,7 @@ export async function deleteAddress(customerId: string, addressId: string): Prom
 }
 
 export async function setDefaultAddress(customerId: string, addressId: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   await supabaseService.from("addresses").update({ is_default: false }).eq("customer_id", customerId);
   const { error } = await supabaseService.from("addresses").update({ is_default: true }).eq("id", addressId);

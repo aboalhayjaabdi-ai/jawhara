@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { syncDiscountToShopify, describeDiscountSyncResult, deactivateShopifyDiscount } from "@/lib/shopify/discount-sync";
 import { activeStore, ID_COLUMNS } from "@/lib/shopify/stores";
@@ -32,7 +32,7 @@ export type DiscountFormInput = {
 };
 
 export async function updateDiscount(discountId: string, input: DiscountFormInput): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   const title = input.title.trim();
   if (!title) return { ok: false, error: "Titel krävs." };
@@ -92,7 +92,7 @@ export async function updateDiscount(discountId: string, input: DiscountFormInpu
  * sync syncDiscountToShopify every save already runs, exposed on its own for retrying after a
  * transient Shopify failure without having to touch and re-save the form. */
 export async function syncDiscountNow(discountId: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const result = await syncDiscountToShopify(discountId);
   await logAdminAction(admin.adminId, "discounts.shopify_sync", "discount", discountId, result);
   revalidatePath(`/admin/discounts/${discountId}`);
@@ -102,7 +102,7 @@ export async function syncDiscountNow(discountId: string): Promise<ActionResult>
 }
 
 export async function deleteDiscount(discountId: string, confirmed: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!confirmed) return { ok: false, error: "Bekräfta för att radera permanent." };
 
   const { data: discount } = await supabaseService.from("discounts").select(`title, kind, shopify_discount_id:${ID_COLUMNS[activeStore()].discount}`).eq("id", discountId).maybeSingle();

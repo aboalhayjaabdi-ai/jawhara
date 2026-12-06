@@ -4,6 +4,27 @@ import { giftLineVariantGid, isGiftOffer } from "./shopify/gift-line";
 
 export type CartLineInput = { variantId: string; qty: number };
 
+/** Upper bounds for a cart sent by the browser -- far above any real order, low enough that a
+ * crafted request can't make the pricing below (one entry per unit) exhaust the server's memory. */
+export const MAX_CART_LINES = 50;
+export const MAX_LINE_QTY = 99;
+
+/** Validates a client-sent cart: an array of at most MAX_CART_LINES lines, each a variant id and a
+ * whole quantity from 1 to MAX_LINE_QTY. Returns null for anything else (negative, fractional,
+ * huge or non-numeric quantities are rejected, never "fixed"). */
+export function parseCartLines(raw: unknown): CartLineInput[] | null {
+  if (!Array.isArray(raw) || raw.length > MAX_CART_LINES) return null;
+  const lines: CartLineInput[] = [];
+  for (const l of raw) {
+    const variantId = (l as any)?.variantId;
+    const qty = (l as any)?.qty;
+    if (typeof variantId !== "string" || variantId.length > 200) return null;
+    if (typeof qty !== "number" || !Number.isInteger(qty) || qty < 1 || qty > MAX_LINE_QTY) return null;
+    lines.push({ variantId, qty });
+  }
+  return lines;
+}
+
 type EligibleVariant = {
   variantId: string;
   productId: string;
@@ -38,6 +59,8 @@ type DiscountRow = {
   uses_per_order_limit: number | null;
   usage_limit: number | null;
   applies_once_per_customer: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
 };
 
 export type AppliedDiscountLine = {
@@ -139,9 +162,21 @@ async function loadEligibleVariants(variantIds: string[]): Promise<Map<string, E
   return map;
 }
 
+/** Live right now, by its own dates -- never only by `status`, which lib/admin/discount-scheduler.ts
+ * flips on a schedule: an ended code must stop working the moment it ends, and a scheduled one must
+ * start the moment it starts, even between two scheduler runs. Drafts never apply. */
+function isLiveNow(d: DiscountRow, now: number): boolean {
+  if (d.status !== "active" && d.status !== "scheduled") return false;
+  if (d.starts_at && new Date(d.starts_at).getTime() > now) return false;
+  if (d.ends_at && new Date(d.ends_at).getTime() <= now) return false;
+  // A scheduled discount without a start date has nothing that makes it live.
+  return d.status === "active" || !!d.starts_at;
+}
+
 async function loadActiveDiscounts(): Promise<DiscountRow[]> {
-  const { data } = await supabaseService.from("discounts").select("*").eq("status", "active");
-  return (data as DiscountRow[]) ?? [];
+  const { data } = await supabaseService.from("discounts").select("*").in("status", ["active", "scheduled"]);
+  const now = Date.now();
+  return ((data as DiscountRow[]) ?? []).filter((d) => isLiveNow(d, now));
 }
 
 async function redemptionCounts(discountId: string, customerEmail?: string) {
@@ -261,6 +296,12 @@ export async function computeCheckoutTotals(
   discountCode: string | null,
   customerEmail?: string
 ): Promise<CheckoutTotals> {
+  // Defensive: every caller validates with parseCartLines first, but the per-unit expansion below
+  // must never run on an unbounded or invalid quantity, whoever calls this.
+  cart = cart
+    .slice(0, MAX_CART_LINES)
+    .filter((c) => Number.isInteger(c.qty) && c.qty >= 1)
+    .map((c) => ({ variantId: c.variantId, qty: Math.min(c.qty, MAX_LINE_QTY) }));
   const errors: string[] = [];
   // The three independent reads run in parallel (one database round trip instead of three in a
   // row) -- same data, same calculation below.

@@ -124,6 +124,9 @@ const DISCOUNT_FROM_LINK_STORAGE_KEY = "jawhara_discount_code_from_link";
 // sync.ts) -- kept in its own key so a customer's visible cart (STORAGE_KEY, unchanged since
 // Phase 1) never depends on whether the Shopify side of the sync has ever succeeded.
 const SHOPIFY_CART_ID_STORAGE_KEY = "jawhara_shopify_cart_id";
+// Same per-line cap the server enforces (lib/discounts.ts MAX_LINE_QTY -- that module is
+// server-only, so the number is repeated here): a line above it would be rejected by the cart APIs.
+const MAX_LINE_QTY = 99;
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -167,7 +170,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const code = params.get("rabatt")?.trim().toUpperCase().slice(0, 64) || null;
     const lines = saved.split(",").map((part) => {
       const [variantId, qty] = part.split("*");
-      return { variantId, qty: Number(qty) || 1 };
+      return { variantId, qty: Math.min(Math.max(1, Math.floor(Number(qty)) || 1), MAX_LINE_QTY) };
     });
     params.delete("varukorg");
     params.delete("rabatt");
@@ -446,9 +449,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         // otherwise a cart line added before productId existed on CartItem stays stuck with
         // productId undefined forever, since it would never go through the `return [...prev,
         // { ...item, qty }]` branch below again for the same variant.
-        return prev.map((i) => (i.variantId === item.variantId ? { ...i, ...item, qty: i.qty + qty } : i));
+        return prev.map((i) => (i.variantId === item.variantId ? { ...i, ...item, qty: Math.min(i.qty + qty, MAX_LINE_QTY) } : i));
       }
-      return [...prev, { ...item, qty }];
+      return [...prev, { ...item, qty: Math.min(qty, MAX_LINE_QTY) }];
     });
     setBump((b) => b + 1);
     // Every add opens the side cart (instead of a separate toast) so the customer immediately
@@ -465,7 +468,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const setQty = useCallback(
     (variantId: string, qty: number) => {
       if (qty <= 0) return removeItem(variantId);
-      setItems((prev) => prev.map((i) => (i.variantId === variantId ? { ...i, qty } : i)));
+      setItems((prev) => prev.map((i) => (i.variantId === variantId ? { ...i, qty: Math.min(Math.floor(qty), MAX_LINE_QTY) } : i)));
     },
     [removeItem]
   );
