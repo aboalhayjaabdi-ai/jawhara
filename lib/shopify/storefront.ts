@@ -1,5 +1,5 @@
 import { ProxyAgent, setGlobalDispatcher } from "undici";
-import { activeStore, storeConfig } from "./stores";
+import { activeStore, storeConfig, storeEnvName } from "./stores";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/shopify/storefront.ts must never be imported into client code");
@@ -25,14 +25,14 @@ export class StorefrontConfigError extends Error {}
 function getDomain(): string {
   const store = activeStore();
   const domain = storeConfig(store).storefrontDomain;
-  if (!domain) throw new StorefrontConfigError(store === "new" ? "Missing NEW_SHOPIFY_STORE_DOMAIN." : "Missing SHOPIFY_STORE_DOMAIN.");
+  if (!domain) throw new StorefrontConfigError(`Missing ${storeEnvName(store, "STORE_DOMAIN")}.`);
   return domain;
 }
 
 function getToken(): string {
   const store = activeStore();
   const token = storeConfig(store).storefrontToken;
-  if (!token) throw new StorefrontConfigError(store === "new" ? "Missing NEW_SHOPIFY_STOREFRONT_ACCESS_TOKEN." : "Missing SHOPIFY_STOREFRONT_ACCESS_TOKEN.");
+  if (!token) throw new StorefrontConfigError(`Missing ${storeEnvName(store, "STOREFRONT_ACCESS_TOKEN")}.`);
   return token;
 }
 

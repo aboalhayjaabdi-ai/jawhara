@@ -131,7 +131,7 @@ async function createShopifyInvoiceOrder(
   let result: any;
   try {
     result = await shopifyGraphQL(DRAFT_ORDER_CREATE, {
-      input: { email: input.email || undefined, note: input.note || undefined, tags: ["jawhara-admin"], lineItems },
+      input: { email: input.email || undefined, note: input.note || undefined, tags: [activeStore() === "store3" ? "admin-invoice" : "jawhara-admin"], lineItems },
     });
   } catch (err) {
     return { ok: false, error: `Shopify kunde inte skapa fakturan: ${(err as Error).message}` };

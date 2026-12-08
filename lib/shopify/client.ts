@@ -1,5 +1,5 @@
 import { ProxyAgent, setGlobalDispatcher } from "undici";
-import { activeStore, orderStores, storeConfig, type StoreKey } from "./stores";
+import { activeStore, orderStores, storeConfig, storeEnvName, type StoreKey } from "./stores";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/shopify/client.ts must never be imported into client code");
@@ -30,11 +30,7 @@ async function getAccessToken(store: StoreKey): Promise<string> {
 
   const { domain, clientId, clientSecret } = storeConfig(store);
   if (!domain || !clientId || !clientSecret) {
-    throw new Error(
-      store === "new"
-        ? "Missing NEW_SHOPIFY_STORE_DOMAIN/NEW_SHOPIFY_CLIENT_ID/NEW_SHOPIFY_CLIENT_SECRET."
-        : "Missing SHOPIFY_STORE_DOMAIN/SHOPIFY_CLIENT_ID/SHOPIFY_CLIENT_SECRET."
-    );
+    throw new Error(`Missing ${storeEnvName(store, "STORE_DOMAIN")}/${storeEnvName(store, "CLIENT_ID")}/${storeEnvName(store, "CLIENT_SECRET")}.`);
   }
 
   const res = await fetch(`https://${domain}/admin/oauth/access_token`, {

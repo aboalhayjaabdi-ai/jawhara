@@ -3,6 +3,7 @@ import { supabaseService } from "@/lib/supabase/service-client";
 import { getMarketingSettings } from "@/lib/admin/marketing-settings";
 import { shopifyGraphQL, storeForNode } from "@/lib/shopify/client";
 import { ATTR_CONSENT, ATTR_FBC, ATTR_FBP, ATTR_USER_AGENT, ATTR_VISITOR, attributeMap } from "@/lib/marketing/cart-tracking-attributes";
+import { loadCheckoutAttribution } from "@/lib/marketing/checkout-attribution";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/marketing/capi-purchase.ts must never be imported into client code");
@@ -63,8 +64,8 @@ async function fetchShopifyMatchData(shopifyOrderId: string | null): Promise<Sho
   const store = await storeForNode(id);
   if (!store) return null;
   const queries = [
-    `query($id: ID!) { order(id: $id) { clientIp customer { id } customAttributes { key value } shippingAddress { ${ADDRESS_FIELDS} } billingAddress { ${ADDRESS_FIELDS} } } }`,
-    `query($id: ID!) { order(id: $id) { clientIp customAttributes { key value } } }`,
+    `query($id: ID!) { order(id: $id) { clientIp cartToken customer { id } customAttributes { key value } shippingAddress { ${ADDRESS_FIELDS} } billingAddress { ${ADDRESS_FIELDS} } } }`,
+    `query($id: ID!) { order(id: $id) { clientIp cartToken customAttributes { key value } } }`,
   ];
   for (const query of queries) {
     try {
@@ -72,10 +73,17 @@ async function fetchShopifyMatchData(shopifyOrderId: string | null): Promise<Sho
       const o = data.order;
       if (!o) return null;
       const address: ShopifyAddress = o.shippingAddress ?? o.billingAddress ?? null;
+      // Stores that never get tracking data on the cart (lib/marketing/checkout-attribution.ts):
+      // read it from Supabase by the order's cart token instead.
+      let attributes = attributeMap(o.customAttributes);
+      if (!attributes.get(ATTR_CONSENT)) {
+        const stored = await loadCheckoutAttribution(o.cartToken).catch(() => new Map<string, string>());
+        if (stored.get(ATTR_CONSENT)) attributes = stored;
+      }
       return {
         clientIp: o.clientIp ?? null,
         customerId: o.customer?.id ? String(o.customer.id).split("/").pop()! : null,
-        attributes: attributeMap(o.customAttributes),
+        attributes,
         address,
         billingPhone: o.billingAddress?.phone ?? null,
       };
