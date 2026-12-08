@@ -41,10 +41,10 @@ sensitive). With it set the public token is not used.
 
 ## Switch / rollback
 
-Switch: `SHOPIFY_ACTIVE_STORE=store3` on Vercel production, redeploy. Visitors' old carts (`new:` ids)
-are ignored and a fresh store3 cart (`s3:` id) is made on the next sync.
+Switch: `SHOPIFY_ACTIVE_STORE=store3` on Vercel production, redeploy. Visitors' old carts (legacy ids without a
+prefix) are ignored and a fresh store3 cart (`s3:` id) is made on the next sync.
 
-Rollback: `SHOPIFY_ACTIVE_STORE=new`, redeploy. Orders placed in store3 keep syncing as long as the
+Rollback: `SHOPIFY_ACTIVE_STORE=legacy` (the value before the switch), redeploy. Orders placed in store3 keep syncing as long as the
 `STORE3_SHOPIFY_*` variables stay set (every configured store is swept).
 
 Orders from the legacy store and the second store keep syncing, fulfilling and tracking in the store
