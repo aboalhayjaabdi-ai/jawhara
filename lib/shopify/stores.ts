@@ -31,6 +31,8 @@ export type StoreConfig = {
   clientSecret: string | undefined;
   storefrontDomain: string | undefined;
   storefrontToken: string | undefined;
+  /** Headless channel private token (server-only). When set, the cart uses it instead of the public token. */
+  storefrontPrivateToken: string | undefined;
 };
 
 export function activeStore(): StoreKey {
@@ -47,11 +49,12 @@ export function storeConfig(key: StoreKey): StoreConfig {
     clientSecret: e("CLIENT_SECRET"),
     storefrontDomain: e("STOREFRONT_DOMAIN") ?? e("STORE_DOMAIN"),
     storefrontToken: e("STOREFRONT_ACCESS_TOKEN"),
+    storefrontPrivateToken: e("STOREFRONT_PRIVATE_TOKEN"),
   };
 }
 
 /** Names of a store's env vars, for error messages. */
-export function storeEnvName(key: StoreKey, name: "STORE_DOMAIN" | "CLIENT_ID" | "CLIENT_SECRET" | "STOREFRONT_ACCESS_TOKEN"): string {
+export function storeEnvName(key: StoreKey, name: "STORE_DOMAIN" | "CLIENT_ID" | "CLIENT_SECRET" | "STOREFRONT_ACCESS_TOKEN" | "STOREFRONT_PRIVATE_TOKEN"): string {
   return `${ENV_PREFIX[key]}_${name}`;
 }
 

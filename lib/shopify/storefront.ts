@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { isIP } from "node:net";
 import { ProxyAgent, setGlobalDispatcher } from "undici";
 import { activeStore, storeConfig, storeEnvName } from "./stores";
 
@@ -29,11 +31,32 @@ function getDomain(): string {
   return domain;
 }
 
-function getToken(): string {
+// The buyer's IP for the request being served (set by the cart sync route with withBuyerIp).
+const buyerIpStore = new AsyncLocalStorage<string | null>();
+
+/**
+ * Runs fn with the buyer's IP attached to every Storefront call it makes. Only sent with a Headless
+ * private token (Shopify-Storefront-Buyer-IP): Shopify uses it for per-buyer bot protection and
+ * throttling instead of treating all carts as one server IP. Invalid values are dropped.
+ */
+export function withBuyerIp<T>(ip: string | null | undefined, fn: () => Promise<T>): Promise<T> {
+  const clean = ip && isIP(ip.trim()) ? ip.trim() : null;
+  return buyerIpStore.run(clean, fn);
+}
+
+// With a Headless channel private token (STOREFRONT_PRIVATE_TOKEN) the server authenticates as a
+// private client and forwards the buyer's IP; otherwise the public token, exactly as before.
+function getAuthHeaders(): Record<string, string> {
   const store = activeStore();
-  const token = storeConfig(store).storefrontToken;
-  if (!token) throw new StorefrontConfigError(`Missing ${storeEnvName(store, "STOREFRONT_ACCESS_TOKEN")}.`);
-  return token;
+  const { storefrontToken, storefrontPrivateToken } = storeConfig(store);
+  if (storefrontPrivateToken) {
+    const buyerIp = buyerIpStore.getStore();
+    return { "Shopify-Storefront-Private-Token": storefrontPrivateToken, ...(buyerIp ? { "Shopify-Storefront-Buyer-IP": buyerIp } : {}) };
+  }
+  if (!storefrontToken) {
+    throw new StorefrontConfigError(`Missing ${storeEnvName(store, "STOREFRONT_ACCESS_TOKEN")} or ${storeEnvName(store, "STOREFRONT_PRIVATE_TOKEN")}.`);
+  }
+  return { "X-Shopify-Storefront-Access-Token": storefrontToken };
 }
 
 interface GraphQLResponse<T> {
@@ -49,11 +72,11 @@ interface GraphQLResponse<T> {
  */
 export async function storefrontGraphQL<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
   const domain = getDomain();
-  const token = getToken();
+  const auth = getAuthHeaders();
 
   const res = await fetch(`https://${domain}/api/${API_VERSION}/graphql.json`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Shopify-Storefront-Access-Token": token },
+    headers: { "Content-Type": "application/json", ...auth },
     body: JSON.stringify({ query, variables }),
   });
 

@@ -8,7 +8,7 @@ and Shopify must not be able to trace the checkout back to the site.
 
 | Path | What Shopify receives |
 | --- | --- |
-| Cart sync (server, `lib/shopify/storefront.ts`) | Storefront API calls from Vercel's servers: variant ids, quantities, discount code, the visible gift-line attribute `Smycke` and the hidden `_ref` (a bare UUID). Headers: `content-type`, the storefront token, `user-agent: node`, `accept`, `accept-language: *`, `sec-fetch-mode: cors`. No `Origin`, no `Referer`, no site URL, no cookies. |
+| Cart sync (server, `lib/shopify/storefront.ts`) | Storefront API calls from Vercel's servers through the store's **Headless channel** storefront (the same channel the two earlier stores use): variant ids, quantities, discount code, the visible gift-line attribute `Smycke` and the hidden `_ref` (a bare UUID). Headers: `content-type`, the Headless **private** token (`Shopify-Storefront-Private-Token`), the buyer's IP (`Shopify-Storefront-Buyer-IP`, which Shopify sees in its checkout anyway; used for per-buyer bot protection and throttling), `user-agent: node`, `accept`, `accept-language: *`, `sec-fetch-mode: cors`. No `Origin`, no `Referer`, no site URL, no cookies. The Headless storefront's name shows in Shopify admin as the orders' sales channel, so give it a neutral name. |
 | Redirect to checkout (browser) | A normal navigation to Shopify's `checkoutUrl`. The site sends `Referrer-Policy: same-origin`, so the browser sends no `Referer` header and `document.referrer` is empty in the checkout. The URL holds only Shopify's own cart token and key. |
 | Tracking data | **None.** With store3 the site puts no `_fbp`/`_fbc`/visitor id/user agent/content ids on the Shopify cart. They are stored in Supabase (`checkout_attribution`, keyed by the cart token, only with marketing consent) and read back by the server-side Conversions API Purchase via the order's `cartToken`. |
 | Checkout pixel | **None** installed in store3. Meta gets the Purchase from the server (CAPI) only. |
@@ -30,9 +30,14 @@ npx tsx scripts/store3-shopify/verify-and-map.ts $SP/shop2.json $SP/map3.json
 npx tsx scripts/store3-shopify/fill-store3-ids.ts $SP/map3.json --write
 # 5. Discounts, through the site's own discount sync
 SHOPIFY_ACTIVE_STORE=store3 npx tsx scripts/store3-shopify/sync-discounts.ts
-# 6. Shipping to Sweden (needs store currency SEK)
+# 6. Sales channels: Headless only (run once the Headless token is verified; dry run without --write)
+npx tsx scripts/store3-shopify/set-publications.ts --add="<Headless storefront name>" --remove="Online Store" --write
+# 7. Shipping to Sweden (needs store currency SEK)
 npx tsx scripts/store3-shopify/setup-sweden-shipping.ts --write
 ```
+
+Vercel production also needs `STORE3_SHOPIFY_STOREFRONT_PRIVATE_TOKEN` (Headless private token,
+sensitive). With it set the public token is not used.
 
 ## Switch / rollback
 

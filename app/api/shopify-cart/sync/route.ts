@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { syncShopifyCart, type ShopifyCartSyncLine } from "@/lib/shopify/cart-sync";
+import { withBuyerIp } from "@/lib/shopify/storefront";
 import { parseCartLines } from "@/lib/discounts";
 import { buildTrackingAttributes, parseClientTracking } from "@/lib/marketing/cart-tracking-attributes";
 
@@ -25,7 +26,10 @@ export async function POST(req: NextRequest) {
   const tracking = parseClientTracking(body?.tracking);
   const trackingAttributes = buildTrackingAttributes(tracking, req.headers.get("user-agent"));
 
-  const result = await syncShopifyCart({ shopifyCartId, lines, discountCode, trackingAttributes });
+  // The buyer's own IP (Vercel sets x-real-ip), forwarded to Shopify only with a Headless private
+  // token, for per-buyer bot protection and throttling. Shopify sees this IP in its checkout anyway.
+  const buyerIp = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const result = await withBuyerIp(buyerIp, () => syncShopifyCart({ shopifyCartId, lines, discountCode, trackingAttributes }));
 
   // Server-side gate, independent of the UI hiding the "Till kassan" button (same philosophy as
   // the old Stripe-era app/api/checkout/route.ts) -- a checkoutUrl is never handed to the browser
