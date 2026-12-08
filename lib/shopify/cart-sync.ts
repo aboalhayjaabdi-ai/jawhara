@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { isVariantAvailable } from "@/lib/inventory";
 import { ATTR_CONTENTS, MANAGED_ATTRIBUTE_KEYS } from "@/lib/marketing/cart-tracking-attributes";
@@ -129,6 +130,14 @@ async function resolveDesiredLines(
   const contents = new Map<string, number>();
   if (lines.length === 0) return { desired, contents, warnings };
 
+  // Which unit of the bag gift offer is free (further down) depends only on the cart lines, so its
+  // pricing runs alongside the variant lookup instead of after it. The handler attached here only
+  // keeps an early return below from leaving the promise unobserved; the await further down still
+  // throws exactly as before if it fails.
+  const giftGid = giftLineVariantGid();
+  const giftTotals = giftGid ? computeCheckoutTotals(lines, discountCode) : null;
+  giftTotals?.catch(() => {});
+
   const variantIds = [...new Set(lines.map((l) => l.variantId))];
   const { data, error } = await supabaseService
     .from("product_variants")
@@ -184,9 +193,8 @@ async function resolveDesiredLines(
   // The free piece of the bag gift offer goes to Shopify as a 0 kr gift line, not as the real
   // jewelry (see lib/shopify/gift-line.ts). Which unit is the gift comes from the same calculation
   // the Jawhara cart shows (lib/discounts.ts).
-  const giftGid = giftLineVariantGid();
-  if (giftGid && desired.size > 0) {
-    const totals = await computeCheckoutTotals(lines, discountCode);
+  if (giftGid && giftTotals && desired.size > 0) {
+    const totals = await giftTotals;
     const giftOfferIds = new Set(totals.promoProgress.filter((p) => p.shape === "split").map((p) => p.discountId));
     const giftVariantIds = totals.appliedDiscounts.filter((a) => giftOfferIds.has(a.discountId)).flatMap((a) => a.freeVariantIds ?? []);
     for (const variantId of giftVariantIds) {
@@ -385,16 +393,33 @@ export async function syncShopifyCart(input: {
   // (buildTrackingAttributes) -- empty when the visitor hasn't accepted marketing cookies.
   trackingAttributes?: Record<string, string>;
 }): Promise<ShopifyCartSyncResult> {
+  // The existing cart is read from Shopify while the lines are resolved in Supabase: the two don't
+  // depend on each other, and doing them one after the other cost a full Storefront round trip on
+  // every sync, including the one the "Till kassan" click can wait on. Settled into a value here so
+  // a failure is only raised where the cart is used (the fast path below), exactly as before.
+  const existingCartId = decodeCartId(input.shopifyCartId);
+  const earlyRead: Promise<{ cart: StorefrontCart | null } | { error: unknown }> | null =
+    existingCartId && input.lines.length > 0 ? cartGet(existingCartId).then((cart) => ({ cart }), (error) => ({ error })) : null;
+
   const { desired, contents: lineContents, warnings } = await resolveDesiredLines(input.lines, input.discountCode);
 
   // Tracking data goes on the Shopify cart only for the stores whose checkout pixel reads it there.
   // For the others (store3) Shopify gets none of it; it is kept in Supabase against the cart token
-  // instead (lib/marketing/checkout-attribution.ts), after the cart is known below.
+  // instead (lib/marketing/checkout-attribution.ts), after the cart is known below. That write is
+  // only read when the order's Purchase is reported minutes later, so it runs after the response
+  // has been sent (next/server's after) instead of delaying it; outside a request (scripts) it is
+  // simply awaited.
   const onCart = trackingGoesOnCart();
   const tracking = onCart ? input.trackingAttributes ?? {} : {};
   const contents = onCart ? lineContents : new Map<string, number>();
   const keepOffCart = async (cart: StorefrontCart) => {
-    if (!onCart) await saveCheckoutAttribution(cart.id, input.trackingAttributes ?? {});
+    if (onCart) return;
+    const save = () => saveCheckoutAttribution(cart.id, input.trackingAttributes ?? {});
+    try {
+      after(save);
+    } catch {
+      await save();
+    }
   };
 
   if (desired.size === 0) {
@@ -409,13 +434,17 @@ export async function syncShopifyCart(input: {
     // version -- any cart id that still resolves is treated as usable. Checkout isn't wired to
     // actually convert a cart yet (Phase 3 only redirects to it; nothing completes a purchase),
     // so this can't yet go stale in practice -- revisit if that changes.
-    const existingCartId = decodeCartId(input.shopifyCartId);
     const desiredCodes = input.discountCode ? [input.discountCode] : [];
 
     // Fast path (see syncInOneCall). On any error it falls through to the original step-by-step
     // path below, which re-reads the cart first, so a half-applied batch is simply reconciled.
     try {
-      const read = existingCartId ? await cartGet(existingCartId) : null;
+      let read: StorefrontCart | null = null;
+      if (earlyRead) {
+        const r = await earlyRead;
+        if ("error" in r) throw r.error;
+        read = r.cart;
+      }
       const fast = await syncInOneCall(read, desired, desiredCodes, tracking, contents);
       if (!fast.cart) return emptyResult(null, [...warnings, ...fast.warnings]);
       await keepOffCart(fast.cart);
