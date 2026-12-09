@@ -1,6 +1,6 @@
 import { supabaseService } from "@/lib/supabase/service-client";
 import { shopifyGraphQL } from "@/lib/shopify/client";
-import { orderStores } from "@/lib/shopify/stores";
+import { orderStores, type StoreKey } from "@/lib/shopify/stores";
 import { sendEmail } from "./send";
 import { getOrderItemImages } from "@/lib/order-images";
 import { buildTrackingLinkUrl } from "@/lib/tracking/token";
@@ -42,14 +42,17 @@ const dayNumber = (ymd: string) => Math.round(new Date(`${ymd}T00:00:00Z`).getTi
 
 const ORDERS_QUERY = `query($ids:[ID!]!){ nodes(ids:$ids){ ... on Order { id fulfillmentOrders(first:5){ nodes { deliveryMethod { maxDeliveryDateTime } } } fulfillments(first:10){ displayStatus } } } }`;
 
-/** Latest delivery date (Stockholm) and whether Shopify itself already shows the order as delivered. */
-async function shopifyDeliveryInfo(shopifyIds: string[]): Promise<Map<string, { max: string | null; delivered: boolean }>> {
+/** Latest delivery date (Stockholm) and whether Shopify itself already shows the order as delivered.
+ * Each order is asked of its own store (orders.shopify_store); only orders whose store is not
+ * recorded yet are asked of each store in turn. */
+async function shopifyDeliveryInfo(rows: { shopify_id: string; shopify_store: string | null }[]): Promise<Map<string, { max: string | null; delivered: boolean }>> {
   const out = new Map<string, { max: string | null; delivered: boolean }>();
-  let missing = [...new Set(shopifyIds)];
-  for (const store of orderStores()) {
+  const stores = orderStores();
+  // Asks one store about these ids; returns the ids it did not know.
+  const ask = async (store: StoreKey, ids: string[]): Promise<string[]> => {
     const next: string[] = [];
-    for (let i = 0; i < missing.length; i += 50) {
-      const chunk = missing.slice(i, i + 50);
+    for (let i = 0; i < ids.length; i += 50) {
+      const chunk = ids.slice(i, i + 50);
       const data = await shopifyGraphQL<{ nodes: any[] }>(ORDERS_QUERY, { ids: chunk.map((id) => `gid://shopify/Order/${id}`) }, store).catch(() => ({ nodes: [] as any[] }));
       chunk.forEach((id, j) => {
         const n = data.nodes[j];
@@ -59,8 +62,20 @@ async function shopifyDeliveryInfo(shopifyIds: string[]): Promise<Map<string, { 
         out.set(id, { max: maxes.length ? stockholmDate(maxes.at(-1)) : null, delivered: fs.length > 0 && fs.every((f: any) => f.displayStatus === "DELIVERED") });
       });
     }
-    missing = next;
+    return next;
+  };
+  const byStore = new Map<StoreKey, Set<string>>();
+  const unknown = new Set<string>();
+  for (const r of rows) {
+    const s = stores.find((k) => k === r.shopify_store);
+    if (s) (byStore.get(s) ?? byStore.set(s, new Set()).get(s)!).add(r.shopify_id);
+    else unknown.add(r.shopify_id);
+  }
+  for (const [store, ids] of byStore) await ask(store, [...ids]);
+  let missing = [...unknown];
+  for (const store of stores) {
     if (!missing.length) break;
+    missing = await ask(store, missing);
   }
   return out;
 }
@@ -69,7 +84,7 @@ async function shopifyDeliveryInfo(shopifyIds: string[]): Promise<Map<string, { 
 export async function listDelayCandidates(now: Date = new Date()): Promise<DelayCandidate[]> {
   const { data, error } = await supabaseService
     .from("orders")
-    .select("id, order_number, email, created_at, shopify_id, financial_status, cancelled_at, is_test_order, hidden_at, shipping_address_id, fulfillments(tracking_number, status)")
+    .select("id, order_number, email, created_at, shopify_id, shopify_store, financial_status, cancelled_at, is_test_order, hidden_at, shipping_address_id, fulfillments(tracking_number, status)")
     .gte("created_at", ORDERS_FROM)
     .not("shopify_id", "is", null)
     .order("created_at");
@@ -89,7 +104,7 @@ export async function listDelayCandidates(now: Date = new Date()): Promise<Delay
     for (const l of logged ?? []) if (l.entity_id) sent.add(l.entity_id);
   }
   const open = shipped.filter((o: any) => !sent.has(o.id));
-  const info = await shopifyDeliveryInfo(open.map((o: any) => String(o.shopify_id)));
+  const info = await shopifyDeliveryInfo(open.map((o: any) => ({ shopify_id: String(o.shopify_id), shopify_store: o.shopify_store ?? null })));
   const today = dayNumber(stockholmDate(now));
 
   const addressIds = open.map((o: any) => o.shipping_address_id).filter(Boolean);

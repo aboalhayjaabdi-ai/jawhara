@@ -210,6 +210,9 @@ export async function upsertShopifyOrder(o: ShopifyOrderNode, store: StoreKey = 
     .upsert(
       {
         shopify_id: sid,
+        // The store this order was read from: storeForNode (lib/shopify/client.ts) reads it back so
+        // later calls for this order go straight to its own store.
+        shopify_store: store,
         source: "shopify",
         customer_id: o.customer ? customerIdByShopify.get(idTail(o.customer.id)!) ?? null : null,
         order_number: o.name,
