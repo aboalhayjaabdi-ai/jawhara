@@ -17,6 +17,9 @@ const ACTION_LABELS: Record<string, string> = {
   "orders.bulk_fulfill": "Massleverans",
   "orders.create_manual": "Manuell order skapad",
   "orders.mark_paid_manual": "Markerad som betald manuellt",
+  "email.delay_notice_sent": "Förseningsmejl skickat till kunden",
+  "email.delivery_check_sent": "Leveranskoll-mejl skickat till kunden",
+  "email.tracking_reminder_sent": "Påminnelse om spårningsnummer skickad",
 };
 
 /**

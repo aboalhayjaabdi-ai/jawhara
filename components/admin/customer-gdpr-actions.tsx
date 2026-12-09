@@ -3,14 +3,27 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { anonymizeCustomerAction, deleteCustomerAction } from "@/app/admin/(authenticated)/customers/[id]/actions/gdpr";
+import { Card } from "./ui";
+import { Dialog } from "./dialog";
+import { toast } from "./confirm-dialog";
+import { IconDownload } from "./icons";
 
+/**
+ * GDPR tools: data export, anonymisation and (for customers without orders) permanent deletion.
+ * Both destructive actions require typing the customer's name in a confirmation dialog.
+ */
 export function CustomerGdprActions({ customerId, customerLabel, hasOrders }: { customerId: string; customerLabel: string; hasOrders: boolean }) {
   const router = useRouter();
   const [mode, setMode] = useState<"none" | "anonymize" | "delete">("none");
   const [confirmText, setConfirmText] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function open(next: "anonymize" | "delete") {
+    setConfirmText("");
+    setError(null);
+    setMode(next);
+  }
 
   function runAnonymize() {
     setError(null);
@@ -18,7 +31,7 @@ export function CustomerGdprActions({ customerId, customerLabel, hasOrders }: { 
       const result = await anonymizeCustomerAction(customerId, true);
       if (result.ok) {
         setMode("none");
-        setMessage(result.restricted ? "Personuppgifter anonymiserade. Orderhistoriken bevarades för bokföringsändamål." : "Kunden anonymiserad.");
+        toast(result.restricted ? "Personuppgifterna anonymiserades. Orderhistoriken bevarades för bokföringen." : "Kunden anonymiserades", { duration: 6000 });
         router.refresh();
       } else {
         setError(result.error);
@@ -31,6 +44,7 @@ export function CustomerGdprActions({ customerId, customerLabel, hasOrders }: { 
     startTransition(async () => {
       const result = await deleteCustomerAction(customerId, true);
       if (result.ok) {
+        toast("Kunden raderades");
         router.push("/admin/customers");
       } else {
         setError(result.error);
@@ -39,57 +53,64 @@ export function CustomerGdprActions({ customerId, customerLabel, hasOrders }: { 
     });
   }
 
+  const confirmed = confirmText.trim() === customerLabel.trim();
+
   return (
-    <div className="rounded-lg border border-rose-200 bg-rose-50 p-5">
-      <div className="mb-2 text-xs font-semibold text-rose-700">GDPR</div>
-      <p className="mb-3 text-xs text-rose-700">
-        Exportera personuppgifter, anonymisera, eller radera kunden permanent. {hasOrders && "Kunden har orderhistorik som måste bevaras för bokföringsändamål -- radering är inte tillgänglig; använd Anonymisera."}
+    <Card title="Personuppgifter (GDPR)" bodyClassName="space-y-3 text-[13px]">
+      <p className="text-gray-600">
+        Exportera, anonymisera eller radera kundens personuppgifter.
+        {hasOrders && " Kunden har orderhistorik som måste sparas för bokföringen, så radering är inte möjlig – använd Anonymisera."}
       </p>
-
-      <a
-        href={`/api/admin/customers/${customerId}/export-data`}
-        className="mb-3 inline-block text-xs font-medium text-gray-700 underline hover:text-gray-900"
-      >
-        Exportera personuppgifter (GDPR)
-      </a>
-
-      {message && <div className="mb-2 text-xs text-emerald-700">{message}</div>}
-      {error && <div className="mb-2 text-xs text-rose-700">{error}</div>}
-
-      {mode === "none" && (
-        <div className="flex gap-3">
-          <button type="button" onClick={() => setMode("anonymize")} className="text-xs font-medium text-amber-700 underline hover:text-amber-900">
-            Anonymisera…
+      <div className="flex flex-wrap gap-2">
+        <a href={`/api/admin/customers/${customerId}/export-data`} className="adm-btn adm-btn-sm">
+          <IconDownload size={14} />
+          Exportera data
+        </a>
+        <button type="button" onClick={() => open("anonymize")} className="adm-btn adm-btn-sm">
+          Anonymisera…
+        </button>
+        {!hasOrders && (
+          <button type="button" onClick={() => open("delete")} className="adm-btn adm-btn-sm text-[#c70a24]">
+            Radera…
           </button>
-          {!hasOrders && (
-            <button type="button" onClick={() => setMode("delete")} className="text-[13px] font-medium text-[#c70a24] hover:underline">
-              Radera permanent…
-            </button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
-      {mode !== "none" && (
-        <div className="space-y-2">
-          <label className="text-xs text-rose-700">
-            Skriv <strong>{customerLabel}</strong> för att bekräfta
-          </label>
-          <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} className="adm-input w-full border-rose-300" />
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={mode === "anonymize" ? runAnonymize : runDelete}
-              disabled={isPending || confirmText !== customerLabel}
-              className={`rounded-md px-3 py-2 text-xs font-medium text-white disabled:opacity-50 ${mode === "anonymize" ? "bg-amber-600 hover:bg-amber-700" : "bg-rose-600 hover:bg-rose-700"}`}
-            >
-              {mode === "anonymize" ? "Anonymisera permanent" : "Radera permanent"}
-            </button>
-            <button type="button" onClick={() => setMode("none")} className="text-xs text-gray-500 hover:text-gray-900">
+      <Dialog
+        open={mode !== "none"}
+        onClose={() => !isPending && setMode("none")}
+        role="alertdialog"
+        title={mode === "delete" ? "Radera kunden permanent?" : "Anonymisera kunden?"}
+        footer={
+          <>
+            <button type="button" onClick={() => setMode("none")} disabled={isPending} className="adm-btn">
               Avbryt
             </button>
-          </div>
+            <button type="button" onClick={mode === "anonymize" ? runAnonymize : runDelete} disabled={isPending || !confirmed} className="adm-btn-critical">
+              {isPending ? "Bearbetar…" : mode === "anonymize" ? "Anonymisera permanent" : "Radera permanent"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-[13px] text-gray-700">
+          <p>
+            {mode === "delete"
+              ? "Kunden och alla adresser raderas. Det går inte att ångra."
+              : "Namn, e-post, telefon och adresser ersätts permanent. Ordrar och belopp finns kvar för bokföringen. Det går inte att ångra."}
+          </p>
+          <label className="block">
+            <span className="adm-label">
+              Skriv <strong className="font-semibold text-gray-900">{customerLabel}</strong> för att bekräfta
+            </span>
+            <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" className="adm-input w-full" />
+          </label>
+          {error && (
+            <div role="alert" className="rounded-lg bg-[#fee9e8] px-3 py-2 text-[#8e0b21]">
+              {error}
+            </div>
+          )}
         </div>
-      )}
-    </div>
+      </Dialog>
+    </Card>
   );
 }

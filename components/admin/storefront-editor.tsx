@@ -95,12 +95,12 @@ function SortableSectionRow({
           {isOpen ? "Stäng" : "Redigera"}
         </button>
         {!confirmDelete ? (
-          <button type="button" onClick={() => setConfirmDelete(true)} className="text-xs text-rose-600 hover:text-rose-700">
+          <button type="button" onClick={() => setConfirmDelete(true)} className="text-xs text-[#c70a24] hover:text-[#8e0b21]">
             Ta bort
           </button>
         ) : (
           <>
-            <button type="button" onClick={onDelete} className="text-xs font-medium text-rose-700">
+            <button type="button" onClick={onDelete} className="text-xs font-medium text-[#c70a24]">
               Bekräfta
             </button>
             <button type="button" onClick={() => setConfirmDelete(false)} className="text-xs text-gray-400">
@@ -227,7 +227,7 @@ export function StorefrontEditor({ initialSections, meta }: { initialSections: S
         {showPublish && (
           <div className="border-b border-gray-200 bg-white p-3">
             <label className="adm-label">Anteckning (valfri)</label>
-            <input value={publishNote} onChange={(e) => setPublishNote(e.target.value)} className="adm-input adm-input-sm mt-1 w-full px-2" placeholder="Vad ändrades?" />
+            <input value={publishNote} onChange={(e) => setPublishNote(e.target.value)} className="adm-input adm-input-sm w-full px-2" placeholder="Vad ändrades?" />
             <div className="mt-2 flex gap-2">
               <button type="button" onClick={handlePublish} disabled={isPending} className="adm-btn-primary adm-btn-sm">
                 {isPending ? "Publicerar…" : "Bekräfta publicering"}
@@ -238,10 +238,10 @@ export function StorefrontEditor({ initialSections, meta }: { initialSections: S
             </div>
           </div>
         )}
-        {message && <div className="border-b border-gray-200 bg-white px-3 py-2 text-xs text-emerald-600">{message}</div>}
+        {message && <div className="border-b border-gray-200 bg-white px-3 py-2 text-xs text-[#0c5132]">{message}</div>}
 
         <div className="flex-1 space-y-2 overflow-y-auto p-3">
-          {/* Explicit id -- prevents dnd-kit's auto-generated aria-describedby id from drifting
+          {/* Explicit id – prevents dnd-kit's auto-generated aria-describedby id from drifting
               between the server render and client hydration pass (a known dnd-kit SSR quirk). */}
           <DndContext id="storefront-editor-sections" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>

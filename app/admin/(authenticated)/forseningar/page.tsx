@@ -54,7 +54,7 @@ export default async function DelaysPage() {
                   <td className="px-3 py-2">{r.orderedAt}</td>
                   <td className="px-3 py-2">{r.latestDelivery}</td>
                   <td className="px-3 py-2">
-                    {r.daysLate > 0 ? <span className="font-semibold text-red-700">{r.daysLate} dagar sen</span> : r.daysLate === 0 ? <span className="text-amber-700">Sista dagen idag</span> : <span className="text-amber-700">Sista dagen i morgon</span>}
+                    {r.daysLate > 0 ? <span className="font-semibold text-red-700">{r.daysLate} dagar sen</span> : r.daysLate === 0 ? <span className="text-[#8a6116]">Sista dagen idag</span> : <span className="text-[#8a6116]">Sista dagen i morgon</span>}
                   </td>
                   <td className="px-3 py-2">
                     {r.trackingNumbers.map((t) => (

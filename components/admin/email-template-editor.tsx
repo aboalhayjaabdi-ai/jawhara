@@ -104,22 +104,22 @@ export function EmailTemplateEditor({
       <div className="space-y-4">
         <div className="adm-card p-4 text-xs text-gray-500">
           {hasUnpublishedChanges ? (
-            <span className="text-amber-700">Det finns opublicerade ändringar.</span>
+            <span className="text-[#8a6116]">Det finns opublicerade ändringar.</span>
           ) : (
-            <span className="text-emerald-700">Utkast matchar den publicerade versionen.</span>
+            <span className="text-[#0c5132]">Utkast matchar den publicerade versionen.</span>
           )}{" "}
           Senast publicerad: {formatDate(publishedAt)}.
         </div>
 
         <div>
           <label className="adm-label">Ämnesrad</label>
-          <input value={subject} onChange={(e) => setSubject(e.target.value)} className="adm-input mt-1 w-full" />
+          <input value={subject} onChange={(e) => setSubject(e.target.value)} className="adm-input w-full" />
           <p className="mt-1 text-xs text-gray-400">Måste innehålla platshållaren {"{{orderNumber}}"}, som ersätts med det riktiga ordernumret.</p>
         </div>
 
         <div>
           <label className="adm-label">Rubrik i mejlet</label>
-          <input value={heading} onChange={(e) => setHeading(e.target.value)} className="adm-input mt-1 w-full" />
+          <input value={heading} onChange={(e) => setHeading(e.target.value)} className="adm-input w-full" />
         </div>
 
         <div>
@@ -148,7 +148,7 @@ export function EmailTemplateEditor({
             type="button"
             onClick={handlePublish}
             disabled={isPending}
-            className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="adm-btn-primary"
           >
             Publicera
           </button>

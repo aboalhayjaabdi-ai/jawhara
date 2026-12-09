@@ -109,7 +109,7 @@ export default function ResetPasswordPage() {
         </form>
       )}
 
-      {status === "done" && <p className="text-center text-sm text-emerald-700">Lösenordet är sparat. Skickar dig till inloggningen…</p>}
+      {status === "done" && <p className="text-center text-sm text-[#0c5132]">Lösenordet är sparat. Skickar dig till inloggningen…</p>}
       {!ready && error && <p className="text-center text-sm text-red-600">{error}</p>}
     </div>
   );

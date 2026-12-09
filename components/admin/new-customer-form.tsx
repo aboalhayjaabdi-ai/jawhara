@@ -28,20 +28,20 @@ export function NewCustomerForm() {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="adm-label">Förnamn</label>
-          <input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="adm-input mt-1 w-full" />
+          <input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="adm-input w-full" />
         </div>
         <div>
           <label className="adm-label">Efternamn</label>
-          <input value={lastName} onChange={(e) => setLastName(e.target.value)} className="adm-input mt-1 w-full" />
+          <input value={lastName} onChange={(e) => setLastName(e.target.value)} className="adm-input w-full" />
         </div>
       </div>
       <div>
         <label className="adm-label">E-post</label>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="adm-input mt-1 w-full" />
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="adm-input w-full" />
       </div>
       <div>
         <label className="adm-label">Telefon</label>
-        <input value={phone} onChange={(e) => setPhone(e.target.value)} className="adm-input mt-1 w-full" />
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} className="adm-input w-full" />
       </div>
       <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900">
         <input type="checkbox" checked={acceptsMarketing} onChange={(e) => setAcceptsMarketing(e.target.checked)} />

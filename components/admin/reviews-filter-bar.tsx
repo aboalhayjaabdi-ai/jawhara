@@ -25,15 +25,15 @@ export function ReviewsFilterBar() {
         onKeyDown={(e) => e.key === "Enter" && update({ q })}
         onBlur={() => update({ q })}
         placeholder="Sök författare, text eller e-post…"
-        className="w-64 rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+        className="adm-input w-full sm:w-64"
       />
-      <select defaultValue={searchParams.get("status") ?? ""} onChange={(e) => update({ status: e.target.value || null })} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm">
+      <select defaultValue={searchParams.get("status") ?? ""} onChange={(e) => update({ status: e.target.value || null })} className="adm-input">
         <option value="">Alla statusar</option>
         <option value="pending">Väntar</option>
         <option value="approved">Godkänd</option>
         <option value="rejected">Avvisad</option>
       </select>
-      <select defaultValue={searchParams.get("rating") ?? ""} onChange={(e) => update({ rating: e.target.value || null })} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm">
+      <select defaultValue={searchParams.get("rating") ?? ""} onChange={(e) => update({ rating: e.target.value || null })} className="adm-input">
         <option value="">Alla betyg</option>
         <option value="5">5 stjärnor</option>
         <option value="4">4 stjärnor</option>
@@ -41,13 +41,13 @@ export function ReviewsFilterBar() {
         <option value="2">2 stjärnor</option>
         <option value="1">1 stjärna</option>
       </select>
-      <select defaultValue={searchParams.get("source") ?? ""} onChange={(e) => update({ source: e.target.value || null })} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm">
+      <select defaultValue={searchParams.get("source") ?? ""} onChange={(e) => update({ source: e.target.value || null })} className="adm-input">
         <option value="">Alla källor</option>
         <option value="judgeme">Judge.me</option>
         <option value="manual">Manuell</option>
         <option value="storefront">Webbutik</option>
       </select>
-      <select defaultValue={searchParams.get("verified") ?? ""} onChange={(e) => update({ verified: e.target.value || null })} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm">
+      <select defaultValue={searchParams.get("verified") ?? ""} onChange={(e) => update({ verified: e.target.value || null })} className="adm-input">
         <option value="">Alla köp</option>
         <option value="true">Endast verifierade köp</option>
         <option value="false">Ej verifierade</option>
@@ -58,7 +58,7 @@ export function ReviewsFilterBar() {
           const [sort, dir] = e.target.value.split(":");
           update({ sort, dir });
         }}
-        className="rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+        className="adm-input"
       >
         <option value="created_at:desc">Senaste först</option>
         <option value="created_at:asc">Äldsta först</option>

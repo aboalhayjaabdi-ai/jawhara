@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import { updateCollectionCore } from "@/app/admin/(authenticated)/collections/[id]/actions/core";
+import { Card } from "./ui";
+import { toast } from "./confirm-dialog";
 
 export function CollectionCoreForm({
   collectionId,
@@ -16,7 +18,6 @@ export function CollectionCoreForm({
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.descriptionHtml ?? "");
   const [templateSuffix, setTemplateSuffix] = useState(initial.templateSuffix ?? "");
-  const [status, setStatus] = useState<"idle" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -24,46 +25,40 @@ export function CollectionCoreForm({
     setError(null);
     startTransition(async () => {
       const result = await updateCollectionCore(collectionId, { title, descriptionHtml: description || null, templateSuffix: templateSuffix || null });
-      if (result.ok) {
-        setStatus("saved");
-        setTimeout(() => setStatus("idle"), 2000);
-      } else setError(result.error);
+      if (result.ok) toast("Kollektionen sparades");
+      else setError(result.error);
     });
   }
 
+  const dirty = title !== initial.title || description !== (initial.descriptionHtml ?? "") || templateSuffix !== (initial.templateSuffix ?? "");
+
   return (
-    <div className="adm-card p-4 sm:p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="adm-card-title">Kollektionsinformation</div>
-        {status === "saved" && <span className="text-xs text-[#0c5132]">Sparat</span>}
+    <Card title="Kollektion" bodyClassName="space-y-3">
+      <label className="block">
+        <span className="adm-label">Titel</span>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />
+      </label>
+      <div>
+        <span className="adm-label">Beskrivning</span>
+        <RichTextEditor value={description} onChange={setDescription} />
       </div>
-      <div className="space-y-3">
-        <div>
-          <label className="adm-label">Titel</label>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input mt-1 w-full" />
-        </div>
-        <div>
-          <label className="adm-label">Beskrivning</label>
-          <div className="mt-1">
-            <RichTextEditor value={description} onChange={setDescription} />
-          </div>
-        </div>
-        <div>
-          <label className="adm-label">Produktmall (för underkategori-rutor)</label>
-          <select value={templateSuffix} onChange={(e) => setTemplateSuffix(e.target.value)} className="adm-input mt-1 w-full">
-            <option value="">Ingen mall</option>
-            {templateOptions.map((t) => (
-              <option key={t.key} value={t.key}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
+      <label className="block">
+        <span className="adm-label">Mall för underkategori-rutor</span>
+        <select value={templateSuffix} onChange={(e) => setTemplateSuffix(e.target.value)} className="adm-select w-full">
+          <option value="">Ingen mall</option>
+          {templateOptions.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
+      <div className="flex justify-end">
+        <button type="button" onClick={save} disabled={isPending || !dirty || !title.trim()} className="adm-btn-primary">
+          {isPending ? "Sparar…" : "Spara"}
+        </button>
       </div>
-      {error && <div className="mt-3 text-sm text-rose-600">{error}</div>}
-      <button type="button" onClick={save} disabled={isPending} className="adm-btn-primary mt-4">
-        {isPending ? "Sparar…" : "Spara"}
-      </button>
-    </div>
+    </Card>
   );
 }

@@ -1,92 +1,140 @@
 import Link from "next/link";
 import Image from "next/image";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
+import { ListSearchInput } from "@/components/admin/list-controls";
+import { PageHeader, Pagination, EmptyState, Banner, pageHref } from "@/components/admin/ui";
+import { IconCollection, IconImage, IconPlus, IconSearch } from "@/components/admin/icons";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Kollektioner" };
 
 const PAGE_SIZE = 50;
 
-export default async function AdminCollectionsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+type SP = Record<string, string | string[] | undefined>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+
+function Thumb({ url }: { url: string | null }) {
+  return (
+    <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+      {url ? <Image src={url} alt="" fill className="object-cover" sizes="40px" /> : <IconImage size={16} className="absolute inset-0 m-auto text-gray-400" />}
+    </div>
+  );
+}
+
+export default async function AdminCollectionsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const q = Array.isArray(sp.q) ? sp.q[0] : sp.q;
-  const page = Math.max(1, Number(Array.isArray(sp.page) ? sp.page[0] : sp.page ?? "1") || 1);
+  const q = one(sp.q).trim();
+  const page = Math.max(1, Number(one(sp.page) || "1") || 1);
   const offset = (page - 1) * PAGE_SIZE;
 
   const supabase = await createAuthServerClient();
-  let query = supabase.from("collections").select("id, title, handle, image_url, source, template_suffix", { count: "exact" });
-  if (q) query = query.ilike("title", `%${q}%`);
-  const { data: collections, count } = await query.order("title").range(offset, offset + PAGE_SIZE - 1);
+  let query = supabase.from("collections").select("id, title, handle, image_url, source, template_suffix, collection_products(count)", { count: "exact" });
+  if (q) {
+    // Title or handle; LIKE wildcards in the input are matched literally.
+    const term = q.replace(/[\\%_]/g, "\\$&").replace(/[,()"]/g, " ");
+    query = query.or(`title.ilike.%${term}%,handle.ilike.%${term}%`);
+  }
+  const { data: collections, count, error } = await query.order("title").range(offset, offset + PAGE_SIZE - 1);
+  if (error) console.error("[admin/collections] list query failed", error);
 
   const total = count ?? 0;
   const hasNextPage = page * PAGE_SIZE < total;
+  const rows = (collections ?? []).map((c) => ({
+    ...c,
+    productCount: Array.isArray(c.collection_products) ? ((c.collection_products[0] as { count?: number } | undefined)?.count ?? 0) : 0,
+  }));
+  const rangeLabel = total > 0 ? `${offset + 1}–${Math.min(offset + rows.length, total)} av ${total}` : null;
+  const href = (id: string) => `/admin/collections/${id}`;
+  const productsLabel = (n: number) => `${n} ${n === 1 ? "produkt" : "produkter"}`;
 
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="adm-page-title">Kollektioner</h1>
-        <Link href="/admin/collections/new" className="adm-btn-primary">
-          Ny kollektion
-        </Link>
-      </div>
-
-      <div className="mb-3 adm-card-title">{total} kollektioner totalt</div>
-
-      <form className="mb-4" action="/admin/collections" method="get">
-        <input name="q" defaultValue={q ?? ""} placeholder="Sök titel…" className="adm-input w-56" />
-      </form>
-
-      <div className="overflow-hidden adm-card">
-        <table className="adm-table">
-          <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
-              <th className="px-2 py-3"></th>
-              <th className="px-5 py-3">Kollektion</th>
-              <th className="px-5 py-3">Handle</th>
-              <th className="px-5 py-3">Mall</th>
-              <th className="px-5 py-3">Källa</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(collections ?? []).map((c) => (
-              <tr key={c.id} className="">
-                <td className="px-2 py-3">
-                  <div className="relative h-10 w-10 overflow-hidden rounded bg-gray-100">
-                    {c.image_url && <Image src={c.image_url} alt="" fill className="object-cover" sizes="40px" />}
-                  </div>
-                </td>
-                <td className="px-5 py-3">
-                  <Link href={`/admin/collections/${c.id}`} className="font-medium text-gray-900 hover:underline">
-                    {c.title}
-                  </Link>
-                </td>
-                <td className="px-5 py-3 text-gray-500">{c.handle}</td>
-                <td className="px-5 py-3 text-gray-500">{c.template_suffix || "—"}</td>
-                <td className="px-5 py-3">
-                  <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${c.source === "shopify" ? "bg-gray-100 text-gray-700" : "text-gray-400"}`}>
-                    {c.source === "shopify" ? "Shopify" : "Manuell"}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {(collections ?? []).length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Inga kollektioner hittades.</p>}
-      </div>
-
-      {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
-          {page > 1 && (
-            <Link href={`/admin/collections?${q ? `q=${q}&` : ""}page=${page - 1}`} className="text-gray-500 hover:text-gray-900">
-              Föregående
-            </Link>
-          )}
-          {hasNextPage && (
-            <Link href={`/admin/collections?${q ? `q=${q}&` : ""}page=${page + 1}`} className="text-gray-500 hover:text-gray-900">
-              Nästa
-            </Link>
-          )}
+    <div className="adm-page">
+      <PageHeader
+        title="Kollektioner"
+        actions={
+          <Link href="/admin/collections/new" className="adm-btn-primary">
+            <IconPlus size={16} />
+            Skapa kollektion
+          </Link>
+        }
+      />
+      <div className="adm-card overflow-hidden">
+        <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-2">
+          <ListSearchInput placeholder="Sök titel eller handle…" />
         </div>
-      )}
+
+        {error ? (
+          <div className="p-4">
+            <Banner tone="critical" title="Kollektionerna kunde inte hämtas">
+              Försök igen om en stund.
+            </Banner>
+          </div>
+        ) : rows.length === 0 ? (
+          q ? (
+            <EmptyState icon={<IconSearch />} title={`Inga kollektioner matchar "${q}"`} description="Kontrollera stavningen eller sök på en del av titeln." />
+          ) : (
+            <EmptyState
+              icon={<IconCollection />}
+              title="Inga kollektioner ännu"
+              description="Gruppera produkter i kollektioner för att visa dem tillsammans i webbutiken."
+              action={
+                <Link href="/admin/collections/new" className="adm-btn-primary">
+                  Skapa kollektion
+                </Link>
+              }
+            />
+          )
+        ) : (
+          <>
+            <ul className="divide-y divide-gray-100 md:hidden">
+              {rows.map((c) => (
+                <li key={c.id}>
+                  <Link href={href(c.id)} prefetch={false} className="flex items-center gap-3 px-4 py-3 active:bg-gray-50">
+                    <Thumb url={c.image_url} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] font-semibold text-gray-900">{c.title}</div>
+                      <div className="truncate text-xs text-gray-600">
+                        {productsLabel(c.productCount)}
+                        {c.template_suffix && ` · Mall: ${c.template_suffix}`}
+                      </div>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="adm-scroll-x hidden md:block">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th>Kollektion</th>
+                    <th className="text-right">Produkter</th>
+                    <th className="hidden lg:table-cell">Handle</th>
+                    <th>Mall</th>
+                    <th className="hidden lg:table-cell">Källa</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((c) => (
+                    <tr key={c.id}>
+                      <td className="max-w-[360px]">
+                        <Link href={href(c.id)} prefetch={false} className="flex items-center gap-3 font-semibold text-gray-900 hover:underline">
+                          <Thumb url={c.image_url} />
+                          <span className="truncate">{c.title}</span>
+                        </Link>
+                      </td>
+                      <td className="whitespace-nowrap text-right tabular-nums text-gray-700">{c.productCount}</td>
+                      <td className="hidden max-w-[220px] truncate text-gray-600 lg:table-cell">{c.handle}</td>
+                      <td className="whitespace-nowrap text-gray-600">{c.template_suffix || "Standard"}</td>
+                      <td className="hidden whitespace-nowrap text-gray-600 lg:table-cell">{c.source === "shopify" ? "Shopify" : "Manuell"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+      <Pagination prevHref={page > 1 ? pageHref("/admin/collections", sp, page - 1) : null} nextHref={hasNextPage ? pageHref("/admin/collections", sp, page + 1) : null} label={rangeLabel} />
     </div>
   );
 }

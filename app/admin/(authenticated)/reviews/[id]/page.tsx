@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { ReviewForm, type ReviewFormInitial } from "@/components/admin/review-form";
 import { ReviewReplyCard } from "@/components/admin/review-reply-card";
+import { PageHeader } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -31,13 +32,8 @@ export default async function AdminReviewDetailPage({ params }: { params: Promis
   };
 
   return (
-    <div className="max-w-2xl">
-      <Link href="/admin/reviews" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-        ← Recensioner
-      </Link>
-      <h1 className="mt-1 mb-1 adm-page-title">
-        {(review as any).products?.title ?? "(okänd produkt)"}
-      </h1>
+    <div className="adm-page-narrow">
+      <PageHeader title={(review as any).products?.title ?? "(okänd produkt)"} backHref="/admin/reviews" backLabel="Tillbaka till recensioner" />
       {(review as any).products?.handle && (
         <a
           href={`/products/${(review as any).products.handle}`}
@@ -50,7 +46,7 @@ export default async function AdminReviewDetailPage({ params }: { params: Promis
       )}
 
       {(review as any).orders?.id && (
-        <div className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+        <div className="adm-banner adm-banner-success mt-3">
           Kopplad till order{" "}
           <Link href={`/admin/orders/${(review as any).orders.id}`} className="font-medium underline">
             {(review as any).orders.order_number}

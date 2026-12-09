@@ -133,7 +133,7 @@ export function ManualOrderForm() {
           />
           {searching && <div className="mt-1 text-xs text-gray-400">Söker…</div>}
           {results.length > 0 && (
-            <div className="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white shadow-lg">
+            <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-[var(--adm-shadow-pop)]">
               {results.map((product) => (
                 <div key={product.id} className="border-b border-gray-100 last:border-0">
                   <div className="px-3 py-1.5 text-xs font-medium text-gray-900">{product.title}</div>
@@ -165,7 +165,7 @@ export function ManualOrderForm() {
                 min={1}
                 value={line.quantity}
                 onChange={(e) => updateLine(i, { quantity: Math.max(1, Number(e.target.value)) })}
-                className="w-16 rounded-md border border-gray-200 px-2 py-1 text-right text-sm"
+                className="adm-input adm-input-sm w-16 text-right"
               />
               <input
                 type="number"
@@ -173,9 +173,9 @@ export function ManualOrderForm() {
                 step="0.01"
                 value={line.unitPrice}
                 onChange={(e) => updateLine(i, { unitPrice: Math.max(0, Number(e.target.value)) })}
-                className="w-20 rounded-md border border-gray-200 px-2 py-1 text-right text-sm"
+                className="adm-input adm-input-sm w-20 text-right"
               />
-              <button type="button" onClick={() => removeLine(i)} className="text-xs text-rose-600 hover:text-rose-700">
+              <button type="button" onClick={() => removeLine(i)} className="text-xs text-[#c70a24] hover:text-[#8e0b21]">
                 Ta bort
               </button>
             </div>
@@ -214,7 +214,7 @@ export function ManualOrderForm() {
           />
         </div>
 
-        {error && <div className="mt-3 text-sm text-rose-600">{error}</div>}
+        {error && <div className="mt-3 text-sm text-[#c70a24]">{error}</div>}
 
         <button
           type="button"

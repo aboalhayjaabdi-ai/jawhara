@@ -1,7 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { addAddress, updateAddress, deleteAddress, setDefaultAddress, type AddressInput } from "@/app/admin/(authenticated)/customers/[id]/actions/addresses";
+import { Card } from "./ui";
+import { Dialog } from "./dialog";
+import { confirmAction, toast } from "./confirm-dialog";
+import { CopyButton } from "./copy-button";
 
 export type Address = {
   id: string;
@@ -38,80 +43,94 @@ function emptyAddress(): AddressInput {
   };
 }
 
-function AddressForm({ initial, onSave, onCancel, isPending }: { initial: AddressInput; onSave: (input: AddressInput) => void; onCancel: () => void; isPending: boolean }) {
-  const [form, setForm] = useState<AddressInput>(initial);
-  const set = (patch: Partial<AddressInput>) => setForm((f) => ({ ...f, ...patch }));
-
+function Field({ label, value, onChange, className, autoComplete }: { label: string; value: string | null; onChange: (v: string | null) => void; className?: string; autoComplete?: string }) {
   return (
-    <div className="space-y-2 rounded-md border border-gray-200 bg-gray-50 p-3">
-      <div className="grid grid-cols-2 gap-2">
-        <input value={form.firstName ?? ""} onChange={(e) => set({ firstName: e.target.value || null })} placeholder="Förnamn" className="rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
-        <input value={form.lastName ?? ""} onChange={(e) => set({ lastName: e.target.value || null })} placeholder="Efternamn" className="rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
+    <label className={`block ${className ?? ""}`}>
+      <span className="adm-label">{label}</span>
+      <input value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} autoComplete={autoComplete ?? "off"} className="adm-input w-full" />
+    </label>
+  );
+}
+
+function AddressFields({ form, set }: { form: AddressInput; set: (patch: Partial<AddressInput>) => void }) {
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+        <Field label="Förnamn" value={form.firstName} onChange={(v) => set({ firstName: v })} />
+        <Field label="Efternamn" value={form.lastName} onChange={(v) => set({ lastName: v })} />
       </div>
-      <input value={form.company ?? ""} onChange={(e) => set({ company: e.target.value || null })} placeholder="Företag" className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
-      <input value={form.address1 ?? ""} onChange={(e) => set({ address1: e.target.value || null })} placeholder="Adress" className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
-      <input value={form.address2 ?? ""} onChange={(e) => set({ address2: e.target.value || null })} placeholder="Adress 2" className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
-      <div className="grid grid-cols-3 gap-2">
-        <input value={form.zip ?? ""} onChange={(e) => set({ zip: e.target.value || null })} placeholder="Postnr" className="rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
-        <input value={form.city ?? ""} onChange={(e) => set({ city: e.target.value || null })} placeholder="Stad" className="rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
-        <input value={form.province ?? ""} onChange={(e) => set({ province: e.target.value || null })} placeholder="Län" className="rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
+      <Field label="Företag" value={form.company} onChange={(v) => set({ company: v })} />
+      <Field label="Adress" value={form.address1} onChange={(v) => set({ address1: v })} />
+      <Field label="Lägenhet, c/o m.m." value={form.address2} onChange={(v) => set({ address2: v })} />
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+        <Field label="Postnummer" value={form.zip} onChange={(v) => set({ zip: v })} />
+        <Field label="Ort" value={form.city} onChange={(v) => set({ city: v })} />
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <input value={form.country ?? ""} onChange={(e) => set({ country: e.target.value || null })} placeholder="Land" className="rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
-        <input value={form.phone ?? ""} onChange={(e) => set({ phone: e.target.value || null })} placeholder="Telefon" className="rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+        <Field label="Län/region" value={form.province} onChange={(v) => set({ province: v })} />
+        <Field label="Land" value={form.country} onChange={(v) => set({ country: v })} />
       </div>
-      <label className="flex items-center gap-2 text-xs text-gray-600">
-        <input type="checkbox" checked={form.isDefault} onChange={(e) => set({ isDefault: e.target.checked })} />
+      <Field label="Telefon" value={form.phone} onChange={(v) => set({ phone: v })} />
+      <label className="flex items-center gap-2 text-[13px] text-gray-700">
+        <input type="checkbox" checked={form.isDefault} onChange={(e) => set({ isDefault: e.target.checked })} className="h-4 w-4" />
         Standardadress
       </label>
-      <div className="flex gap-2">
-        <button type="button" onClick={() => onSave(form)} disabled={isPending} className="adm-btn-primary">
-          Spara
-        </button>
-        <button type="button" onClick={onCancel} className="text-xs text-gray-500 hover:text-gray-900">
-          Avbryt
-        </button>
-      </div>
     </div>
   );
 }
 
+function formatLines(a: Address): string[] {
+  return [
+    [a.firstName, a.lastName].filter(Boolean).join(" "),
+    a.company,
+    a.address1,
+    a.address2,
+    [a.zip, a.city].filter(Boolean).join(" "),
+    [a.province, a.country].filter(Boolean).join(", "),
+  ].filter((l): l is string => !!l && l.trim() !== "");
+}
+
+/**
+ * Address book: read-only blocks with copy, edit/add in a dialog, delete behind a confirmation.
+ * Saves go through the server actions and then refresh the page data, so a newly added address
+ * gets its real id right away (and can be edited/deleted without a reload).
+ */
 export function CustomerAddressBook({ customerId, initialAddresses }: { customerId: string; initialAddresses: Address[] }) {
+  const router = useRouter();
   const [addresses, setAddresses] = useState(initialAddresses);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<{ id: string | null; form: AddressInput } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function save(input: AddressInput, addressId?: string) {
+  useEffect(() => setAddresses(initialAddresses), [initialAddresses]);
+
+  function save() {
+    if (!editing) return;
     setError(null);
+    const { id, form } = editing;
     startTransition(async () => {
-      const result = addressId ? await updateAddress(customerId, addressId, input) : await addAddress(customerId, input);
+      const result = id ? await updateAddress(customerId, id, form) : await addAddress(customerId, form);
       if (result.ok) {
-        setEditingId(null);
-        setAdding(false);
-        // Re-fetch isn't wired here (no client Supabase call in this admin surface) -- the
-        // revalidatePath in the action refreshes the server data on next navigation; reflect the
-        // edit optimistically in the meantime.
-        if (addressId) {
-          setAddresses((prev) =>
-            prev.map((a) => (a.id === addressId ? { ...input, id: addressId } : input.isDefault ? { ...a, isDefault: false } : a))
-          );
-        } else {
-          setAddresses((prev) => [...prev.map((a) => (input.isDefault ? { ...a, isDefault: false } : a)), { ...input, id: crypto.randomUUID() }]);
-        }
+        setEditing(null);
+        toast(id ? "Adressen uppdaterades" : "Adressen lades till");
+        router.refresh();
       } else {
         setError(result.error);
       }
     });
   }
 
-  function remove(addressId: string) {
+  async function remove(a: Address) {
+    const ok = await confirmAction({ title: "Ta bort adressen?", message: formatLines(a).join(", "), confirmLabel: "Ta bort", destructive: true });
+    if (!ok) return;
     setError(null);
     startTransition(async () => {
-      const result = await deleteAddress(customerId, addressId);
-      if (result.ok) setAddresses((prev) => prev.filter((a) => a.id !== addressId));
-      else setError(result.error);
+      const result = await deleteAddress(customerId, a.id);
+      if (result.ok) {
+        setAddresses((prev) => prev.filter((x) => x.id !== a.id));
+        toast("Adressen togs bort");
+        router.refresh();
+      } else setError(result.error);
     });
   }
 
@@ -119,67 +138,85 @@ export function CustomerAddressBook({ customerId, initialAddresses }: { customer
     setError(null);
     startTransition(async () => {
       const result = await setDefaultAddress(customerId, addressId);
-      if (result.ok) setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.id === addressId })));
-      else setError(result.error);
+      if (result.ok) {
+        setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.id === addressId })));
+        router.refresh();
+      } else setError(result.error);
     });
   }
 
   return (
-    <div className="adm-card p-4 sm:p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="adm-card-title">Adresser</div>
-        {!adding && (
-          <button type="button" onClick={() => setAdding(true)} className="adm-link text-[13px] font-medium">
-            + Lägg till adress
-          </button>
-        )}
-      </div>
-
-      {error && <div className="mb-2 text-xs text-rose-600">{error}</div>}
-
-      <div className="space-y-3">
-        {addresses.map((a) =>
-          editingId === a.id ? (
-            <AddressForm key={a.id} initial={a} onSave={(input) => save(input, a.id)} onCancel={() => setEditingId(null)} isPending={isPending} />
-          ) : (
-            <div key={a.id} className="rounded-md border border-gray-200 p-3 text-sm">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="font-medium text-gray-900">
-                    {[a.firstName, a.lastName].filter(Boolean).join(" ") || "—"}
-                    {a.isDefault && <span className="adm-badge ml-2">Standard</span>}
-                  </div>
-                  {a.company && <div className="text-gray-500">{a.company}</div>}
-                  <div className="text-gray-500">{a.address1}</div>
-                  {a.address2 && <div className="text-gray-500">{a.address2}</div>}
-                  <div className="text-gray-500">
-                    {a.zip} {a.city}
-                  </div>
-                  <div className="text-gray-500">
-                    {a.province} {a.country}
-                  </div>
-                  {a.phone && <div className="text-gray-500">{a.phone}</div>}
+    <Card
+      title="Adresser"
+      actions={
+        <button type="button" onClick={() => (setError(null), setEditing({ id: null, form: { ...emptyAddress(), isDefault: addresses.length === 0 } }))} className="adm-btn-plain text-[13px]">
+          Lägg till
+        </button>
+      }
+      bodyClassName="text-[13px]"
+    >
+      {error && !editing && <div className="mb-2 text-xs text-[#c70a24]">{error}</div>}
+      {addresses.length === 0 ? (
+        <p className="text-gray-500">Inga sparade adresser.</p>
+      ) : (
+        <ul className="divide-y divide-gray-100">
+          {addresses.map((a) => {
+            const lines = formatLines(a);
+            return (
+              <li key={a.id} className="py-3 first:pt-0 last:pb-0">
+                <div className="flex items-start justify-between gap-2">
+                  <address className="min-w-0 not-italic text-gray-700">
+                    {a.isDefault && <span className="adm-badge mb-1">Standard</span>}
+                    {lines.map((l, i) => (
+                      <div key={i} className={i === 0 ? "font-medium text-gray-900" : undefined}>
+                        {l}
+                      </div>
+                    ))}
+                    {a.phone && <div>{a.phone}</div>}
+                  </address>
+                  {lines.length > 0 && <CopyButton value={lines.join("\n")} label="Kopiera adress" />}
                 </div>
-                <div className="flex flex-col items-end gap-1 text-xs">
-                  <button type="button" onClick={() => setEditingId(a.id)} className="adm-link">
+                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                  <button type="button" onClick={() => (setError(null), setEditing({ id: a.id, form: { ...a } }))} className="adm-link">
                     Redigera
                   </button>
                   {!a.isDefault && (
-                    <button type="button" onClick={() => makeDefault(a.id)} className="adm-link">
+                    <button type="button" onClick={() => makeDefault(a.id)} disabled={isPending} className="adm-link">
                       Gör till standard
                     </button>
                   )}
-                  <button type="button" onClick={() => remove(a.id)} className="text-rose-600 underline hover:text-rose-700">
+                  <button type="button" onClick={() => remove(a)} disabled={isPending} className="text-[#c70a24] hover:underline">
                     Ta bort
                   </button>
                 </div>
-              </div>
-            </div>
-          )
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <Dialog
+        open={!!editing}
+        onClose={() => !isPending && setEditing(null)}
+        title={editing?.id ? "Redigera adress" : "Lägg till adress"}
+        footer={
+          <>
+            <button type="button" onClick={() => setEditing(null)} disabled={isPending} className="adm-btn">
+              Avbryt
+            </button>
+            <button type="button" onClick={save} disabled={isPending} className="adm-btn-primary">
+              {isPending ? "Sparar…" : "Spara"}
+            </button>
+          </>
+        }
+      >
+        {editing && <AddressFields form={editing.form} set={(patch) => setEditing((e) => (e ? { ...e, form: { ...e.form, ...patch } } : e))} />}
+        {error && editing && (
+          <div role="alert" className="mt-3 rounded-lg bg-[#fee9e8] px-3 py-2 text-[13px] text-[#8e0b21]">
+            {error}
+          </div>
         )}
-        {adding && <AddressForm initial={emptyAddress()} onSave={(input) => save(input)} onCancel={() => setAdding(false)} isPending={isPending} />}
-        {addresses.length === 0 && !adding && <p className="text-sm text-gray-400">Inga adresser.</p>}
-      </div>
-    </div>
+      </Dialog>
+    </Card>
   );
 }

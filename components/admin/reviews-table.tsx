@@ -97,7 +97,7 @@ export function ReviewsTable({ reviews }: { reviews: ReviewRow[] }) {
               <option value="delete">Radera</option>
             </select>
             {action === "delete" && (
-              <label className="flex items-center gap-1 text-xs text-rose-700">
+              <label className="flex items-center gap-1 text-xs text-[#c70a24]">
                 <input type="checkbox" checked={confirmDelete} onChange={(e) => setConfirmDelete(e.target.checked)} />
                 Bekräfta permanent radering
               </label>
@@ -145,7 +145,7 @@ export function ReviewsTable({ reviews }: { reviews: ReviewRow[] }) {
                   </Link>
                   {r.hasReply && <div className="text-xs text-gray-400">Har svar</div>}
                 </td>
-                <td className="px-5 py-3 text-amber-500">{stars(r.rating)}</td>
+                <td className="px-5 py-3 text-[#b98900]">{stars(r.rating)}</td>
                 <td className="max-w-xs px-5 py-3 text-gray-500">
                   <span className="line-clamp-2">{r.body ?? "—"}</span>
                 </td>

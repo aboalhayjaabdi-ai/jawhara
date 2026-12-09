@@ -29,15 +29,15 @@ export function NewProductForm() {
     <div className="space-y-4 adm-card p-4 sm:p-6">
       <div>
         <label className="adm-label">Titel</label>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input mt-1 w-full" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />
       </div>
       <div>
         <label className="adm-label">URL-handle (valfritt, genereras annars automatiskt)</label>
-        <input value={handle} onChange={(e) => setHandle(e.target.value)} className="adm-input mt-1 w-full" />
+        <input value={handle} onChange={(e) => setHandle(e.target.value)} className="adm-input w-full" />
       </div>
       <div>
         <label className="adm-label">Status</label>
-        <select value={status} onChange={(e) => setStatus(e.target.value as any)} className="adm-input mt-1 w-full">
+        <select value={status} onChange={(e) => setStatus(e.target.value as any)} className="adm-input w-full">
           <option value="draft">Utkast</option>
           <option value="active">Aktiv</option>
           <option value="archived">Arkiverad</option>

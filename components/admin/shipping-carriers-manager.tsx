@@ -72,7 +72,7 @@ function CarrierRow({ carrier }: { carrier: ShippingCarrier }) {
           <button type="button" onClick={() => setEditing(true)} className="text-gray-500 hover:text-gray-900">
             Redigera
           </button>
-          <button type="button" onClick={remove} disabled={isPending} className="text-rose-600 hover:text-rose-700">
+          <button type="button" onClick={remove} disabled={isPending} className="text-[#c70a24] hover:text-[#8e0b21]">
             Ta bort
           </button>
         </div>

@@ -97,7 +97,7 @@ export function CsvImportWizard() {
       <div className="adm-card p-4 sm:p-6">
         <p className="mb-4 text-sm text-gray-600">
           Ladda upp en CSV-fil i samma format som exporten (<Link href="/admin/products" className="underline">Produkter → Exportera CSV</Link>).
-          Produkter matchas på <strong>Handle</strong> -- en befintlig handle uppdateras, en ny skapas. Tomma celler lämnar befintliga
+          Produkter matchas på <strong>Handle</strong> – en befintlig handle uppdateras, en ny skapas. Tomma celler lämnar befintliga
           värden oförändrade; import tar aldrig bort en produkt eller variant som saknas i filen.
         </p>
         <input
@@ -121,10 +121,10 @@ export function CsvImportWizard() {
         </button>
       </div>
 
-      {error && <div className="rounded-md border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
+      {error && <div className="adm-banner adm-banner-critical">{error}</div>}
 
       {parseErrors.length > 0 && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <div className="adm-banner adm-banner-warning">
           <div className="font-medium">Rader som hoppades över:</div>
           <ul className="mt-1 list-inside list-disc">
             {parseErrors.map((e, i) => (
@@ -137,7 +137,7 @@ export function CsvImportWizard() {
       {preview && (
         <div className="adm-card">
           <div className="flex items-center justify-between border-b border-gray-200 p-4">
-            <div className="text-sm font-medium text-gray-900">{preview.length} produkter i filen -- {selected.size} markerade för import</div>
+            <div className="text-sm font-medium text-gray-900">{preview.length} produkter i filen – {selected.size} markerade för import</div>
             <button
               type="button"
               onClick={runCommit}
@@ -178,10 +178,10 @@ export function CsvImportWizard() {
                   </td>
                   <td className="p-3 text-xs">
                     {g.errors.map((e, i) => (
-                      <div key={i} className="text-rose-600">{e}</div>
+                      <div key={i} className="text-[#c70a24]">{e}</div>
                     ))}
                     {g.warnings.map((w, i) => (
-                      <div key={i} className="text-amber-700">{w}</div>
+                      <div key={i} className="text-[#8a6116]">{w}</div>
                     ))}
                   </td>
                 </tr>
@@ -194,7 +194,7 @@ export function CsvImportWizard() {
       {results && (
         <div className="adm-card">
           <div className="border-b border-gray-200 p-4 text-sm font-medium text-gray-900">
-            Import klar -- {results.filter((r) => r.ok).length} av {results.length} lyckades
+            Import klar – {results.filter((r) => r.ok).length} av {results.length} lyckades
           </div>
           <table className="adm-table">
             <thead>

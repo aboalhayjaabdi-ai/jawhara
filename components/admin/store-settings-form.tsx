@@ -37,7 +37,7 @@ export function StoreSettingsForm({ initial, initialLogoUrl }: { initial: StoreS
     startTransition(async () => {
       const result = await updateLogoUrl(url);
       if (result.ok) {
-        setMessage("Logotyp uppdaterad -- syns direkt på webbutiken.");
+        setMessage("Logotyp uppdaterad – syns direkt på webbutiken.");
         router.refresh();
       } else {
         setError(result.error);
@@ -70,24 +70,24 @@ export function StoreSettingsForm({ initial, initialLogoUrl }: { initial: StoreS
         <div className="adm-card-title">Allmänt</div>
         <div>
           <label className="adm-label">Butiksnamn</label>
-          <input value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="adm-input mt-1 w-full" />
+          <input value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="adm-input w-full" />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="adm-label">Support-e-post</label>
-            <input type="email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} className="adm-input mt-1 w-full" />
+            <input type="email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} className="adm-input w-full" />
           </div>
           <div>
             <label className="adm-label">Support-telefon (valfritt)</label>
-            <input value={supportPhone} onChange={(e) => setSupportPhone(e.target.value)} className="adm-input mt-1 w-full" />
+            <input value={supportPhone} onChange={(e) => setSupportPhone(e.target.value)} className="adm-input w-full" />
           </div>
         </div>
         <div>
           <label className="adm-label">Företagsadress (valfritt, för fakturor/kvitton)</label>
-          <textarea value={businessAddress} onChange={(e) => setBusinessAddress(e.target.value)} rows={2} className="adm-input mt-1 w-full" />
+          <textarea value={businessAddress} onChange={(e) => setBusinessAddress(e.target.value)} rows={2} className="adm-input w-full" />
         </div>
         <p className="text-xs text-gray-400">
-          Valuta: SEK -- fast värde, används genomgående i kassan och kan inte ändras här utan en större ombyggnad av betalflödet.
+          Valuta: SEK – fast värde, används genomgående i kassan och kan inte ändras här utan en större ombyggnad av betalflödet.
         </p>
       </div>
 
@@ -102,7 +102,7 @@ export function StoreSettingsForm({ initial, initialLogoUrl }: { initial: StoreS
             step="0.1"
             value={vatRatePercent}
             onChange={(e) => setVatRatePercent(Number(e.target.value))}
-            className="adm-input mt-1 w-32"
+            className="adm-input w-32"
           />
           <p className="mt-1 text-xs text-gray-400">Används av kassan för att beräkna moms på ordersumman. Idag satt till 0% (ursprungligt beslut).</p>
         </div>

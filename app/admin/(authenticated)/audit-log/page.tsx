@@ -32,7 +32,7 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
           ← Inställningar
         </Link>
       </div>
-      <p className="mb-6 text-xs text-gray-500">Varje administratörsåtgärd i Jawhara Admin, oavsett modul -- källan är audit_log, skriven av varje muterande åtgärd.</p>
+      <p className="mb-6 text-xs text-gray-500">Varje administratörsåtgärd i Jawhara Admin, oavsett modul – källan är audit_log, skriven av varje muterande åtgärd.</p>
 
       <div className="mb-3 adm-card-title">{total} händelser totalt</div>
       <AuditLogFilterBar />

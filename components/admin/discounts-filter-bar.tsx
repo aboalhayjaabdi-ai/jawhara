@@ -1,58 +1,33 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { FilterChips, ListSearchInput, SortSelect, useListParams, type FilterChip } from "./list-controls";
 
+const SORT_OPTIONS = [
+  ["created_at:desc", "Senaste först"],
+  ["created_at:asc", "Äldsta först"],
+  ["title:asc", "Titel A–Ö"],
+  ["title:desc", "Titel Ö–A"],
+  ["starts_at:desc", "Startdatum"],
+] as const;
+
+/** Live search on title/code, type select and sort. Status lives in the view tabs above. */
 export function DiscountsFilterBar() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [q, setQ] = useState(searchParams.get("q") ?? "");
-
-  function update(patch: Record<string, string | null>) {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [key, value] of Object.entries(patch)) {
-      if (value) params.set(key, value);
-      else params.delete(key);
-    }
-    router.push(`/admin/discounts?${params.toString()}`);
-  }
+  const { get, navigate } = useListParams();
+  const chips: FilterChip[] = [];
+  if (get("kind")) chips.push({ key: "kind", text: `Typ: ${get("kind") === "code" ? "Rabattkod" : "Automatisk"}`, clear: { kind: null } });
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && update({ q })}
-        onBlur={() => update({ q })}
-        placeholder="Sök titel eller kod…"
-        className="w-56 rounded-md border border-gray-200 px-3 py-1.5 text-sm"
-      />
-      <select defaultValue={searchParams.get("kind") ?? ""} onChange={(e) => update({ kind: e.target.value || null })} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm">
-        <option value="">Alla typer</option>
-        <option value="automatic">Automatisk</option>
-        <option value="code">Kod</option>
-      </select>
-      <select defaultValue={searchParams.get("status") ?? ""} onChange={(e) => update({ status: e.target.value || null })} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm">
-        <option value="">Alla statusar</option>
-        <option value="draft">Utkast</option>
-        <option value="scheduled">Schemalagd</option>
-        <option value="active">Aktiv</option>
-        <option value="expired">Utgången</option>
-      </select>
-      <select
-        defaultValue={`${searchParams.get("sort") ?? "created_at"}:${searchParams.get("dir") ?? "desc"}`}
-        onChange={(e) => {
-          const [sort, dir] = e.target.value.split(":");
-          update({ sort, dir });
-        }}
-        className="rounded-md border border-gray-200 px-3 py-1.5 text-sm"
-      >
-        <option value="created_at:desc">Senaste först</option>
-        <option value="created_at:asc">Äldsta först</option>
-        <option value="title:asc">Titel A–Ö</option>
-        <option value="title:desc">Titel Ö–A</option>
-        <option value="starts_at:desc">Startdatum</option>
-      </select>
+    <div className="border-b border-gray-200">
+      <div className="flex items-center gap-2 px-3 py-2">
+        <ListSearchInput placeholder="Sök titel eller rabattkod…" />
+        <select value={get("kind")} onChange={(e) => navigate({ kind: e.target.value || null })} aria-label="Typ" className="adm-select w-auto flex-shrink-0">
+          <option value="">Alla typer</option>
+          <option value="code">Rabattkod</option>
+          <option value="automatic">Automatisk</option>
+        </select>
+        <SortSelect options={SORT_OPTIONS} defaultValue="created_at:desc" className="adm-select hidden w-auto flex-shrink-0 sm:block" />
+      </div>
+      <FilterChips chips={chips} />
     </div>
   );
 }

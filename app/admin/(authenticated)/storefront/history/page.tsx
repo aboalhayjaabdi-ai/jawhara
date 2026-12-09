@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { listVersions } from "@/lib/admin/storefront-layout";
 import { RestoreVersionButton } from "@/components/admin/restore-version-button";
+import { PageHeader } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -12,15 +12,8 @@ export default async function StorefrontHistoryPage() {
   const versions = await listVersions("home");
 
   return (
-    <div className="max-w-2xl">
-      <Link href="/admin/storefront" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-        ← Webbutik
-      </Link>
-      <h1 className="mt-1 mb-1 adm-page-title">Versionshistorik</h1>
-      <p className="mb-6 text-xs text-gray-500">
-        Varje publicering skapar en ny version. Att återställa en version kopierar den till utkastet -- den går inte live förrän du
-        publicerar igen.
-      </p>
+    <div className="adm-page-narrow">
+      <PageHeader title="Versionshistorik" backHref="/admin/storefront" backLabel="Tillbaka till webbutiken" subtitle="Varje publicering skapar en ny version. Att återställa en version kopierar den till utkastet – den går inte live förrän du publicerar igen." />
 
       <div className="overflow-hidden adm-card">
         <table className="adm-table">

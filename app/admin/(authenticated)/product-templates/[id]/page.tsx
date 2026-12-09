@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { ProductTemplateForm } from "@/components/admin/product-template-form";
+import { PageHeader } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -12,11 +12,8 @@ export default async function EditProductTemplatePage({ params }: { params: Prom
   if (!t) notFound();
 
   return (
-    <div className="max-w-3xl">
-      <Link href="/admin/product-templates" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-        ← Produktmallar
-      </Link>
-      <h1 className="mt-1 mb-5 adm-page-title">{t.name}</h1>
+    <div className="adm-page-narrow">
+      <PageHeader title={t.name} backHref="/admin/product-templates" backLabel="Tillbaka till produktmallar" />
       <ProductTemplateForm
         id={t.id}
         initial={{

@@ -101,8 +101,8 @@ export default function AdminSecurityPage() {
 
             {factors.filter((f) => f.status === "verified").map((f) => (
               <div key={f.id} className="mb-2 flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm">
-                <span className="text-emerald-800">✓ {f.friendly_name ?? "Autentiseringsapp"} -- aktiv</span>
-                <button type="button" onClick={() => removeFactor(f.id)} className="text-xs text-rose-600 underline hover:text-rose-700">
+                <span className="text-[#0c5132]">✓ {f.friendly_name ?? "Autentiseringsapp"} – aktiv</span>
+                <button type="button" onClick={() => removeFactor(f.id)} className="text-xs text-[#c70a24] underline hover:text-[#8e0b21]">
                   Ta bort
                 </button>
               </div>
@@ -134,7 +134,7 @@ export default function AdminSecurityPage() {
                     onChange={(e) => setCode(e.target.value)}
                     maxLength={6}
                     inputMode="numeric"
-                    className="adm-input mt-1 w-full"
+                    className="adm-input w-full"
                     placeholder="123456"
                   />
                 </div>
@@ -149,8 +149,8 @@ export default function AdminSecurityPage() {
               </div>
             )}
 
-            {error && <div className="mt-3 text-sm text-rose-600">{error}</div>}
-            {message && <div className="mt-3 text-sm text-emerald-600">{message}</div>}
+            {error && <div className="mt-3 text-sm text-[#c70a24]">{error}</div>}
+            {message && <div className="mt-3 text-sm text-[#0c5132]">{message}</div>}
           </div>
         </div>
       )}

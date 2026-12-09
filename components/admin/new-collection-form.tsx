@@ -28,11 +28,11 @@ export function NewCollectionForm() {
     <div className="space-y-4 adm-card p-4 sm:p-6">
       <div>
         <label className="adm-label">Titel</label>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input mt-1 w-full" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />
       </div>
       <div>
         <label className="adm-label">URL-handle (valfritt, genereras annars automatiskt)</label>
-        <input value={handle} onChange={(e) => setHandle(e.target.value)} className="adm-input mt-1 w-full" />
+        <input value={handle} onChange={(e) => setHandle(e.target.value)} className="adm-input w-full" />
       </div>
       {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
       <button

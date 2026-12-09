@@ -1,13 +1,10 @@
-import Link from "next/link";
 import { NewReviewForm } from "@/components/admin/new-review-form";
+import { PageHeader } from "@/components/admin/ui";
 
 export default function NewReviewPage() {
   return (
-    <div className="max-w-xl">
-      <Link href="/admin/reviews" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-        ← Recensioner
-      </Link>
-      <h1 className="mt-1 mb-5 adm-page-title">Ny recension</h1>
+    <div className="adm-page-narrow">
+      <PageHeader title="Ny recension" backHref="/admin/reviews" backLabel="Tillbaka till recensioner" />
       <NewReviewForm />
     </div>
   );

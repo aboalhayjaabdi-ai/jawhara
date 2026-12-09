@@ -31,7 +31,7 @@ export function HtmlPageForm({ id, handle, initialTitle, initialBodyHtml }: { id
     <div className="space-y-4">
       <div>
         <label className="adm-label">Titel</label>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input mt-1 w-full" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />
       </div>
       <div>
         <label className="adm-label mb-1">Innehåll</label>

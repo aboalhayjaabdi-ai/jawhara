@@ -44,7 +44,7 @@ export function FaqPageForm({ id, handle, initialTitle, initialItems }: { id: st
     <div className="space-y-4">
       <div>
         <label className="adm-label">Titel</label>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input mt-1 w-full" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />
       </div>
 
       <div className="space-y-3">
@@ -52,7 +52,7 @@ export function FaqPageForm({ id, handle, initialTitle, initialItems }: { id: st
           <div key={i} className="adm-card p-4">
             <div className="mb-2 flex items-center justify-between">
               <span className="adm-card-title">Fråga {i + 1}</span>
-              <button type="button" onClick={() => removeItem(i)} className="text-xs text-rose-600 hover:text-rose-700">
+              <button type="button" onClick={() => removeItem(i)} className="text-xs text-[#c70a24] hover:text-[#8e0b21]">
                 Ta bort
               </button>
             </div>

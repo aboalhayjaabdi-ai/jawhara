@@ -165,6 +165,7 @@ export type DashboardTasks = {
 
 export type LowStockVariant = {
   variantId: string;
+  productId: string;
   productHandle: string;
   title: string;
   option: string | null;
@@ -181,7 +182,7 @@ export async function getLowStockVariants(threshold: number, limit: number, offs
   const supabase = await createAuthServerClient();
   const { data, count } = await supabase
     .from("product_variants")
-    .select("id, title, option1, option2, option3, inventory_quantity, products!inner(handle, title, status)", { count: "exact" })
+    .select("id, product_id, title, option1, option2, option3, inventory_quantity, products!inner(handle, title, status)", { count: "exact" })
     .eq("inventory_tracked", true)
     .eq("products.status", "active")
     .lte("inventory_quantity", threshold)
@@ -190,9 +191,11 @@ export async function getLowStockVariants(threshold: number, limit: number, offs
 
   const rows = ((data ?? []) as any[]).map((v) => ({
     variantId: v.id,
+    productId: v.product_id,
     productHandle: v.products.handle,
     title: v.products.title,
-    option: [v.option1, v.option2, v.option3].filter(Boolean).join(" / ") || null,
+    // Shopify's placeholder option for single-variant products carries no information.
+    option: [v.option1, v.option2, v.option3].filter((o) => o && o !== "Default Title").join(" / ") || null,
     quantity: v.inventory_quantity,
   }));
 

@@ -109,9 +109,9 @@ export function ProductSidebarActions({
             Spara
           </button>
         </div>
-        {handleError && <div className="mt-2 text-xs text-rose-600">{handleError}</div>}
+        {handleError && <div className="mt-2 text-xs text-[#c70a24]">{handleError}</div>}
         {needsHandleConfirm && (
-          <button type="button" onClick={() => saveHandle(true)} className="mt-2 rounded-md bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700">
+          <button type="button" onClick={() => saveHandle(true)} className="adm-btn-critical adm-btn-sm mt-2">
             Byt ändå
           </button>
         )}
@@ -137,9 +137,9 @@ export function ProductSidebarActions({
         </button>
       </div>
 
-      <div className="rounded-lg border border-rose-200 bg-rose-50 p-5">
-        <div className="mb-2 text-xs font-semibold text-rose-700">Radera produkt</div>
-        <p className="text-xs text-rose-700">
+      <div className="adm-card border-[#fecaca] bg-[#fff5f5] p-4 sm:p-5">
+        <div className="mb-2 text-xs font-semibold text-[#c70a24]">Radera produkt</div>
+        <p className="text-xs text-[#c70a24]">
           {reviewCount > 0 && `${reviewCount} recension(er) raderas samtidigt. `}
           {orderItemCount > 0 && `${orderItemCount} orderrad(er) behåller sitt historiska pris men tappar kopplingen till produkten. `}
           Övervägning: arkivera istället för att radera permanent.
@@ -150,17 +150,17 @@ export function ProductSidebarActions({
           </button>
         ) : (
           <div className="mt-3 space-y-2">
-            <label className="text-xs text-rose-700">
+            <label className="text-xs text-[#c70a24]">
               Skriv <strong>{title}</strong> för att bekräfta
             </label>
             <input value={deleteConfirmText} onChange={(e) => setDeleteConfirmText(e.target.value)} className="adm-input w-full border-rose-300" />
-            {deleteError && <div className="text-xs text-rose-700">{deleteError}</div>}
+            {deleteError && <div className="text-xs text-[#c70a24]">{deleteError}</div>}
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={confirmDelete}
                 disabled={isPending || deleteConfirmText !== title}
-                className="rounded-md bg-rose-600 px-3 py-2 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+                className="adm-btn-critical"
               >
                 Radera permanent
               </button>

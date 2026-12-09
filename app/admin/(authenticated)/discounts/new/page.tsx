@@ -1,13 +1,10 @@
-import Link from "next/link";
 import { NewDiscountForm } from "@/components/admin/new-discount-form";
+import { PageHeader } from "@/components/admin/ui";
 
 export default function NewDiscountPage() {
   return (
-    <div className="max-w-xl">
-      <Link href="/admin/discounts" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-        ← Rabatter
-      </Link>
-      <h1 className="mt-1 mb-5 adm-page-title">Ny rabatt</h1>
+    <div className="adm-page-narrow">
+      <PageHeader title="Ny rabatt" backHref="/admin/discounts" backLabel="Tillbaka till rabatter" />
       <NewDiscountForm />
     </div>
   );

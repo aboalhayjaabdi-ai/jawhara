@@ -70,7 +70,7 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="adm-label">Betyg</label>
-            <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="adm-input mt-1 w-full">
+            <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="adm-input w-full">
               {[5, 4, 3, 2, 1].map((n) => (
                 <option key={n} value={n}>
                   {n} stjärn{n === 1 ? "a" : "or"}
@@ -80,7 +80,7 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
           </div>
           <div>
             <label className="adm-label">Status</label>
-            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="adm-input mt-1 w-full">
+            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="adm-input w-full">
               <option value="pending">Väntar</option>
               <option value="approved">Godkänd</option>
               <option value="rejected">Avvisad</option>
@@ -90,12 +90,12 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
 
         <div>
           <label className="adm-label">Författare</label>
-          <input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Anonym" className="adm-input mt-1 w-full" />
+          <input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Anonym" className="adm-input w-full" />
         </div>
 
         <div>
           <label className="adm-label">Text</label>
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="adm-input mt-1 w-full" />
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="adm-input w-full" />
         </div>
 
         <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900">
@@ -123,11 +123,11 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
           </button>
         ) : (
           <div className="flex items-center gap-2">
-            <label className="flex items-center gap-1 text-xs text-rose-700">
+            <label className="flex items-center gap-1 text-xs text-[#c70a24]">
               <input type="checkbox" checked={deleteConfirmed} onChange={(e) => setDeleteConfirmed(e.target.checked)} />
               Bekräfta permanent radering
             </label>
-            <button type="button" onClick={confirmDelete} disabled={isPending || !deleteConfirmed} className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+            <button type="button" onClick={confirmDelete} disabled={isPending || !deleteConfirmed} className="adm-btn-critical adm-btn-sm">
               Radera permanent
             </button>
             <button type="button" onClick={() => setShowDelete(false)} className="text-xs text-gray-500">

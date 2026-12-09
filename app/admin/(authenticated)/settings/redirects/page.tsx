@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { RedirectsList, type RedirectRow } from "@/components/admin/redirects-list";
+import { PageHeader } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -16,14 +16,8 @@ export default async function AdminRedirectsPage() {
   }));
 
   return (
-    <div className="max-w-2xl">
-      <Link href="/admin/settings" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-        ← Inställningar
-      </Link>
-      <h1 className="mt-1 mb-1 adm-page-title">Omdirigeringar</h1>
-      <p className="mb-6 text-xs text-gray-500">
-        Styr trafik från en gammal webbutiks-länk till en ny. Tillämpas direkt på hela webbutiken (inte admin-sidor).
-      </p>
+    <div className="adm-page-narrow">
+      <PageHeader title="Omdirigeringar" backHref="/admin/settings" backLabel="Tillbaka till inställningar" subtitle="Styr trafik från en gammal webbutiks-länk till en ny. Tillämpas direkt på hela webbutiken (inte admin-sidor)." />
       <RedirectsList initial={rows} />
     </div>
   );

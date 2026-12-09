@@ -72,10 +72,10 @@ export function InventoryAdjustButton({
         type="number"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className="mb-2 w-full rounded border border-gray-200 px-2 py-1 text-xs"
+        className="adm-input adm-input-sm mb-2 w-full"
         placeholder={mode === "delta" ? "t.ex. 10 eller -5" : "ny mängd"}
       />
-      <select value={reason} onChange={(e) => setReason(e.target.value as typeof reason)} className="mb-2 w-full rounded border border-gray-200 px-2 py-1 text-xs">
+      <select value={reason} onChange={(e) => setReason(e.target.value as typeof reason)} className="adm-input adm-input-sm mb-2 w-full">
         {Object.entries(REASON_LABEL).map(([key, label]) => (
           <option key={key} value={key}>
             {label}
@@ -86,9 +86,9 @@ export function InventoryAdjustButton({
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder="Anteckning (valfritt)"
-        className="mb-2 w-full rounded border border-gray-200 px-2 py-1 text-xs"
+        className="adm-input adm-input-sm mb-2 w-full"
       />
-      {error && <div className="mb-2 text-xs text-rose-600">{error}</div>}
+      {error && <div className="mb-2 text-xs text-[#c70a24]">{error}</div>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={() => setOpen(false)} className="text-xs text-gray-500 hover:text-gray-900">
           Avbryt

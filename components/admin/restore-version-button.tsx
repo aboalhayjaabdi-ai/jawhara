@@ -28,7 +28,7 @@ export function RestoreVersionButton({ version }: { version: number }) {
   }
   return (
     <span className="inline-flex items-center gap-2">
-      <button type="button" onClick={restore} disabled={isPending} className="text-xs font-medium text-rose-700 underline">
+      <button type="button" onClick={restore} disabled={isPending} className="text-xs font-medium text-[#c70a24] underline">
         {isPending ? "Återställer…" : "Bekräfta"}
       </button>
       <button type="button" onClick={() => setConfirm(false)} className="text-xs text-gray-400">

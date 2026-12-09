@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
+import { PageHeader } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -39,11 +40,8 @@ export default async function AdminPaymentsSettingsPage({ searchParams }: { sear
   const checkoutEnabled = process.env.NEXT_PUBLIC_CHECKOUT_ENABLED === "true";
 
   return (
-    <div className="max-w-3xl">
-      <Link href="/admin/settings" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-        ← Inställningar
-      </Link>
-      <h1 className="mt-1 mb-5 adm-page-title">Betalningar</h1>
+    <div className="adm-page-narrow">
+      <PageHeader title="Betalningar" backHref="/admin/settings" backLabel="Tillbaka till inställningar" />
 
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="adm-card p-4 sm:p-5">
@@ -64,7 +62,7 @@ export default async function AdminPaymentsSettingsPage({ searchParams }: { sear
             <span className="font-medium text-gray-900">{checkoutEnabled ? "Aktiverad" : "Avaktiverad"}</span>
           </div>
           <p className="mt-1 text-xs text-gray-400">
-            Styrs av NEXT_PUBLIC_CHECKOUT_ENABLED på driftmiljön -- ändras inte härifrån, visas bara.
+            Styrs av NEXT_PUBLIC_CHECKOUT_ENABLED på driftmiljön – ändras inte härifrån, visas bara.
           </p>
         </div>
       </div>

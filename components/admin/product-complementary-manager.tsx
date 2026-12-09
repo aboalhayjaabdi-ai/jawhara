@@ -25,7 +25,7 @@ function SortableRow({ product, onRemove }: { product: ComplementaryProduct; onR
       <Link href={`/admin/products/${product.id}`} className="flex-1 text-gray-900 hover:underline">
         {product.title}
       </Link>
-      <button type="button" onClick={() => onRemove(product.id)} className="text-xs text-rose-600 hover:text-rose-700">
+      <button type="button" onClick={() => onRemove(product.id)} className="text-xs text-[#c70a24] hover:text-[#8e0b21]">
         Ta bort
       </button>
     </div>
@@ -111,7 +111,7 @@ export function ProductComplementaryManager({ productId, initial }: { productId:
           className="adm-input w-full"
         />
         {results.length > 0 && (
-          <div className="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white shadow-lg">
+          <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-[var(--adm-shadow-pop)]">
             {results.map((p) => (
               <button key={p.id} type="button" onClick={() => addItem(p)} className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50">
                 {p.title}

@@ -9,23 +9,18 @@ import { CustomerMarketingConsent } from "@/components/admin/customer-marketing-
 import { CustomerAddressBook, type Address } from "@/components/admin/customer-address-book";
 import { CustomerActivityTimeline } from "@/components/admin/customer-activity-timeline";
 import { CustomerGdprActions } from "@/components/admin/customer-gdpr-actions";
+import { PageHeader } from "@/components/admin/ui";
+import { financialStatusLabel, fulfillmentStatusLabel, STATUS_TONE_CLASSES } from "@/lib/admin/order-status-labels";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Kund" };
 
 function formatSek(amount: number) {
-  return `${Math.round(amount)} kr`;
+  return `${Math.round(amount).toLocaleString("sv-SE")} kr`;
 }
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric" });
 }
-
-const FINANCIAL_STATUS_LABEL: Record<string, string> = {
-  pending: "Väntar",
-  paid: "Betald",
-  voided: "Makulerad",
-  refunded: "Återbetald",
-  partially_refunded: "Delvis återbetald",
-};
 
 export default async function AdminCustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -45,16 +40,25 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
       .eq("customer_id", id)
       .order("is_default", { ascending: false }),
     getCustomerStats(id),
-    customer.email ? supabase.from("newsletter_subscribers").select("id").ilike("email", customer.email).maybeSingle() : Promise.resolve({ data: null }),
+    customer.email ? supabase.from("newsletter_subscribers").select("id").ilike("email", customer.email.replace(/[\\%_]/g, "\\$&")).limit(1).maybeSingle() : Promise.resolve({ data: null }),
   ]);
 
-  const orFilter = customer.email ? `customer_id.eq.${id},and(customer_id.is.null,email.ilike.${customer.email})` : `customer_id.eq.${id}`;
-  const { data: orders } = await supabaseService
-    .from("orders")
-    .select("id, order_number, created_at, financial_status, fulfillment_status, total_price, currency_code, source, cancelled_at")
-    .or(orFilter)
-    .is("hidden_at", null)
-    .order("created_at", { ascending: false });
+  // Orders linked to the customer record, plus guest orders placed with the same e-mail (case-
+  // insensitive exact match: LIKE wildcards in the address are escaped, and the value is passed as
+  // a filter argument rather than spliced into an or() expression).
+  const orderColumns = "id, order_number, created_at, financial_status, fulfillment_status, total_price, currency_code, source, cancelled_at";
+  const [{ data: linkedOrders }, { data: guestOrders }] = await Promise.all([
+    supabaseService.from("orders").select(orderColumns).eq("customer_id", id).is("hidden_at", null),
+    customer.email
+      ? supabaseService
+          .from("orders")
+          .select(orderColumns)
+          .is("customer_id", null)
+          .ilike("email", customer.email.replace(/[\\%_]/g, "\\$&"))
+          .is("hidden_at", null)
+      : Promise.resolve({ data: [] as never[] }),
+  ]);
+  const orders = [...(linkedOrders ?? []), ...(guestOrders ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   const addressRows: Address[] = (addresses ?? []).map((a) => ({
     id: a.id,
@@ -75,95 +79,94 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
 
   const name = [customer.first_name, customer.last_name].filter(Boolean).join(" ") || customer.email || "Namnlös kund";
   const aov = stats.orderCount > 0 ? stats.totalSpent / stats.orderCount : null;
+  const recentOrders = orders.slice(0, 10);
+
+  const stat = (label: string, value: string) => (
+    <div className="min-w-0 px-4 py-3">
+      <div className="text-xs text-gray-600">{label}</div>
+      <div className="mt-0.5 truncate text-[15px] font-semibold tabular-nums text-gray-900">{value}</div>
+    </div>
+  );
 
   return (
-    <div className="max-w-6xl">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <Link href="/admin/customers" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-            ← Kunder
-          </Link>
-          <h1 className="mt-1 adm-page-title">{name}</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ${customer.source === "shopify" ? "bg-gray-100 text-gray-700" : "text-gray-400"}`}>
-            {customer.source === "shopify" ? "Shopify" : "Manuell"}
-          </span>
-          {customer.anonymized_at && <span className="adm-badge adm-badge-warning">Anonymiserad</span>}
-        </div>
-      </div>
+    <div className="adm-page">
+      <PageHeader
+        title={name}
+        backHref="/admin/customers"
+        backLabel="Tillbaka till kunder"
+        badges={customer.anonymized_at && <span className="adm-badge adm-badge-warning">Anonymiserad</span>}
+        subtitle={`Kund sedan ${formatDate(customer.created_at)} · ${customer.source === "shopify" ? "Importerad från Shopify" : "Skapad manuellt"}`}
+      />
 
-      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="adm-card p-4">
-          <div className="text-xs text-gray-500">Ordrar</div>
-          <div className="mt-1 text-xl font-semibold text-gray-900">{stats.orderCount}</div>
-        </div>
-        <div className="adm-card p-4">
-          <div className="text-xs text-gray-500">Totalt köpt</div>
-          <div className="mt-1 text-xl font-semibold text-gray-900">{formatSek(stats.totalSpent)}</div>
-        </div>
-        <div className="adm-card p-4">
-          <div className="text-xs text-gray-500">Genomsnittlig order</div>
-          <div className="mt-1 text-xl font-semibold text-gray-900">{aov != null ? formatSek(aov) : "—"}</div>
-        </div>
-        <div className="adm-card p-4">
-          <div className="text-xs text-gray-500">Senaste order</div>
-          <div className="mt-1 text-xl font-semibold text-gray-900">{stats.lastOrderAt ? formatDate(stats.lastOrderAt) : "—"}</div>
-        </div>
-      </div>
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
+          <section className="adm-card order-1 grid grid-cols-2 divide-gray-100 sm:grid-cols-4 sm:divide-x lg:order-none [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-gray-100 sm:[&>*:nth-child(-n+2)]:border-b-0">
+            {stat("Totalt köpt", formatSek(stats.totalSpent))}
+            {stat("Ordrar", String(stats.orderCount))}
+            {stat("Snittorder", aov != null ? formatSek(aov) : "—")}
+            {stat("Senaste order", stats.lastOrderAt ? formatDate(stats.lastOrderAt) : "—")}
+          </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-6">
-          <CustomerCoreForm customerId={id} initial={{ firstName: customer.first_name, lastName: customer.last_name, email: customer.email, phone: customer.phone }} />
-          <CustomerNotesTags customerId={id} initialNote={customer.note} initialTags={customer.tags ?? []} />
-          <CustomerAddressBook customerId={id} initialAddresses={addressRows} />
-
-          <div className="adm-card">
-            <div className="adm-card-title border-b border-gray-100 px-4 py-3 sm:px-5">Orderhistorik</div>
-            <div className="overflow-x-auto">
-              <table className="adm-table">
-                <thead>
-                  <tr className="border-b border-gray-100 text-left text-xs font-medium text-gray-500">
-                    <th className="px-5 py-2">Order</th>
-                    <th className="px-5 py-2">Datum</th>
-                    <th className="px-5 py-2">Status</th>
-                    <th className="px-5 py-2">Källa</th>
-                    <th className="px-5 py-2">Summa</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(orders ?? []).map((o) => (
-                    <tr key={o.id} className="border-b border-gray-50">
-                      <td className="px-5 py-2">
-                        <Link href={`/admin/orders/${o.id}`} className="font-medium text-gray-900 hover:underline">
-                          {o.order_number}
-                        </Link>
-                      </td>
-                      <td className="px-5 py-2 text-gray-500">{formatDate(o.created_at)}</td>
-                      <td className="px-5 py-2 text-gray-500">
-                        {o.cancelled_at ? "Avbruten" : FINANCIAL_STATUS_LABEL[o.financial_status?.toLowerCase()] ?? o.financial_status}
-                      </td>
-                      <td className="px-5 py-2 text-gray-500">{o.source}</td>
-                      <td className="px-5 py-2 text-gray-900">{formatSek(Number(o.total_price))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {(orders ?? []).length === 0 && <p className="px-5 py-6 text-center text-sm text-gray-400">Inga ordrar.</p>}
+          <section className="adm-card order-3 overflow-hidden lg:order-none">
+            <div className="adm-card-header">
+              <h2 className="adm-card-title">Ordrar</h2>
+              {orders.length > recentOrders.length && <span className="text-xs text-gray-500">Visar {recentOrders.length} senaste av {orders.length}</span>}
             </div>
-          </div>
+            {recentOrders.length === 0 ? (
+              <p className="px-4 py-6 text-center text-[13px] text-gray-500">Kunden har inga ordrar ännu.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {recentOrders.map((o) => {
+                  const fin = financialStatusLabel(o.financial_status, o.cancelled_at);
+                  const ful = fulfillmentStatusLabel(o.fulfillment_status);
+                  return (
+                    <li key={o.id}>
+                      <Link href={`/admin/orders/${o.id}`} prefetch={false} className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 active:bg-gray-50">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-[13px] font-semibold text-gray-900">{o.order_number}</span>
+                            <span className={STATUS_TONE_CLASSES[fin.tone]}>{fin.label}</span>
+                            {!o.cancelled_at && <span className={STATUS_TONE_CLASSES[ful.tone]}>{ful.label}</span>}
+                          </div>
+                          <div className="mt-0.5 text-xs text-gray-600">{formatDate(o.created_at)}</div>
+                        </div>
+                        <span className="flex-shrink-0 text-[13px] tabular-nums text-gray-900">{formatSek(Number(o.total_price))}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {customer.email && orders.length > 0 && (
+              <div className="border-t border-gray-100 px-4 py-2.5">
+                <Link href={`/admin/orders?q=${encodeURIComponent(customer.email)}`} prefetch={false} className="adm-link text-[13px]">
+                  Visa alla ordrar
+                </Link>
+              </div>
+            )}
+          </section>
 
-          <CustomerActivityTimeline customerId={id} orderIds={(orders ?? []).map((o) => o.id)} />
+          <div className="order-8 lg:order-none">
+            <CustomerActivityTimeline customerId={id} orderIds={orders.map((o) => o.id)} />
+          </div>
         </div>
 
-        <div className="space-y-6">
-          <CustomerMarketingConsent
-            customerId={id}
-            initialAccepts={customer.accepts_marketing}
-            consentUpdatedAt={customer.marketing_consent_updated_at}
-            isNewsletterSubscriber={!!newsletterRow}
-          />
-          <CustomerGdprActions customerId={id} customerLabel={name} hasOrders={stats.orderCount > 0} />
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
+          <div className="order-2 lg:order-none">
+            <CustomerCoreForm customerId={id} initial={{ firstName: customer.first_name, lastName: customer.last_name, email: customer.email, phone: customer.phone }} />
+          </div>
+          <div className="order-4 lg:order-none">
+            <CustomerMarketingConsent customerId={id} initialAccepts={customer.accepts_marketing} consentUpdatedAt={customer.marketing_consent_updated_at} isNewsletterSubscriber={!!newsletterRow} />
+          </div>
+          <div className="order-5 lg:order-none">
+            <CustomerAddressBook customerId={id} initialAddresses={addressRows} />
+          </div>
+          <div className="order-6 flex flex-col gap-4 lg:order-none">
+            <CustomerNotesTags customerId={id} initialNote={customer.note} initialTags={customer.tags ?? []} />
+          </div>
+          <div className="order-9 lg:order-none">
+            <CustomerGdprActions customerId={id} customerLabel={name} hasOrders={stats.orderCount > 0} />
+          </div>
         </div>
       </div>
     </div>

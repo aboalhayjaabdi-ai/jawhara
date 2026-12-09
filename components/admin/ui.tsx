@@ -165,7 +165,7 @@ export function Banner({
 }) {
   const Icon = tone === "success" ? IconCheck : tone === "info" ? IconInfo : IconAlert;
   return (
-    <div role={tone === "critical" ? "alert" : "status"} className={cx("adm-banner", `adm-banner-${tone}`, className)}>
+    <div role={tone === "critical" ? "alert" : "status"} className={cx("adm-banner flex", `adm-banner-${tone}`, className)}>
       <Icon className="mt-px flex-shrink-0" size={18} />
       <div className="min-w-0 flex-1">
         {title && <div className="font-semibold">{title}</div>}
@@ -184,5 +184,48 @@ export function InfoRow({ label, children }: { label: ReactNode; children: React
       <span className="text-gray-500">{label}</span>
       <span className="text-right font-medium text-gray-900">{children}</span>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ Index tabs (saved views) */
+
+type SP = Record<string, string | string[] | undefined>;
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+
+/**
+ * Shopify-style view tabs above an index table. Each tab is a fixed set of query params; a tab is
+ * active when the `match` params equal its own. Switching keeps the `keep` params (search text,
+ * sort) and resets every other filter.
+ */
+export function IndexTabs({
+  basePath,
+  sp,
+  tabs,
+  match,
+  keep = ["q", "sort", "dir"],
+  label,
+}: {
+  basePath: string;
+  sp: SP;
+  tabs: { label: string; params: { [key: string]: string | undefined } }[];
+  match: string[];
+  keep?: string[];
+  label: string;
+}) {
+  return (
+    <nav className="adm-tabs border-b border-gray-200" aria-label={label}>
+      {tabs.map((tab) => {
+        const next = new URLSearchParams();
+        for (const k of keep) if (first(sp[k])) next.set(k, first(sp[k]));
+        for (const [k, v] of Object.entries(tab.params)) if (v) next.set(k, v);
+        const qs = next.toString();
+        const active = match.every((k) => first(sp[k]) === (tab.params[k] ?? ""));
+        return (
+          <Link key={tab.label} href={qs ? `${basePath}?${qs}` : basePath} prefetch={false} aria-current={active ? "page" : undefined} className="adm-tab">
+            {tab.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

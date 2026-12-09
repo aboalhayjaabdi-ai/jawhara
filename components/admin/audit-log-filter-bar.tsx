@@ -46,9 +46,9 @@ export function AuditLogFilterBar() {
         onKeyDown={(e) => e.key === "Enter" && update({ q })}
         onBlur={() => update({ q })}
         placeholder="Sök åtgärd (t.ex. orders.refund)…"
-        className="w-64 rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+        className="adm-input w-full sm:w-64"
       />
-      <select defaultValue={searchParams.get("entityType") ?? ""} onChange={(e) => update({ entityType: e.target.value || null })} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm">
+      <select defaultValue={searchParams.get("entityType") ?? ""} onChange={(e) => update({ entityType: e.target.value || null })} className="adm-input">
         <option value="">Alla typer</option>
         {ENTITY_TYPES.map((t) => (
           <option key={t} value={t}>
@@ -56,9 +56,9 @@ export function AuditLogFilterBar() {
           </option>
         ))}
       </select>
-      <input type="date" defaultValue={searchParams.get("from") ?? ""} onChange={(e) => update({ from: e.target.value || null })} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+      <input type="date" defaultValue={searchParams.get("from") ?? ""} onChange={(e) => update({ from: e.target.value || null })} className="adm-input" />
       <span className="text-xs text-gray-400">till</span>
-      <input type="date" defaultValue={searchParams.get("to") ?? ""} onChange={(e) => update({ to: e.target.value || null })} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+      <input type="date" defaultValue={searchParams.get("to") ?? ""} onChange={(e) => update({ to: e.target.value || null })} className="adm-input" />
     </div>
   );
 }

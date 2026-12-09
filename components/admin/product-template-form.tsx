@@ -70,11 +70,11 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="adm-label">Nyckel (template_suffix)</label>
-            <input value={key} onChange={(e) => setKey(e.target.value)} disabled={!!id} className="adm-input mt-1 w-full disabled:bg-gray-50" />
+            <input value={key} onChange={(e) => setKey(e.target.value)} disabled={!!id} className="adm-input w-full disabled:bg-gray-50" />
           </div>
           <div>
             <label className="adm-label">Namn</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} className="adm-input mt-1 w-full" />
+            <input value={name} onChange={(e) => setName(e.target.value)} className="adm-input w-full" />
           </div>
         </div>
       </div>
@@ -102,7 +102,7 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
               value={item.heading}
               onChange={(e) => setUspBlock((p) => p.map((x, j) => (j === i ? { ...x, heading: e.target.value } : x)))}
               placeholder="Rubrik"
-              className="w-1/3 rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="adm-input w-1/3"
             />
             <input
               value={item.body}
@@ -130,14 +130,14 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
               value={item.question}
               onChange={(e) => setFaq((p) => p.map((x, j) => (j === i ? { ...x, question: e.target.value } : x)))}
               placeholder="Fråga"
-              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="adm-input w-full"
             />
             <textarea
               value={item.answer}
               onChange={(e) => setFaq((p) => p.map((x, j) => (j === i ? { ...x, answer: e.target.value } : x)))}
               placeholder="Svar"
               rows={2}
-              className="w-full resize-none rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="adm-textarea w-full resize-none"
             />
             <button type="button" onClick={() => setFaq((p) => p.filter((_, j) => j !== i))} className="text-xs text-[#c70a24]">
               Ta bort
@@ -149,7 +149,7 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
       <div className="adm-card p-4 sm:p-5">
         <div className="mb-3 adm-card-title">Beskrivningssektion</div>
         <label className="adm-label">Rubrik</label>
-        <input value={descriptionHeading} onChange={(e) => setDescriptionHeading(e.target.value)} className="adm-input mt-1 mb-3 w-full" />
+        <input value={descriptionHeading} onChange={(e) => setDescriptionHeading(e.target.value)} className="adm-input mb-3 w-full" />
 
         <div className="mb-3 flex items-center justify-between">
           <span className="text-xs text-gray-500">Accordion-rader</span>
@@ -163,7 +163,7 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
               value={row.heading}
               onChange={(e) => setAccordionRows((p) => p.map((x, j) => (j === i ? { ...x, heading: e.target.value } : x)))}
               placeholder="Rubrik"
-              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="adm-input w-full"
             />
             <RichTextEditor value={row.body} onChange={(html) => setAccordionRows((p) => p.map((x, j) => (j === i ? { ...x, body: html } : x)))} />
             <button type="button" onClick={() => setAccordionRows((p) => p.filter((_, j) => j !== i))} className="text-xs text-[#c70a24]">
@@ -178,11 +178,11 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="adm-label">Storleksguide-länk</label>
-            <input value={sizeGuideHref} onChange={(e) => setSizeGuideHref(e.target.value)} className="adm-input mt-1 w-full" />
+            <input value={sizeGuideHref} onChange={(e) => setSizeGuideHref(e.target.value)} className="adm-input w-full" />
           </div>
           <div>
             <label className="adm-label">Galleri-layout</label>
-            <select value={galleryLayout} onChange={(e) => setGalleryLayout(e.target.value as any)} className="adm-input mt-1 w-full">
+            <select value={galleryLayout} onChange={(e) => setGalleryLayout(e.target.value as any)} className="adm-input w-full">
               <option value="grid">Rutnät</option>
               <option value="carousel">Karusell</option>
             </select>
@@ -194,7 +194,7 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
 
         <div className="mt-3">
           <label className="adm-label">Erbjudandemeddelande (valfritt)</label>
-          <input value={offerHeading} onChange={(e) => setOfferHeading(e.target.value)} placeholder="Rubrik" className="adm-input mt-1 mb-1 w-full" />
+          <input value={offerHeading} onChange={(e) => setOfferHeading(e.target.value)} placeholder="Rubrik" className="adm-input mb-1 w-full" />
           <input value={offerBody} onChange={(e) => setOfferBody(e.target.value)} placeholder="Text" className="adm-input mb-1 w-full" />
           <input value={offerHref} onChange={(e) => setOfferHref(e.target.value)} placeholder="Länk (valfritt, t.ex. /collections/alla-smycken)" className="adm-input mb-1 w-full" />
           <input value={offerImage} onChange={(e) => setOfferImage(e.target.value)} placeholder="Bild-URL (valfritt, visas till höger i rutan)" className="adm-input w-full" />

@@ -85,7 +85,7 @@ export function MarketingSettingsForm({
         </div>
         <div>
           <label className="adm-label">Pixel-ID</label>
-          <input value={pixelId} onChange={(e) => setPixelId(e.target.value)} placeholder="t.ex. 123456789012345" className="adm-input mt-1 w-full" />
+          <input value={pixelId} onChange={(e) => setPixelId(e.target.value)} placeholder="t.ex. 123456789012345" className="adm-input w-full" />
         </div>
 
         <div className="flex items-center justify-between pt-2">
@@ -94,7 +94,7 @@ export function MarketingSettingsForm({
         </div>
         <div>
           <label className="adm-label">Measurement-ID</label>
-          <input value={ga4Id} onChange={(e) => setGa4Id(e.target.value)} placeholder="t.ex. G-XXXXXXXXXX" className="adm-input mt-1 w-full" />
+          <input value={ga4Id} onChange={(e) => setGa4Id(e.target.value)} placeholder="t.ex. G-XXXXXXXXXX" className="adm-input w-full" />
         </div>
 
         {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
@@ -120,7 +120,7 @@ export function MarketingSettingsForm({
             value={capiToken}
             onChange={(e) => setCapiToken(e.target.value)}
             placeholder={tokenConfigured ? "•••••••••••••••• (konfigurerad)" : "Klistra in token från Meta Events Manager"}
-            className="adm-input mt-1 w-full"
+            className="adm-input w-full"
           />
         </div>
         <div className="flex gap-2">
@@ -128,7 +128,7 @@ export function MarketingSettingsForm({
             Spara token
           </button>
           {tokenConfigured && (
-            <button type="button" onClick={removeToken} disabled={isPending} className="rounded-md border border-gray-200 px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 disabled:opacity-50">
+            <button type="button" onClick={removeToken} disabled={isPending} className="adm-btn text-[#c70a24]">
               Ta bort token
             </button>
           )}

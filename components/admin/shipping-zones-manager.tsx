@@ -82,7 +82,7 @@ function RateRow({ rate }: { rate: ShippingZone["rates"][number] }) {
         <button type="button" onClick={() => setEditing(true)} className="text-gray-500 hover:text-gray-900">
           Redigera
         </button>
-        <button type="button" onClick={remove} disabled={isPending} className="text-rose-600 hover:text-rose-700">
+        <button type="button" onClick={remove} disabled={isPending} className="text-[#c70a24] hover:text-[#8e0b21]">
           Ta bort
         </button>
       </div>
@@ -127,7 +127,7 @@ function AddRateForm({ zoneId }: { zoneId: string }) {
         className="adm-input adm-input-sm w-36 px-2"
       />
       {error && <span className="text-xs text-[#c70a24]">{error}</span>}
-      <button type="button" onClick={add} disabled={isPending || !name.trim()} className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-50">
+      <button type="button" onClick={add} disabled={isPending || !name.trim()} className="adm-btn adm-btn-sm">
         + Lägg till fraktalternativ
       </button>
     </div>
@@ -190,7 +190,7 @@ function ZoneCard({ zone }: { zone: ShippingZone }) {
             <button type="button" onClick={() => setEditing(true)} className="text-gray-500 hover:text-gray-900">
               Redigera zon
             </button>
-            <button type="button" onClick={remove} disabled={isPending} className="text-rose-600 hover:text-rose-700">
+            <button type="button" onClick={remove} disabled={isPending} className="text-[#c70a24] hover:text-[#8e0b21]">
               Ta bort zon
             </button>
           </div>

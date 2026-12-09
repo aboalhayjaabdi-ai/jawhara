@@ -25,11 +25,11 @@ export function NewDiscountForm() {
     <div className="space-y-4 adm-card p-4 sm:p-6">
       <div>
         <label className="adm-label">Titel</label>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input mt-1 w-full" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />
       </div>
       <div>
         <label className="adm-label">Typ</label>
-        <select value={kind} onChange={(e) => setKind(e.target.value as "automatic" | "code")} className="adm-input mt-1 w-full">
+        <select value={kind} onChange={(e) => setKind(e.target.value as "automatic" | "code")} className="adm-input w-full">
           <option value="automatic">Automatisk (gäller utan kod)</option>
           <option value="code">Rabattkod (kunden anger en kod)</option>
         </select>
@@ -37,7 +37,7 @@ export function NewDiscountForm() {
       {kind === "code" && (
         <div>
           <label className="adm-label">Kod</label>
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="t.ex. SOMMAR20" className="adm-input mt-1 w-full font-mono" />
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="t.ex. SOMMAR20" className="adm-input w-full font-mono" />
         </div>
       )}
       {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}

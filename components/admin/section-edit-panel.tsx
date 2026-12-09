@@ -69,32 +69,32 @@ export function SectionEditPanel({
           {config.variant === "split-bottom" && (
             <div>
               <label className="adm-label">Rubriktext (radbryt med Enter)</label>
-              <textarea value={config.heading ?? ""} onChange={(e) => set("heading", e.target.value)} rows={2} className="adm-input mt-1 w-full" />
+              <textarea value={config.heading ?? ""} onChange={(e) => set("heading", e.target.value)} rows={2} className="adm-input w-full" />
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="adm-label">Knapptext</label>
-              <input value={config.buttonText ?? ""} onChange={(e) => set("buttonText", e.target.value)} className="adm-input mt-1 w-full" />
+              <input value={config.buttonText ?? ""} onChange={(e) => set("buttonText", e.target.value)} className="adm-input w-full" />
             </div>
             <div>
               <label className="adm-label">Knapplänk</label>
-              <input value={config.buttonHref ?? ""} onChange={(e) => set("buttonHref", e.target.value)} className="adm-input mt-1 w-full" />
+              <input value={config.buttonHref ?? ""} onChange={(e) => set("buttonHref", e.target.value)} className="adm-input w-full" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="adm-label">Höjd (CSS, t.ex. 720px eller 100vh)</label>
-              <input value={config.height ?? ""} onChange={(e) => set("height", e.target.value)} className="adm-input mt-1 w-full" />
+              <input value={config.height ?? ""} onChange={(e) => set("height", e.target.value)} className="adm-input w-full" />
             </div>
             <div>
               <label className="adm-label">Höjd på mobil (valfri, CSS)</label>
-              <input value={config.mobileHeight ?? ""} onChange={(e) => set("mobileHeight", e.target.value)} className="adm-input mt-1 w-full" />
+              <input value={config.mobileHeight ?? ""} onChange={(e) => set("mobileHeight", e.target.value)} className="adm-input w-full" />
             </div>
           </div>
           <div>
             <label className="adm-label">Mobilbildens fokus (valfri, CSS object-position, t.ex. 50% 25%)</label>
-            <input value={config.mobileObjectPosition ?? ""} onChange={(e) => set("mobileObjectPosition", e.target.value)} className="adm-input mt-1 w-40" />
+            <input value={config.mobileObjectPosition ?? ""} onChange={(e) => set("mobileObjectPosition", e.target.value)} className="adm-input w-40" />
           </div>
           <div>
             <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900">
@@ -104,11 +104,11 @@ export function SectionEditPanel({
           </div>
           <div>
             <label className="adm-label">Text högst upp (valfri, ej klickbar)</label>
-            <input value={config.topText ?? ""} onChange={(e) => set("topText", e.target.value)} className="adm-input mt-1 w-full" />
+            <input value={config.topText ?? ""} onChange={(e) => set("topText", e.target.value)} className="adm-input w-full" />
           </div>
           <div>
             <label className="adm-label">Bildanpassning</label>
-            <select value={config.fit ?? "cover"} onChange={(e) => set("fit", e.target.value)} className="adm-input mt-1 w-full">
+            <select value={config.fit ?? "cover"} onChange={(e) => set("fit", e.target.value)} className="adm-input w-full">
               <option value="cover">Fyll bannern (kan beskära kanter)</option>
               <option value="contain">Visa hela bilden (aldrig beskuren)</option>
             </select>
@@ -123,7 +123,7 @@ export function SectionEditPanel({
             value={(config.items ?? []).join("\n")}
             onChange={(e) => set("items", e.target.value.split("\n"))}
             rows={4}
-            className="adm-input mt-1 w-full"
+            className="adm-input w-full"
           />
         </div>
       )}
@@ -132,11 +132,11 @@ export function SectionEditPanel({
         <>
           <div>
             <label className="adm-label">Rubrik</label>
-            <input value={config.heading ?? ""} onChange={(e) => set("heading", e.target.value)} className="adm-input mt-1 w-full" />
+            <input value={config.heading ?? ""} onChange={(e) => set("heading", e.target.value)} className="adm-input w-full" />
           </div>
           <div>
             <label className="adm-label">Kollektion</label>
-            <select value={config.collectionHandle ?? ""} onChange={(e) => set("collectionHandle", e.target.value)} className="adm-input mt-1 w-full">
+            <select value={config.collectionHandle ?? ""} onChange={(e) => set("collectionHandle", e.target.value)} className="adm-input w-full">
               <option value="">Välj kollektion…</option>
               <option value="all">Alla produkter</option>
               {allCollections.map((c) => (
@@ -149,11 +149,11 @@ export function SectionEditPanel({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="adm-label">Antal produkter</label>
-              <input type="number" min={1} value={config.limit ?? 4} onChange={(e) => set("limit", Number(e.target.value))} className="adm-input mt-1 w-full" />
+              <input type="number" min={1} value={config.limit ?? 4} onChange={(e) => set("limit", Number(e.target.value))} className="adm-input w-full" />
             </div>
             <div>
               <label className="adm-label">Layout</label>
-              <select value={config.layout ?? "grid"} onChange={(e) => set("layout", e.target.value)} className="adm-input mt-1 w-full">
+              <select value={config.layout ?? "grid"} onChange={(e) => set("layout", e.target.value)} className="adm-input w-full">
                 <option value="grid">Rutnät</option>
                 <option value="carousel">Karusell</option>
               </select>
@@ -162,24 +162,24 @@ export function SectionEditPanel({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="adm-label">Knapptext (valfri, standard "Visa alla")</label>
-              <input value={config.buttonText ?? ""} onChange={(e) => set("buttonText", e.target.value)} className="adm-input mt-1 w-full" />
+              <input value={config.buttonText ?? ""} onChange={(e) => set("buttonText", e.target.value)} className="adm-input w-full" />
             </div>
             <div>
               <label className="adm-label">Knapplänk (valfri)</label>
-              <input value={config.buttonHref ?? ""} onChange={(e) => set("buttonHref", e.target.value)} className="adm-input mt-1 w-full" />
+              <input value={config.buttonHref ?? ""} onChange={(e) => set("buttonHref", e.target.value)} className="adm-input w-full" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="adm-label">Sortering</label>
-              <select value={config.sort ?? "manual"} onChange={(e) => set("sort", e.target.value)} className="adm-input mt-1 w-full">
+              <select value={config.sort ?? "manual"} onChange={(e) => set("sort", e.target.value)} className="adm-input w-full">
                 <option value="manual">Kollektionens ordning</option>
                 <option value="best-selling">Mest sålda (verklig försäljning, 90 dagar)</option>
               </select>
             </div>
             <div>
               <label className="adm-label">Stil</label>
-              <select value={config.style ?? "default"} onChange={(e) => set("style", e.target.value)} className="adm-input mt-1 w-full">
+              <select value={config.style ?? "default"} onChange={(e) => set("style", e.target.value)} className="adm-input w-full">
                 <option value="default">Standard</option>
                 <option value="campaign">Kampanj (centrerad rubrik, knapp under)</option>
               </select>
@@ -188,7 +188,7 @@ export function SectionEditPanel({
           {config.style === "campaign" && (
             <div>
               <label className="adm-label">Introtext (valfri)</label>
-              <input value={config.intro ?? ""} onChange={(e) => set("intro", e.target.value)} className="adm-input mt-1 w-full" />
+              <input value={config.intro ?? ""} onChange={(e) => set("intro", e.target.value)} className="adm-input w-full" />
             </div>
           )}
           <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900">
@@ -201,7 +201,7 @@ export function SectionEditPanel({
       {section.type === "text" && (
         <div>
           <label className="adm-label">Text</label>
-          <input value={config.text ?? ""} onChange={(e) => set("text", e.target.value)} className="adm-input mt-1 w-full" />
+          <input value={config.text ?? ""} onChange={(e) => set("text", e.target.value)} className="adm-input w-full" />
         </div>
       )}
 
@@ -209,7 +209,7 @@ export function SectionEditPanel({
         <>
           <div>
             <label className="adm-label">Rubrik (valfri)</label>
-            <input value={config.heading ?? ""} onChange={(e) => set("heading", e.target.value)} className="adm-input mt-1 w-full" />
+            <input value={config.heading ?? ""} onChange={(e) => set("heading", e.target.value)} className="adm-input w-full" />
           </div>
           <div>
             <label className="adm-label mb-1">Kollektioner (visas i tur och ordning)</label>
@@ -249,7 +249,7 @@ export function SectionEditPanel({
                 value={productQuery}
                 onChange={(e) => searchProducts(e.target.value)}
                 placeholder="Sök produkt…"
-                className="adm-input mt-1 w-full"
+                className="adm-input w-full"
               />
               {productResults.length > 0 && (
                 <div className="mt-1 max-h-40 overflow-y-auto rounded-md border border-gray-200 bg-white">
@@ -280,16 +280,16 @@ export function SectionEditPanel({
           <ImageUploadField label="Bild efter" value={config.afterImage ?? ""} onChange={(url) => set("afterImage", url)} />
           <div>
             <label className="adm-label">Rubrik (valfri)</label>
-            <input value={config.heading ?? ""} onChange={(e) => set("heading", e.target.value)} className="adm-input mt-1 w-full" />
+            <input value={config.heading ?? ""} onChange={(e) => set("heading", e.target.value)} className="adm-input w-full" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="adm-label">Knapptext (valfri)</label>
-              <input value={config.buttonText ?? ""} onChange={(e) => set("buttonText", e.target.value)} className="adm-input mt-1 w-full" />
+              <input value={config.buttonText ?? ""} onChange={(e) => set("buttonText", e.target.value)} className="adm-input w-full" />
             </div>
             <div>
               <label className="adm-label">Knapplänk (valfri)</label>
-              <input value={config.buttonHref ?? ""} onChange={(e) => set("buttonHref", e.target.value)} className="adm-input mt-1 w-full" />
+              <input value={config.buttonHref ?? ""} onChange={(e) => set("buttonHref", e.target.value)} className="adm-input w-full" />
             </div>
           </div>
         </>

@@ -22,7 +22,7 @@ export default async function AdminShippingSettingsPage() {
       <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
         <strong>Viktigt att veta:</strong> zoner och fraktalternativ sparas verkligt i databasen, men är{" "}
         <strong>ännu inte kopplade till den riktiga kassan</strong>. Att ändra värden här påverkar{" "}
-        <strong>inte</strong> vad en kund debiteras idag -- det kräver en separat, uttrycklig ändring av
+        <strong>inte</strong> vad en kund debiteras idag – det kräver en separat, uttrycklig ändring av
         kassakoden (som av säkerhetsskäl aldrig ändras utan ditt direkta godkännande, eftersom den styr
         verkliga kortbetalningar). Säg till om du vill att jag kopplar in det här på riktigt.
       </div>

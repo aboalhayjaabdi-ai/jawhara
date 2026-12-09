@@ -105,7 +105,7 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
               onChange={(e) => setEmail(e.target.value)}
               placeholder="namn@exempel.se"
               type="email"
-              className="adm-input mt-1 w-full"
+              className="adm-input w-full"
             />
           </div>
           <div>
@@ -119,7 +119,7 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
                 // project expects to actually need the Chinese interface; still fully editable.
                 if (newRole === "fulfillment_staff") setLocale("zh");
               }}
-              className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm sm:w-auto"
+              className="adm-input w-full sm:w-auto"
             >
               <option value="staff">{ROLE_LABEL.staff}</option>
               <option value="admin">{ROLE_LABEL.admin}</option>
@@ -128,7 +128,7 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
           </div>
           <div>
             <label className="adm-label">Språk</label>
-            <select value={locale} onChange={(e) => setLocale(e.target.value as AdminLocale)} className="adm-input mt-1 w-full sm:w-auto">
+            <select value={locale} onChange={(e) => setLocale(e.target.value as AdminLocale)} className="adm-input w-full sm:w-auto">
               <option value="sv">{LOCALE_LABEL.sv}</option>
               <option value="zh">{LOCALE_LABEL.zh}</option>
             </select>
@@ -143,11 +143,11 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
           Personalen får ett e-postmeddelande med en länk för att sätta sitt eget lösenord. Rollen "Administratör" kan hantera
           andra administratörskonton, kundens GDPR-export/radering och full åtkomst; "Personal" har samma åtkomst till det
           löpande arbetet men inte dessa känsliga åtgärder. "Fraktpersonal (begränsad)" kan endast se och behandla ordrar
-          samt visa produkter -- inga kunder, rabatter, inställningar eller andra administratörsdelar -- och får admin-
+          samt visa produkter – inga kunder, rabatter, inställningar eller andra administratörsdelar – och får admin-
           gränssnittet på det valda språket.
         </p>
-        {error && <div className="mt-2 text-sm text-rose-600">{error}</div>}
-        {notice && <div className="mt-2 text-sm text-emerald-600">{notice}</div>}
+        {error && <div className="mt-2 text-sm text-[#c70a24]">{error}</div>}
+        {notice && <div className="mt-2 text-sm text-[#0c5132]">{notice}</div>}
       </div>
 
       <div className="overflow-hidden adm-card">
@@ -209,7 +209,7 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
                         <button type="button" onClick={() => handleToggleDisabled(r.id, !r.disabled)} disabled={isPending} className="text-xs text-gray-500 hover:text-gray-900 disabled:opacity-50">
                           {r.disabled ? "Aktivera" : "Inaktivera"}
                         </button>
-                        <button type="button" onClick={() => handleRemove(r.id)} disabled={isPending} className="text-xs text-rose-600 hover:text-rose-700 disabled:opacity-50">
+                        <button type="button" onClick={() => handleRemove(r.id)} disabled={isPending} className="text-xs text-[#c70a24] hover:text-[#8e0b21] disabled:opacity-50">
                           Ta bort
                         </button>
                       </div>

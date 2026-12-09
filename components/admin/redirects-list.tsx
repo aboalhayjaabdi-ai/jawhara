@@ -48,14 +48,14 @@ export function RedirectsList({ initial }: { initial: RedirectRow[] }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="adm-label">Från (gammal länk)</label>
-            <input value={source} onChange={(e) => setSource(e.target.value)} placeholder="/gammal-sida" className="adm-input mt-1 w-full" />
+            <input value={source} onChange={(e) => setSource(e.target.value)} placeholder="/gammal-sida" className="adm-input w-full" />
           </div>
           <div>
             <label className="adm-label">Till (ny länk)</label>
-            <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="/ny-sida" className="adm-input mt-1 w-full" />
+            <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="/ny-sida" className="adm-input w-full" />
           </div>
         </div>
-        {error && <div className="mt-2 text-sm text-rose-600">{error}</div>}
+        {error && <div className="mt-2 text-sm text-[#c70a24]">{error}</div>}
         <button type="button" onClick={handleCreate} disabled={isPending} className="adm-btn-primary mt-3">
           {isPending ? "Sparar…" : "Lägg till omdirigering"}
         </button>
@@ -78,7 +78,7 @@ export function RedirectsList({ initial }: { initial: RedirectRow[] }) {
                 <td className="px-4 py-3 font-mono text-xs text-gray-500">{r.destinationPath}</td>
                 <td className="px-4 py-3 text-gray-400">{formatDate(r.createdAt)}</td>
                 <td className="px-4 py-3">
-                  <button type="button" onClick={() => handleDelete(r.id)} className="text-xs text-rose-600 hover:text-rose-700">
+                  <button type="button" onClick={() => handleDelete(r.id)} className="text-xs text-[#c70a24] hover:text-[#8e0b21]">
                     Ta bort
                   </button>
                 </td>

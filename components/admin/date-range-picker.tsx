@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { DashboardRange } from "@/lib/admin/analytics";
+import { Popover } from "./popover";
+import { IconCalendar, IconCheck } from "./icons";
 
 const DEFAULT_OPTIONS: { value: DashboardRange; label: string }[] = [
   { value: "today", label: "Idag" },
@@ -12,6 +14,11 @@ const DEFAULT_OPTIONS: { value: DashboardRange; label: string }[] = [
   { value: "month", label: "Denna månad" },
 ];
 
+function shortDate(iso: string) {
+  return new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
+}
+
+/** Period selector (Shopify's date-range button): one compact button, the choices in a popover. */
 export function DateRangePicker({
   current,
   from,
@@ -27,16 +34,20 @@ export function DateRangePicker({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [customOpen, setCustomOpen] = useState(current === "custom");
+  const [isPending, startTransition] = useTransition();
   const [customFrom, setCustomFrom] = useState(from ?? "");
   const [customTo, setCustomTo] = useState(to ?? "");
+
+  function go(params: URLSearchParams) {
+    startTransition(() => router.push(`${basePath}?${params.toString()}`, { scroll: false }));
+  }
 
   function setRange(range: DashboardRange) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("range", range);
     params.delete("from");
     params.delete("to");
-    router.push(`${basePath}?${params.toString()}`);
+    go(params);
   }
 
   function applyCustom() {
@@ -45,55 +56,64 @@ export function DateRangePicker({
     params.set("range", "custom");
     params.set("from", customFrom);
     params.set("to", customTo);
-    router.push(`${basePath}?${params.toString()}`);
+    go(params);
   }
 
+  const currentLabel =
+    current === "custom" && from && to ? `${shortDate(from)} – ${shortDate(to)}` : options.find((o) => o.value === current)?.label ?? "Välj period";
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          onClick={() => {
-            setCustomOpen(false);
-            setRange(opt.value);
-          }}
-          className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-            current === opt.value ? "bg-gray-900 text-white" : "bg-white text-gray-600 ring-1 ring-inset ring-gray-200 hover:bg-gray-50"
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
-      <button
-        type="button"
-        onClick={() => setCustomOpen((v) => !v)}
-        className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-          current === "custom" ? "bg-gray-900 text-white" : "bg-white text-gray-600 ring-1 ring-inset ring-gray-200 hover:bg-gray-50"
-        }`}
-      >
-        Anpassat intervall
-      </button>
-      {customOpen && (
-        <div className="flex items-center gap-2 rounded-full bg-white px-2 py-1 ring-1 ring-inset ring-gray-200">
-          <input
-            type="date"
-            value={customFrom}
-            onChange={(e) => setCustomFrom(e.target.value)}
-            className="rounded-full px-2 py-1 text-xs text-gray-700 outline-none"
-          />
-          <span className="text-xs text-gray-400">–</span>
-          <input
-            type="date"
-            value={customTo}
-            onChange={(e) => setCustomTo(e.target.value)}
-            className="rounded-full px-2 py-1 text-xs text-gray-700 outline-none"
-          />
-          <button type="button" onClick={applyCustom} className="rounded-full bg-gray-900 px-3 py-1 text-xs font-medium text-white">
-            Använd
-          </button>
+    <Popover
+      title="Period"
+      align="left"
+      panelClassName="sm:w-72 sm:p-1.5"
+      label={
+        <>
+          {isPending ? <span className="adm-spinner" aria-hidden /> : <IconCalendar size={16} />}
+          {currentLabel}
+        </>
+      }
+    >
+      {(close) => (
+        <div>
+          <ul className="flex flex-col gap-0.5">
+            {options.map((opt) => (
+              <li key={opt.value}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    setRange(opt.value);
+                  }}
+                  aria-pressed={current === opt.value}
+                  className="adm-menu-item justify-between"
+                >
+                  {opt.label}
+                  {current === opt.value && <IconCheck size={16} />}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-1.5 border-t border-gray-100 px-1 pb-1 pt-2.5">
+            <div className="adm-label">Anpassat intervall</div>
+            <div className="grid grid-cols-2 gap-2">
+              <input type="date" aria-label="Från" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="adm-input w-full min-w-0 px-2" />
+              <input type="date" aria-label="Till" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="adm-input w-full min-w-0 px-2" />
+            </div>
+            <button
+              type="button"
+              disabled={!customFrom || !customTo}
+              onClick={() => {
+                close();
+                applyCustom();
+              }}
+              className="adm-btn-primary mt-2 w-full"
+            >
+              Använd
+            </button>
+          </div>
         </div>
       )}
-    </div>
+    </Popover>
   );
 }

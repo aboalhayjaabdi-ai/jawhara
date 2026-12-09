@@ -30,7 +30,7 @@ function SortableItemRow({ item, onEdit, onDelete }: { item: MenuItem; onEdit: (
         </button>
       ) : (
         <>
-          <button type="button" onClick={onDelete} className="text-xs font-medium text-rose-700">
+          <button type="button" onClick={onDelete} className="text-xs font-medium text-[#c70a24]">
             Bekräfta
           </button>
           <button type="button" onClick={() => setConfirmDelete(false)} className="text-xs text-gray-400">
@@ -113,7 +113,7 @@ export function MenuItemList({ menu }: { menu: Menu }) {
     <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
       <div className="mb-3 text-sm font-semibold text-gray-900">{menu.label}</div>
       <div className="space-y-2">
-        {/* Explicit id -- without it dnd-kit's auto-generated aria-describedby counter drifts
+        {/* Explicit id – without it dnd-kit's auto-generated aria-describedby counter drifts
             between the server render and the client hydration pass whenever more than one
             DndContext mounts on a page (e.g. two menus here), causing a hydration warning. */}
         <DndContext id={`menu-${menu.id}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -140,7 +140,7 @@ export function MenuItemList({ menu }: { menu: Menu }) {
         </DndContext>
       </div>
 
-      {error && <div className="mt-2 text-xs text-rose-600">{error}</div>}
+      {error && <div className="mt-2 text-xs text-[#c70a24]">{error}</div>}
 
       {adding ? (
         <div className="mt-2 rounded-md border border-gray-300 bg-white p-2">

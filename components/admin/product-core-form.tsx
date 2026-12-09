@@ -53,7 +53,7 @@ export function ProductCoreForm({
       <div className="space-y-3">
         <div>
           <label className="adm-label">Titel</label>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input mt-1 w-full" />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />
         </div>
         <div>
           <label className="adm-label">Beskrivning</label>
@@ -64,20 +64,20 @@ export function ProductCoreForm({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="adm-label">Leverantör</label>
-            <input value={vendor} onChange={(e) => setVendor(e.target.value)} className="adm-input mt-1 w-full" />
+            <input value={vendor} onChange={(e) => setVendor(e.target.value)} className="adm-input w-full" />
           </div>
           <div>
             <label className="adm-label">Produkttyp</label>
-            <input value={productType} onChange={(e) => setProductType(e.target.value)} className="adm-input mt-1 w-full" />
+            <input value={productType} onChange={(e) => setProductType(e.target.value)} className="adm-input w-full" />
           </div>
         </div>
         <div>
           <label className="adm-label">Taggar</label>
-          <input value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} placeholder="komma, separerade, taggar" className="adm-input mt-1 w-full" />
+          <input value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} placeholder="komma, separerade, taggar" className="adm-input w-full" />
         </div>
         <div>
           <label className="adm-label">Produktmall</label>
-          <select value={templateSuffix} onChange={(e) => setTemplateSuffix(e.target.value)} className="adm-input mt-1 w-full">
+          <select value={templateSuffix} onChange={(e) => setTemplateSuffix(e.target.value)} className="adm-input w-full">
             <option value="">Ingen mall</option>
             {templateOptions.map((t) => (
               <option key={t.key} value={t.key}>
@@ -88,7 +88,7 @@ export function ProductCoreForm({
         </div>
       </div>
 
-      {error && <div className="mt-3 text-sm text-rose-600">{error}</div>}
+      {error && <div className="mt-3 text-sm text-[#c70a24]">{error}</div>}
 
       <button
         type="button"

@@ -73,7 +73,7 @@ export function NewReviewForm() {
               value={query}
               onChange={(e) => search(e.target.value)}
               placeholder="Sök produkt…"
-              className="adm-input mt-1 w-full"
+              className="adm-input w-full"
             />
             {isSearching && <div className="mt-1 text-xs text-gray-400">Söker…</div>}
             {results.length > 0 && (
@@ -101,7 +101,7 @@ export function NewReviewForm() {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="adm-label">Betyg</label>
-          <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="adm-input mt-1 w-full">
+          <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="adm-input w-full">
             {[5, 4, 3, 2, 1].map((n) => (
               <option key={n} value={n}>
                 {n} stjärn{n === 1 ? "a" : "or"}
@@ -111,7 +111,7 @@ export function NewReviewForm() {
         </div>
         <div>
           <label className="adm-label">Status</label>
-          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="adm-input mt-1 w-full">
+          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="adm-input w-full">
             <option value="approved">Godkänd (publiceras direkt)</option>
             <option value="pending">Väntar på granskning</option>
             <option value="rejected">Avvisad</option>
@@ -121,19 +121,19 @@ export function NewReviewForm() {
 
       <div>
         <label className="adm-label">Författare</label>
-        <input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Anonym" className="adm-input mt-1 w-full" />
+        <input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Anonym" className="adm-input w-full" />
       </div>
 
       <div>
         <label className="adm-label">Text</label>
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="adm-input mt-1 w-full" />
+        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="adm-input w-full" />
       </div>
 
       <div>
         <label className="adm-label">Kundens e-post (valfritt)</label>
-        <input value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="namn@exempel.se" className="adm-input mt-1 w-full" />
+        <input value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="namn@exempel.se" className="adm-input w-full" />
         <p className="mt-1 text-xs text-gray-400">
-          Om angiven kontrolleras automatiskt mot riktig orderhistorik om kunden faktiskt köpt produkten -- "Verifierat köp" sätts
+          Om angiven kontrolleras automatiskt mot riktig orderhistorik om kunden faktiskt köpt produkten – "Verifierat köp" sätts
           endast när det stämmer, aldrig manuellt.
         </p>
       </div>

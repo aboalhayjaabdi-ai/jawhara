@@ -287,7 +287,7 @@ function ResultsPanel({
     );
   }
 
-  if (error) return <div className="px-4 py-6 text-center text-[13px] text-rose-700">{error}</div>;
+  if (error) return <div className="px-4 py-6 text-center text-[13px] text-[#c70a24]">{error}</div>;
 
   if (!results) {
     return (

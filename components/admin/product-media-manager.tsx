@@ -35,12 +35,12 @@ function SortableImage({
         defaultValue={item.altText ?? ""}
         onBlur={(e) => onAltChange(item.id, e.target.value)}
         placeholder="Alt-text"
-        className="mb-1 w-full rounded border border-gray-200 px-1.5 py-1 text-xs"
+        className="adm-input adm-input-sm mb-1 w-full"
       />
       <select
         value={item.variantId ?? ""}
         onChange={(e) => onAssign(item.id, e.target.value || null)}
-        className="mb-1 w-full rounded border border-gray-200 px-1.5 py-1 text-xs"
+        className="adm-input adm-input-sm mb-1 w-full"
       >
         <option value="">Ingen variant</option>
         {variants.map((v) => (
@@ -49,7 +49,7 @@ function SortableImage({
           </option>
         ))}
       </select>
-      <button type="button" onClick={() => onDelete(item.id)} className="w-full text-xs text-rose-600 hover:text-rose-700">
+      <button type="button" onClick={() => onDelete(item.id)} className="w-full text-xs text-[#c70a24] hover:text-[#8e0b21]">
         Ta bort
       </button>
     </div>
@@ -127,7 +127,7 @@ export function ProductMediaManager({ productId, initialMedia, variants }: { pro
           <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleUpload(e.target.files)} disabled={uploading} />
         </label>
       </div>
-      {error && <div className="mb-2 text-xs text-rose-600">{error}</div>}
+      {error && <div className="mb-2 text-xs text-[#c70a24]">{error}</div>}
 
       {items.length === 0 ? (
         <p className="text-sm text-gray-400">Inga bilder uppladdade.</p>

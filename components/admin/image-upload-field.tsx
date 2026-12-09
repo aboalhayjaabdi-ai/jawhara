@@ -45,7 +45,7 @@ export function ImageUploadField({
           <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleUpload(e.target.files)} disabled={uploading} />
         </label>
       </div>
-      {error && <div className="mt-1 text-xs text-rose-600">{error}</div>}
+      {error && <div className="mt-1 text-xs text-[#c70a24]">{error}</div>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
+import { PageHeader } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -55,16 +56,13 @@ export default async function InventoryHistoryPage({ searchParams }: { searchPar
   };
 
   return (
-    <div className="max-w-5xl">
-      <Link href="/admin/products/inventory" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-        ← Lågt lager
-      </Link>
-      <h1 className="mt-1 mb-5 adm-page-title">Lagerhistorik</h1>
+    <div className="adm-page">
+      <PageHeader title="Lagerhistorik" backHref="/admin/products/inventory" backLabel="Tillbaka till lågt lager" />
 
       <form className="mb-4 flex flex-wrap items-end gap-3 text-sm">
         <div>
           <label className="adm-label">Anledning</label>
-          <select name="reason" defaultValue={reason ?? ""} className="adm-input mt-1 px-2">
+          <select name="reason" defaultValue={reason ?? ""} className="adm-input px-2">
             <option value="">Alla</option>
             {Object.entries(REASON_LABEL).map(([key, label]) => (
               <option key={key} value={key}>
@@ -75,11 +73,11 @@ export default async function InventoryHistoryPage({ searchParams }: { searchPar
         </div>
         <div>
           <label className="adm-label">Från</label>
-          <input type="date" name="from" defaultValue={from ?? ""} className="adm-input mt-1 px-2" />
+          <input type="date" name="from" defaultValue={from ?? ""} className="adm-input px-2" />
         </div>
         <div>
           <label className="adm-label">Till</label>
-          <input type="date" name="to" defaultValue={to ?? ""} className="adm-input mt-1 px-2" />
+          <input type="date" name="to" defaultValue={to ?? ""} className="adm-input px-2" />
         </div>
         <button type="submit" className="adm-btn">
           Filtrera

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { supabaseService } from "@/lib/supabase/service-client";
@@ -7,6 +6,7 @@ import { DiscountForm, type DiscountFormInitial } from "@/components/admin/disco
 import { DiscountRedemptionsCard } from "@/components/admin/discount-redemptions-card";
 import type { PickerItem } from "@/components/admin/discount-item-picker";
 import { activeStore, ID_COLUMNS } from "@/lib/shopify/stores";
+import { PageHeader } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -57,33 +57,29 @@ export default async function AdminDiscountDetailPage({ params }: { params: Prom
   };
 
   return (
-    <div className="max-w-3xl">
-      <Link href="/admin/discounts" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-        ← Rabatter
-      </Link>
-      <h1 className="mt-1 mb-5 adm-page-title">{discount.title}</h1>
+    <div className="adm-page-narrow">
+      <PageHeader title={discount.title} backHref="/admin/discounts" backLabel="Tillbaka till rabatter" />
 
-      <div className="space-y-6">
-        <div className="adm-card p-4 sm:p-5 text-sm">
-          <div className="mb-2 adm-card-title">Shopify-synk</div>
+      <div className="flex flex-col gap-4">
+        <section className="adm-card adm-card-pad text-[13px]">
+          <h2 className="adm-card-title mb-2">Shopify-synk</h2>
           {discount[ID_COLUMNS[activeStore()].discount] ? (
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className={`h-2 w-2 rounded-full ${discount.shopify_sync_status === "error" ? "bg-rose-500" : "bg-emerald-500"}`} />
-                <span className="font-medium text-gray-900">{discount.shopify_sync_status === "error" ? "Fel vid senaste synk" : "Synkad"}</span>
-              </div>
-              <div className="text-xs text-gray-400">
+              <span className={discount.shopify_sync_status === "error" ? "adm-badge adm-badge-dot adm-badge-critical" : "adm-badge adm-badge-dot adm-badge-success"}>
+                {discount.shopify_sync_status === "error" ? "Fel vid senaste synk" : "Synkad"}
+              </span>
+              <div className="text-xs text-gray-500">
                 Shopify-id: {discount[ID_COLUMNS[activeStore()].discount]}
-                {discount.shopify_synced_at && ` · ${new Date(discount.shopify_synced_at).toLocaleString("sv-SE")}`}
+                {discount.shopify_synced_at && ` · ${new Date(discount.shopify_synced_at).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm" })}`}
               </div>
               {discount.shopify_sync_error && <div className="text-xs text-[#c70a24]">{discount.shopify_sync_error}</div>}
             </div>
           ) : (
-            <p className="text-xs text-gray-400">
-              Inte synkad till Shopify ännu{discount.status === "draft" ? " (utkast -- synkas när du aktiverar eller schemalägger den)." : "."}
+            <p className="text-gray-600">
+              Inte synkad till Shopify ännu{discount.status === "draft" ? " (utkast – synkas när du aktiverar eller schemalägger den)." : "."}
             </p>
           )}
-        </div>
+        </section>
         <DiscountForm discountId={id} initial={initial} allCollections={allCollections} />
         <DiscountRedemptionsCard stats={stats} />
       </div>

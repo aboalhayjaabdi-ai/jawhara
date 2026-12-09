@@ -2,8 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getDashboardMetrics, getDashboardTasks, type DashboardRange } from "@/lib/admin/analytics";
+import { ORDERS_TO_FULFILL_QUERY } from "@/lib/admin/orders-filters";
 import { DateRangePicker } from "@/components/admin/date-range-picker";
 import { SalesTrendChart } from "@/components/admin/sales-trend-chart";
+import { PageHeader, Card } from "@/components/admin/ui";
+import { IconChevronRight, IconOrders, IconInventory, IconCheck } from "@/components/admin/icons";
+
+export const metadata = { title: "Startsida" };
 
 function formatSek(amount: number) {
   return `${Math.round(amount).toLocaleString("sv-SE")} kr`;
@@ -17,10 +22,11 @@ function pctChange(current: number, previous: number): string | null {
 }
 
 function greeting() {
-  const hour = new Date().getUTCHours();
-  if (hour < 10) return "God morgon!";
-  if (hour < 17) return "God dag!";
-  return "God kväll!";
+  // Swedish time, not the server's UTC clock.
+  const hour = Number(new Date().toLocaleString("sv-SE", { hour: "2-digit", hour12: false, timeZone: "Europe/Stockholm" }));
+  if (hour < 10) return "God morgon";
+  if (hour < 17) return "God dag";
+  return "God kväll";
 }
 
 export default async function AdminDashboardPage({
@@ -38,8 +44,6 @@ export default async function AdminDashboardPage({
   const { range: rangeParam, from, to } = await searchParams;
   const range = (rangeParam as DashboardRange) || "30d";
 
-  // requireAdmin() above already resolved the signed-in user's email -- no need for a second,
-  // redundant auth.getUser() network round-trip just to read it again.
   const [metrics, tasks] = await Promise.all([getDashboardMetrics(range, from, to), getDashboardTasks()]);
 
   const firstName = admin.email?.split("@")[0] ?? "";
@@ -49,7 +53,7 @@ export default async function AdminDashboardPage({
   const headlineTiles = [
     { label: "Total försäljning", value: formatSek(metrics.totalSales), change: salesChange },
     { label: "Ordrar", value: metrics.ordersCount.toLocaleString("sv-SE"), change: ordersChange },
-    { label: "Genomsnittligt ordervärde", value: formatSek(metrics.aov), change: null },
+    { label: "Snittordervärde", value: formatSek(metrics.aov), change: null },
     { label: "Sålda produkter", value: metrics.productsSold.toLocaleString("sv-SE"), change: null },
   ];
 
@@ -64,98 +68,107 @@ export default async function AdminDashboardPage({
     { label: "Nya kunder", value: metrics.newCustomers.toLocaleString("sv-SE") },
   ];
 
-  return (
-    <div className="max-w-6xl">
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="adm-page-title">Översikt</h1>
-        <DateRangePicker current={range} from={from} to={to} />
-      </div>
+  const todo = [
+    tasks.unfulfilledCount > 0 && {
+      href: `/admin/orders?${ORDERS_TO_FULFILL_QUERY}`,
+      icon: <IconOrders size={18} />,
+      text: `${tasks.unfulfilledCount} ${tasks.unfulfilledCount === 1 ? "order" : "ordrar"} att leverera`,
+    },
+    tasks.lowStockCount > 0 && {
+      href: "/admin/products/inventory",
+      icon: <IconInventory size={18} />,
+      text: `${tasks.lowStockCount} ${tasks.lowStockCount === 1 ? "variant" : "varianter"} med 5 eller färre i lager`,
+    },
+  ].filter(Boolean) as { href: string; icon: React.ReactNode; text: string }[];
 
-      <div className="-mx-5 mb-8 flex gap-4 overflow-x-auto px-5 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
-        {headlineTiles.map((t) => (
-          <div key={t.label} className="min-w-[160px] flex-shrink-0 adm-card p-4 sm:p-5 lg:min-w-0">
-            <div className="text-[13px] font-medium text-gray-600">{t.label}</div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="adm-page-title">{t.value}</span>
-              {t.change && (
-                <span className={`text-xs font-medium ${t.change.startsWith("+") ? "text-emerald-600" : "text-rose-600"}`}>{t.change}</span>
+  return (
+    <div className="adm-page-wide">
+      <PageHeader title="Startsida" subtitle={`${greeting()}${firstName ? `, ${firstName}` : ""}! Här är läget för Jawhara.`} actions={<DateRangePicker current={range} from={from} to={to} />} />
+
+      {/* Key figures: one card, four cells (2×2 on phones). */}
+      <section aria-label="Nyckeltal" className="adm-card mb-4 grid grid-cols-2 overflow-hidden lg:grid-cols-4">
+        {headlineTiles.map((tile, i) => (
+          <div key={tile.label} className={`px-4 py-3 md:px-5 md:py-4 ${i % 2 === 1 ? "border-l border-gray-100" : ""} ${i >= 2 ? "border-t border-gray-100 lg:border-t-0" : ""} ${i === 2 ? "lg:border-l" : ""}`}>
+            <div className="text-[13px] font-medium text-gray-600">{tile.label}</div>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className="text-lg font-semibold tabular-nums text-gray-900 md:text-xl">{tile.value}</span>
+              {tile.change && (
+                <span className={`text-xs font-medium ${tile.change.startsWith("+") ? "text-[#0c5132]" : "text-[#c70a24]"}`} title="Jämfört med föregående period">
+                  {tile.change}
+                </span>
               )}
             </div>
           </div>
         ))}
-      </div>
+      </section>
 
-      <div className="mb-8 adm-card p-4 sm:p-6">
-        <h2 className="text-lg font-medium text-gray-900">
-          {greeting()} {firstName && <span className="text-gray-400">({firstName})</span>}
-        </h2>
-        <p className="mt-1 text-sm text-gray-500">Här är läget för Jawhara just nu.</p>
-      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div className="flex flex-col gap-4">
+          <Card title="Försäljning över tid">
+            <SalesTrendChart data={metrics.trend} />
+          </Card>
 
-      <div className="mb-8 grid gap-4 sm:grid-cols-2">
-        <Link
-          href="/admin/orders"
-          className="adm-card p-4 sm:p-5 transition-colors hover:border-gray-300"
-        >
-          <div className="text-sm text-gray-500">Att leverera</div>
-          <div className="mt-1 adm-page-title">{tasks.unfulfilledCount}</div>
-          <div className="mt-1 text-xs text-gray-400">ordrar väntar på leverans</div>
-        </Link>
-        <div className="adm-card p-4 sm:p-5">
-          <div className="text-sm text-gray-500">Lågt lager</div>
-          <div className="mt-1 adm-page-title">{tasks.lowStockCount}</div>
-          <div className="mt-1 text-xs text-gray-400">varianter med 5 eller färre i lager</div>
-        </div>
-      </div>
-
-      <div className="mb-8 adm-card p-4 sm:p-6">
-        <h2 className="mb-4 adm-card-title">Försäljningstrend</h2>
-        <SalesTrendChart data={metrics.trend} />
-      </div>
-
-      <div className="mb-8 adm-card p-4 sm:p-6">
-        <h2 className="mb-4 adm-card-title">Försäljningsöversikt</h2>
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-          {breakdownTiles.map((t) => (
-            <div key={t.label}>
-              <div className="text-xs text-gray-500">{t.label}</div>
-              <div className="mt-1 text-base font-semibold text-gray-900">{t.value}</div>
-            </div>
-          ))}
-        </div>
-        <p className="mt-5 text-xs text-gray-400">
-          Sessioner och konverteringsgrad visas här när Meta Pixel/GA4 är anslutet -- ingen spårning finns ännu, så inga påhittade
-          siffror visas.
-        </p>
-      </div>
-
-      {tasks.lowStock.length > 0 && (
-        <div className="adm-card p-4 sm:p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="adm-card-title">Produkter med lågt lager</h2>
-            <Link href="/admin/products/inventory" className="adm-link text-[13px] font-medium">
-              Visa alla ({tasks.lowStockCount})
-            </Link>
-          </div>
-          <div className="divide-y divide-gray-100">
-            {tasks.lowStock.map((v) => (
-              <a
-                key={v.variantId}
-                href={`/products/${v.productHandle}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between py-2.5 text-sm hover:text-gray-900"
-              >
-                <div>
-                  <span className="font-medium text-gray-900">{v.title}</span>
-                  {v.option && <span className="ml-2 text-gray-400">{v.option}</span>}
+          <Card title="Försäljningsöversikt">
+            <dl className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">
+              {breakdownTiles.map((tile) => (
+                <div key={tile.label}>
+                  <dt className="text-xs text-gray-600">{tile.label}</dt>
+                  <dd className="mt-0.5 text-sm font-semibold tabular-nums text-gray-900">{tile.value}</dd>
                 </div>
-                <span className={`font-medium ${v.quantity <= 0 ? "text-rose-600" : "text-amber-600"}`}>{v.quantity} kvar</span>
-              </a>
-            ))}
-          </div>
+              ))}
+            </dl>
+            <p className="adm-help mt-4">Sessioner och konverteringsgrad visas när Meta Pixel/GA4 är anslutet. Ingen spårning finns ännu, så inga påhittade siffror visas.</p>
+          </Card>
         </div>
-      )}
+
+        <div className="order-first flex flex-col gap-4 lg:order-none">
+          <Card title="Att göra" padded={false}>
+            {todo.length > 0 ? (
+              <ul className="divide-y divide-gray-100">
+                {todo.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className="flex items-center gap-3 px-4 py-3 text-[13px] font-medium text-gray-900 hover:bg-gray-50 md:px-5">
+                      <span className="text-gray-600">{item.icon}</span>
+                      <span className="flex-1">{item.text}</span>
+                      <IconChevronRight size={16} className="text-gray-400" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="flex items-center gap-2 px-4 py-4 text-[13px] text-gray-600 md:px-5">
+                <IconCheck size={18} className="text-[#0c5132]" /> Inget att göra just nu.
+              </div>
+            )}
+          </Card>
+
+          {tasks.lowStock.length > 0 && (
+            <Card
+              title="Lågt lager"
+              padded={false}
+              actions={
+                <Link href="/admin/products/inventory" className="adm-link text-[13px] font-medium">
+                  Visa alla ({tasks.lowStockCount})
+                </Link>
+              }
+            >
+              <ul className="divide-y divide-gray-100">
+                {tasks.lowStock.map((v) => (
+                  <li key={v.variantId}>
+                    <Link href={`/admin/products/${v.productId}?variant=${v.variantId}`} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px] hover:bg-gray-50 md:px-5">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium text-gray-900">{v.title}</span>
+                        {v.option && <span className="block truncate text-xs text-gray-500">{v.option}</span>}
+                      </span>
+                      <span className={`adm-badge flex-shrink-0 ${v.quantity <= 0 ? "adm-badge-critical" : "adm-badge-warning"}`}>{v.quantity <= 0 ? "Slut" : `${v.quantity} kvar`}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
