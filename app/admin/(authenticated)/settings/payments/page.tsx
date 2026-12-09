@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
-import { PageHeader } from "@/components/admin/ui";
+import { PageHeader, Pagination, pageHref } from "@/components/admin/ui";
+import { paymentLabels, STATUS_TONE_CLASSES } from "@/lib/admin/order-status-labels";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Betalningar" };
 
 const PAGE_SIZE = 50;
 
@@ -12,20 +14,12 @@ function formatSek(amount: number | null) {
 }
 function formatDate(iso: string | null) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" });
 }
-
-const STATUS_COLOR: Record<string, string> = {
-  succeeded: "bg-emerald-100 text-emerald-700",
-  paid: "bg-emerald-100 text-emerald-700",
-  pending: "bg-amber-100 text-amber-700",
-  failed: "bg-rose-100 text-rose-700",
-  refunded: "bg-gray-100 text-gray-500",
-};
 
 export default async function AdminPaymentsSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  const page = Math.max(1, Number(Array.isArray(sp.page) ? sp.page[0] : sp.page ?? "1") || 1);
+  const page = Math.max(1, Number((Array.isArray(sp.page) ? sp.page[0] : sp.page) || "1") || 1);
 
   const supabase = await createAuthServerClient();
 
@@ -39,87 +33,71 @@ export default async function AdminPaymentsSettingsPage({ searchParams }: { sear
   const hasNextPage = page * PAGE_SIZE < total;
   const checkoutEnabled = process.env.NEXT_PUBLIC_CHECKOUT_ENABLED === "true";
 
+  const rows = (payments ?? []).map((p: any) => ({ ...p, labels: paymentLabels(p.kind, p.status, p.gateway) }));
+  const offset = (page - 1) * PAGE_SIZE;
+  const rangeLabel = total > 0 ? `${offset + 1}–${Math.min(offset + rows.length, total)} av ${total}` : null;
+
   return (
     <div className="adm-page-narrow">
       <PageHeader title="Betalningar" backHref="/admin/settings" backLabel="Tillbaka till inställningar" />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="adm-card p-4 sm:p-5">
-          <div className="mb-2 adm-card-title">Betalleverantör</div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <span className="font-medium text-gray-900">Shopify Checkout</span>
-          </div>
-          <p className="mt-1 text-xs text-gray-400">
-            Stripe är inte längre kopplat. Historiska Stripe-betalningar visas nedan; återbetalningar av dem görs i Stripe Dashboard.
-          </p>
-        </div>
-
-        <div className="adm-card p-4 sm:p-5">
-          <div className="mb-2 adm-card-title">Kassastatus</div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className={`h-2 w-2 rounded-full ${checkoutEnabled ? "bg-emerald-500" : "bg-gray-300"}`} />
-            <span className="font-medium text-gray-900">{checkoutEnabled ? "Aktiverad" : "Avaktiverad"}</span>
-          </div>
-          <p className="mt-1 text-xs text-gray-400">
-            Styrs av NEXT_PUBLIC_CHECKOUT_ENABLED på driftmiljön – ändras inte härifrån, visas bara.
-          </p>
-        </div>
+      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <section className="adm-card adm-card-pad">
+          <h2 className="adm-card-title mb-2">Betalleverantör</h2>
+          <span className="adm-badge adm-badge-dot adm-badge-success">Shopify Checkout</span>
+          <p className="mt-2 text-xs text-gray-600">Stripe är inte längre kopplat. Äldre Stripe-betalningar visas nedan och återbetalas i Stripe Dashboard.</p>
+        </section>
+        <section className="adm-card adm-card-pad">
+          <h2 className="adm-card-title mb-2">Kassa</h2>
+          <span className={checkoutEnabled ? "adm-badge adm-badge-dot adm-badge-success" : "adm-badge adm-badge-dot"}>{checkoutEnabled ? "Aktiverad" : "Avaktiverad"}</span>
+          <p className="mt-2 text-xs text-gray-600">Styrs av driftmiljöns inställning NEXT_PUBLIC_CHECKOUT_ENABLED och kan inte ändras här.</p>
+        </section>
       </div>
 
-      <div className="mb-3 adm-card-title">{total} betalningar totalt</div>
-      <div className="overflow-hidden adm-card">
-        <table className="adm-table">
-          <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
-              <th className="px-4 py-3">Order</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Metod</th>
-              <th className="px-4 py-3">Belopp</th>
-              <th className="px-4 py-3">Datum</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(payments ?? []).map((p: any) => (
-              <tr key={p.id} className="">
-                <td className="px-4 py-3">
+      <section className="adm-card overflow-hidden">
+        <div className="adm-card-header">
+          <h2 className="adm-card-title">Transaktioner</h2>
+          <span className="text-xs text-gray-500">{total.toLocaleString("sv-SE")} st</span>
+        </div>
+        {rows.length === 0 ? (
+          <p className="px-4 py-10 text-center text-[13px] text-gray-500">Inga betalningar ännu.</p>
+        ) : (
+          <ul className="divide-y divide-gray-100">
+            {rows.map((p: any) => {
+              const inner = (
+                <>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-[13px] font-semibold text-gray-900">{p.orders?.order_number ?? "Ingen order"}</span>
+                      <span className={STATUS_TONE_CLASSES[p.labels.status.tone as keyof typeof STATUS_TONE_CLASSES]}>{p.labels.status.label}</span>
+                    </div>
+                    <div className="mt-0.5 truncate text-xs text-gray-600">
+                      {p.labels.kind}
+                      {p.labels.gateway && ` · ${p.labels.gateway}`} · {formatDate(p.processed_at)}
+                    </div>
+                  </div>
+                  <span className={`flex-shrink-0 text-[13px] tabular-nums ${p.kind?.toLowerCase() === "refund" ? "text-gray-600" : "text-gray-900"}`}>
+                    {p.kind?.toLowerCase() === "refund" ? "−" : ""}
+                    {formatSek(p.amount)}
+                  </span>
+                </>
+              );
+              return (
+                <li key={p.id}>
                   {p.orders ? (
-                    <Link href={`/admin/orders/${p.orders.id}`} className="font-medium text-gray-900 underline">
-                      {p.orders.order_number}
+                    <Link href={`/admin/orders/${p.orders.id}`} prefetch={false} className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50">
+                      {inner}
                     </Link>
                   ) : (
-                    "—"
+                    <div className="flex items-center gap-3 px-4 py-2.5">{inner}</div>
                   )}
-                </td>
-                <td className="px-4 py-3">
-                  <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${STATUS_COLOR[p.status ?? ""] ?? "bg-gray-100 text-gray-500"}`}>
-                    {p.status ?? "okänd"}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-gray-500">{p.gateway ?? "—"}</td>
-                <td className="px-4 py-3 text-gray-900">{formatSek(p.amount)}</td>
-                <td className="px-4 py-3 text-gray-500">{formatDate(p.processed_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {(payments ?? []).length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Inga betalningar hittades.</p>}
-      </div>
-
-      {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
-          {page > 1 && (
-            <Link href={`/admin/settings/payments?page=${page - 1}`} className="text-gray-500 hover:text-gray-900">
-              Föregående
-            </Link>
-          )}
-          {hasNextPage && (
-            <Link href={`/admin/settings/payments?page=${page + 1}`} className="text-gray-500 hover:text-gray-900">
-              Nästa
-            </Link>
-          )}
-        </div>
-      )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <Pagination prevHref={page > 1 ? pageHref("/admin/settings/payments", sp, page - 1) : null} nextHref={hasNextPage ? pageHref("/admin/settings/payments", sp, page + 1) : null} label={rangeLabel} />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createShippingCarrier, updateShippingCarrier, deleteShippingCarrier } from "@/app/admin/(authenticated)/settings/carriers/actions";
 import type { ShippingCarrier } from "@/lib/admin/shipping-carriers";
+import { confirmAction } from "@/components/admin/confirm-dialog";
 
 function CarrierRow({ carrier }: { carrier: ShippingCarrier }) {
   const router = useRouter();
@@ -27,8 +28,8 @@ function CarrierRow({ carrier }: { carrier: ShippingCarrier }) {
     });
   }
 
-  function remove() {
-    if (!confirm(`Ta bort transportören "${carrier.name}"?`)) return;
+  async function remove() {
+    if (!(await confirmAction({ title: `Ta bort transportören "${carrier.name}"?`, confirmLabel: "Ta bort", destructive: true }))) return;
     startTransition(async () => {
       await deleteShippingCarrier(carrier.id);
       router.refresh();

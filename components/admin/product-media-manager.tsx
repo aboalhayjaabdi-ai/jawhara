@@ -119,7 +119,7 @@ export function ProductMediaManager({ productId, initialMedia, variants }: { pro
   }
 
   return (
-    <div className="adm-card p-4 sm:p-5">
+    <div className="adm-card adm-card-pad">
       <div className="mb-3 flex items-center justify-between">
         <div className="adm-card-title">Bilder</div>
         <label className="adm-link cursor-pointer text-[13px] font-medium">

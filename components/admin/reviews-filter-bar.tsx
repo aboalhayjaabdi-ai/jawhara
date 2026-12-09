@@ -1,70 +1,67 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { FilterChips, FilterSelect, ListSearchInput, SortSelect, useListParams, type FilterChip } from "./list-controls";
+import { IconFilter } from "./icons";
 
+const SORT_OPTIONS = [
+  ["created_at:desc", "Senaste först"],
+  ["created_at:asc", "Äldsta först"],
+  ["rating:desc", "Högst betyg"],
+  ["rating:asc", "Lägst betyg"],
+] as const;
+const RATING_OPTIONS = [
+  ["5", "5 stjärnor"],
+  ["4", "4 stjärnor"],
+  ["3", "3 stjärnor"],
+  ["2", "2 stjärnor"],
+  ["1", "1 stjärna"],
+] as const;
+const SOURCE_OPTIONS = [
+  ["storefront", "Webbutik"],
+  ["judgeme", "Judge.me"],
+  ["manual", "Manuell"],
+] as const;
+const VERIFIED_OPTIONS = [
+  ["true", "Verifierade köp"],
+  ["false", "Ej verifierade"],
+] as const;
+
+/** Search, filters behind a toggle (betyg, källa, verifierat köp), sort and chips. Status = tabs. */
 export function ReviewsFilterBar() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [q, setQ] = useState(searchParams.get("q") ?? "");
+  const { get } = useListParams();
+  const [open, setOpen] = useState(false);
+  const label = (opts: readonly (readonly [string, string])[], v: string) => opts.find(([k]) => k === v)?.[1] ?? v;
 
-  function update(patch: Record<string, string | null>) {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [key, value] of Object.entries(patch)) {
-      if (value) params.set(key, value);
-      else params.delete(key);
-    }
-    router.push(`/admin/reviews?${params.toString()}`);
-  }
+  const chips: FilterChip[] = [];
+  if (get("rating")) chips.push({ key: "rating", text: `Betyg: ${label(RATING_OPTIONS, get("rating"))}`, clear: { rating: null } });
+  if (get("source")) chips.push({ key: "source", text: `Källa: ${label(SOURCE_OPTIONS, get("source"))}`, clear: { source: null } });
+  if (get("verified")) chips.push({ key: "verified", text: label(VERIFIED_OPTIONS, get("verified")), clear: { verified: null } });
+  if (get("productId")) chips.push({ key: "product", text: "Vald produkt", clear: { productId: null } });
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && update({ q })}
-        onBlur={() => update({ q })}
-        placeholder="Sök författare, text eller e-post…"
-        className="adm-input w-full sm:w-64"
-      />
-      <select defaultValue={searchParams.get("status") ?? ""} onChange={(e) => update({ status: e.target.value || null })} className="adm-input">
-        <option value="">Alla statusar</option>
-        <option value="pending">Väntar</option>
-        <option value="approved">Godkänd</option>
-        <option value="rejected">Avvisad</option>
-      </select>
-      <select defaultValue={searchParams.get("rating") ?? ""} onChange={(e) => update({ rating: e.target.value || null })} className="adm-input">
-        <option value="">Alla betyg</option>
-        <option value="5">5 stjärnor</option>
-        <option value="4">4 stjärnor</option>
-        <option value="3">3 stjärnor</option>
-        <option value="2">2 stjärnor</option>
-        <option value="1">1 stjärna</option>
-      </select>
-      <select defaultValue={searchParams.get("source") ?? ""} onChange={(e) => update({ source: e.target.value || null })} className="adm-input">
-        <option value="">Alla källor</option>
-        <option value="judgeme">Judge.me</option>
-        <option value="manual">Manuell</option>
-        <option value="storefront">Webbutik</option>
-      </select>
-      <select defaultValue={searchParams.get("verified") ?? ""} onChange={(e) => update({ verified: e.target.value || null })} className="adm-input">
-        <option value="">Alla köp</option>
-        <option value="true">Endast verifierade köp</option>
-        <option value="false">Ej verifierade</option>
-      </select>
-      <select
-        defaultValue={`${searchParams.get("sort") ?? "created_at"}:${searchParams.get("dir") ?? "desc"}`}
-        onChange={(e) => {
-          const [sort, dir] = e.target.value.split(":");
-          update({ sort, dir });
-        }}
-        className="adm-input"
-      >
-        <option value="created_at:desc">Senaste först</option>
-        <option value="created_at:asc">Äldsta först</option>
-        <option value="rating:desc">Högst betyg</option>
-        <option value="rating:asc">Lägst betyg</option>
-      </select>
+    <div className="border-b border-gray-200">
+      <div className="flex items-center gap-2 px-3 py-2">
+        <ListSearchInput placeholder="Sök författare, text eller e-post…" />
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={`adm-btn flex-shrink-0 ${open ? "bg-gray-100" : ""}`}>
+          <IconFilter size={16} />
+          <span className="hidden sm:inline">Filter</span>
+          {chips.length > 0 && <span className="rounded-full bg-[#303030] px-1.5 text-[11px] font-semibold leading-[18px] text-white">{chips.length}</span>}
+        </button>
+        <SortSelect options={SORT_OPTIONS} defaultValue="created_at:desc" className="adm-select hidden w-auto flex-shrink-0 sm:block" />
+      </div>
+      {open && (
+        <div className="grid grid-cols-1 gap-3 border-t border-gray-100 bg-gray-50 px-3 py-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+          <FilterSelect label="Betyg" param="rating" options={RATING_OPTIONS} />
+          <FilterSelect label="Källa" param="source" options={SOURCE_OPTIONS} />
+          <FilterSelect label="Köp" param="verified" options={VERIFIED_OPTIONS} />
+          <label className="block sm:hidden">
+            <span className="adm-label">Sortering</span>
+            <SortSelect options={SORT_OPTIONS} defaultValue="created_at:desc" className="adm-select w-full" />
+          </label>
+        </div>
+      )}
+      <FilterChips chips={chips} />
     </div>
   );
 }

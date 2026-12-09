@@ -94,7 +94,7 @@ export function CsvImportWizard() {
 
   return (
     <div className="space-y-6">
-      <div className="adm-card p-4 sm:p-6">
+      <div className="adm-card adm-card-pad">
         <p className="mb-4 text-sm text-gray-600">
           Ladda upp en CSV-fil i samma format som exporten (<Link href="/admin/products" className="underline">Produkter → Exportera CSV</Link>).
           Produkter matchas på <strong>Handle</strong> – en befintlig handle uppdateras, en ny skapas. Tomma celler lämnar befintliga

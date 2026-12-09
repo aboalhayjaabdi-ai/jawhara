@@ -21,7 +21,7 @@ export function SyncShopifyButton() {
         router.refresh();
       }
     } catch {
-      toast("Synkning misslyckades.", { error: true });
+      toast("Synkning misslyckades", { error: true });
     } finally {
       setLoading(false);
     }

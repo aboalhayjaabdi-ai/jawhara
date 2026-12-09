@@ -57,7 +57,7 @@ export function FulfillmentProductDetail({
 
   return (
     <div className="space-y-6">
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">{t(locale, "product.images")}</div>
         {images.length === 0 ? (
           <p className="text-sm text-gray-400">{t(locale, "product.noImages")}</p>
@@ -73,7 +73,7 @@ export function FulfillmentProductDetail({
       </div>
 
       {description && (
-        <div className="adm-card p-4 sm:p-5">
+        <div className="adm-card adm-card-pad">
           <div className="mb-3 adm-card-title">{t(locale, "product.description")}</div>
           <p className="whitespace-pre-line text-sm text-gray-700">{description}</p>
         </div>

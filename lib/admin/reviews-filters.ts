@@ -35,12 +35,17 @@ export function applyReviewsListFilters<T extends { or: Function; eq: Function; 
   filters: ReviewsListFilters
 ): T {
   let q: any = query;
-  if (filters.q) q = q.or(`author_name.ilike.%${filters.q}%,body.ilike.%${filters.q}%,customer_email.ilike.%${filters.q}%`);
+  if (filters.q) {
+    // Neutralise characters that have meaning in an or() expression / LIKE pattern.
+    const term = filters.q.trim().replace(/[\\%_]/g, "\\$&").replace(/[,()"]/g, " ");
+    if (term) q = q.or(`author_name.ilike.%${term}%,body.ilike.%${term}%,customer_email.ilike.%${term}%`);
+  }
   if (filters.status) q = q.eq("status", filters.status);
-  if (filters.rating) q = q.eq("rating", filters.rating);
+  if (filters.rating && Number.isInteger(filters.rating)) q = q.eq("rating", filters.rating);
   if (filters.source) q = q.eq("source", filters.source);
   if (filters.verified != null) q = q.eq("verified_buyer", filters.verified);
   if (filters.productId) q = q.eq("product_id", filters.productId);
-  q = q.order(filters.sort ?? "created_at", { ascending: filters.dir === "asc" });
+  const sort = filters.sort && ["created_at", "rating", "status"].includes(filters.sort) ? filters.sort : "created_at";
+  q = q.order(sort, { ascending: filters.dir === "asc" });
   return q;
 }

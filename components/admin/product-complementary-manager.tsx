@@ -96,7 +96,7 @@ export function ProductComplementaryManager({ productId, initial }: { productId:
   }
 
   return (
-    <div className="adm-card p-4 sm:p-5">
+    <div className="adm-card adm-card-pad">
       <div className="mb-1 adm-card-title">Passar med ({items.length})</div>
       <p className="mb-3 text-xs text-gray-400">
         Manuellt utvalda produkter som visas under rubriken "Passar med" på produktsidan. Separat från de automatiska

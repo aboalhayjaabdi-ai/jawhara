@@ -11,6 +11,7 @@ import {
   deleteShippingRate,
 } from "@/app/admin/(authenticated)/settings/shipping/actions";
 import type { ShippingZone } from "@/lib/admin/shipping-zones";
+import { confirmAction } from "@/components/admin/confirm-dialog";
 
 function formatSek(amount: number) {
   return `${amount.toLocaleString("sv-SE")} kr`;
@@ -38,8 +39,8 @@ function RateRow({ rate }: { rate: ShippingZone["rates"][number] }) {
     });
   }
 
-  function remove() {
-    if (!confirm(`Ta bort fraktalternativet "${rate.name}"?`)) return;
+  async function remove() {
+    if (!(await confirmAction({ title: `Ta bort fraktalternativet "${rate.name}"?`, confirmLabel: "Ta bort", destructive: true }))) return;
     startTransition(async () => {
       await deleteShippingRate(rate.id);
       router.refresh();
@@ -156,8 +157,8 @@ function ZoneCard({ zone }: { zone: ShippingZone }) {
     });
   }
 
-  function remove() {
-    if (!confirm(`Ta bort zonen "${zone.name}" och alla dess fraktalternativ?`)) return;
+  async function remove() {
+    if (!(await confirmAction({ title: `Ta bort zonen "${zone.name}" och alla dess fraktalternativ?`, confirmLabel: "Ta bort", destructive: true }))) return;
     startTransition(async () => {
       await deleteShippingZone(zone.id);
       router.refresh();
@@ -165,7 +166,7 @@ function ZoneCard({ zone }: { zone: ShippingZone }) {
   }
 
   return (
-    <div className="adm-card p-4">
+    <div className="adm-card adm-card-pad">
       <div className="mb-3 flex items-center justify-between">
         {editing ? (
           <div className="flex flex-wrap items-end gap-2">

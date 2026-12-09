@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { updateSectionConfigAction } from "@/app/admin/(authenticated)/storefront/actions/sections";
 import { ImageUploadField } from "@/components/admin/image-upload-field";
 import type { Section } from "@/lib/admin/storefront-layout";
+import { toast } from "@/components/admin/confirm-dialog";
 
 type CollectionOption = { handle: string; title: string };
 
@@ -18,7 +19,6 @@ export function SectionEditPanel({
 }) {
   const [config, setConfig] = useState<Record<string, any>>(section.config);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [productQuery, setProductQuery] = useState("");
   const [productResults, setProductResults] = useState<{ handle: string; title: string }[]>([]);
@@ -29,11 +29,10 @@ export function SectionEditPanel({
 
   function save() {
     setError(null);
-    setMessage(null);
     startTransition(async () => {
       const result = await updateSectionConfigAction(section.id, config);
       if (result.ok) {
-        setMessage("Sparat.");
+        toast("Sparat");
         onSaved();
       } else {
         setError(result.error);
@@ -56,7 +55,7 @@ export function SectionEditPanel({
     <div className="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-4">
       {section.type === "hero" && (
         <>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900">
               <input type="radio" checked={config.variant === "centered-cta"} onChange={() => set("variant", "centered-cta")} /> Centrerad knapp
             </label>
@@ -72,7 +71,7 @@ export function SectionEditPanel({
               <textarea value={config.heading ?? ""} onChange={(e) => set("heading", e.target.value)} rows={2} className="adm-input w-full" />
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div>
               <label className="adm-label">Knapptext</label>
               <input value={config.buttonText ?? ""} onChange={(e) => set("buttonText", e.target.value)} className="adm-input w-full" />
@@ -82,7 +81,7 @@ export function SectionEditPanel({
               <input value={config.buttonHref ?? ""} onChange={(e) => set("buttonHref", e.target.value)} className="adm-input w-full" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div>
               <label className="adm-label">Höjd (CSS, t.ex. 720px eller 100vh)</label>
               <input value={config.height ?? ""} onChange={(e) => set("height", e.target.value)} className="adm-input w-full" />
@@ -146,7 +145,7 @@ export function SectionEditPanel({
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div>
               <label className="adm-label">Antal produkter</label>
               <input type="number" min={1} value={config.limit ?? 4} onChange={(e) => set("limit", Number(e.target.value))} className="adm-input w-full" />
@@ -159,7 +158,7 @@ export function SectionEditPanel({
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div>
               <label className="adm-label">Knapptext (valfri, standard "Visa alla")</label>
               <input value={config.buttonText ?? ""} onChange={(e) => set("buttonText", e.target.value)} className="adm-input w-full" />
@@ -169,7 +168,7 @@ export function SectionEditPanel({
               <input value={config.buttonHref ?? ""} onChange={(e) => set("buttonHref", e.target.value)} className="adm-input w-full" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div>
               <label className="adm-label">Sortering</label>
               <select value={config.sort ?? "manual"} onChange={(e) => set("sort", e.target.value)} className="adm-input w-full">
@@ -282,7 +281,7 @@ export function SectionEditPanel({
             <label className="adm-label">Rubrik (valfri)</label>
             <input value={config.heading ?? ""} onChange={(e) => set("heading", e.target.value)} className="adm-input w-full" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div>
               <label className="adm-label">Knapptext (valfri)</label>
               <input value={config.buttonText ?? ""} onChange={(e) => set("buttonText", e.target.value)} className="adm-input w-full" />
@@ -296,7 +295,6 @@ export function SectionEditPanel({
       )}
 
       {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
-      {message && <div className="text-[13px] text-[#0c5132]">{message}</div>}
       <button type="button" onClick={save} disabled={isPending} className="adm-btn-primary">
         {isPending ? "Sparar…" : "Spara"}
       </button>

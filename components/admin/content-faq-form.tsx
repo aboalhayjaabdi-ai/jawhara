@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateFaqPage } from "@/app/admin/(authenticated)/content/actions";
+import { toast } from "@/components/admin/confirm-dialog";
 
 type FaqItem = { q: string; a: string };
 
@@ -11,7 +12,6 @@ export function FaqPageForm({ id, handle, initialTitle, initialItems }: { id: st
   const [title, setTitle] = useState(initialTitle);
   const [items, setItems] = useState<FaqItem[]>(initialItems);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   function updateItem(index: number, field: "q" | "a", value: string) {
@@ -28,11 +28,10 @@ export function FaqPageForm({ id, handle, initialTitle, initialItems }: { id: st
 
   function handleSave() {
     setError(null);
-    setSaved(false);
     startTransition(async () => {
       const result = await updateFaqPage(id, handle, title, items);
       if (result.ok) {
-        setSaved(true);
+        toast("Sidan sparades");
         router.refresh();
       } else {
         setError(result.error);
@@ -42,17 +41,17 @@ export function FaqPageForm({ id, handle, initialTitle, initialItems }: { id: st
 
   return (
     <div className="space-y-4">
-      <div>
+      <div className="adm-card adm-card-pad">
         <label className="adm-label">Titel</label>
         <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />
       </div>
 
       <div className="space-y-3">
         {items.map((item, i) => (
-          <div key={i} className="adm-card p-4">
+          <div key={i} className="adm-card adm-card-pad">
             <div className="mb-2 flex items-center justify-between">
               <span className="adm-card-title">Fråga {i + 1}</span>
-              <button type="button" onClick={() => removeItem(i)} className="text-xs text-[#c70a24] hover:text-[#8e0b21]">
+              <button type="button" onClick={() => removeItem(i)} aria-label={`Ta bort fråga ${i + 1}`} className="adm-btn-plain text-[13px] text-[#c70a24]">
                 Ta bort
               </button>
             </div>
@@ -67,19 +66,22 @@ export function FaqPageForm({ id, handle, initialTitle, initialItems }: { id: st
               onChange={(e) => updateItem(i, "a", e.target.value)}
               placeholder="Svar"
               rows={3}
-              className="adm-input w-full"
+              className="adm-textarea w-full"
             />
           </div>
         ))}
       </div>
 
-      <button type="button" onClick={addItem} className="text-xs font-medium text-gray-600 hover:text-gray-900">
+      <button type="button" onClick={addItem} className="adm-btn">
         + Lägg till fråga
       </button>
 
-      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
-      {saved && <div className="text-[13px] text-[#0c5132]">Sparat.</div>}
-      <div>
+      {error && (
+        <div role="alert" className="adm-banner adm-banner-critical">
+          {error}
+        </div>
+      )}
+      <div className="flex justify-end">
         <button type="button" onClick={handleSave} disabled={isPending} className="adm-btn-primary">
           {isPending ? "Sparar…" : "Spara"}
         </button>

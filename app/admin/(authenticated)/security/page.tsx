@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createAuthBrowserClient } from "@/lib/supabase/browser-auth";
+import { toast } from "@/components/admin/confirm-dialog";
 
 type Factor = { id: string; friendly_name?: string | null; status: string; factor_type: string };
 
@@ -14,7 +15,6 @@ export default function AdminSecurityPage() {
   const [pendingFactorId, setPendingFactorId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
 
   async function refreshFactors() {
     const supabase = createAuthBrowserClient();
@@ -29,7 +29,6 @@ export default function AdminSecurityPage() {
 
   async function startEnroll() {
     setError(null);
-    setMessage(null);
     const supabase = createAuthBrowserClient();
     const { data, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Jawhara admin ${new Date().toLocaleDateString("sv-SE")}` });
     if (enrollError) {
@@ -55,7 +54,7 @@ export default function AdminSecurityPage() {
       setError("Fel kod. Kontrollera att klockan i din autentiseringsapp är korrekt och försök igen.");
       return;
     }
-    setMessage("Tvåfaktorsautentisering är nu aktiverad för ditt konto.");
+    toast("Tvåfaktorsautentisering är nu aktiverad för ditt konto");
     setEnrolling(false);
     setQrCode(null);
     setSecret(null);
@@ -80,7 +79,7 @@ export default function AdminSecurityPage() {
     const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId });
     if (unenrollError) setError(unenrollError.message);
     else {
-      setMessage("Tvåfaktorsautentisering borttagen.");
+      toast("Tvåfaktorsautentisering borttagen");
       refreshFactors();
     }
   }
@@ -96,7 +95,7 @@ export default function AdminSecurityPage() {
         <p className="text-sm text-gray-400">Laddar…</p>
       ) : (
         <div className="space-y-4">
-          <div className="adm-card p-4 sm:p-5">
+          <div className="adm-card adm-card-pad">
             <div className="mb-3 adm-card-title">Tvåfaktorsautentisering</div>
 
             {factors.filter((f) => f.status === "verified").map((f) => (
@@ -150,7 +149,6 @@ export default function AdminSecurityPage() {
             )}
 
             {error && <div className="mt-3 text-sm text-[#c70a24]">{error}</div>}
-            {message && <div className="mt-3 text-sm text-[#0c5132]">{message}</div>}
           </div>
         </div>
       )}

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateMarketingSettings, updateMetaCapiToken, clearMetaCapiToken } from "@/app/admin/(authenticated)/settings/marketing/actions";
+import { confirmAction, toast } from "@/components/admin/confirm-dialog";
 
 function StatusBadge({ active }: { active: boolean }) {
   return active ? (
@@ -26,17 +27,15 @@ export function MarketingSettingsForm({
   const [ga4Id, setGa4Id] = useState(initialGa4Id);
   const [capiToken, setCapiToken] = useState("");
   const [tokenConfigured, setTokenConfigured] = useState(hasCapiToken);
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function saveIds() {
     setError(null);
-    setMessage(null);
     startTransition(async () => {
       const result = await updateMarketingSettings({ metaPixelId: pixelId, ga4MeasurementId: ga4Id });
       if (result.ok) {
-        setMessage("Sparat.");
+        toast("Sparat");
         router.refresh();
       } else {
         setError(result.error);
@@ -46,13 +45,12 @@ export function MarketingSettingsForm({
 
   function saveToken() {
     setError(null);
-    setMessage(null);
     startTransition(async () => {
       const result = await updateMetaCapiToken(capiToken);
       if (result.ok) {
         setTokenConfigured(!!capiToken.trim());
         setCapiToken("");
-        setMessage("Access-token sparad.");
+        toast("Access-token sparad");
         router.refresh();
       } else {
         setError(result.error);
@@ -60,15 +58,14 @@ export function MarketingSettingsForm({
     });
   }
 
-  function removeToken() {
-    if (!confirm("Ta bort den sparade Meta CAPI-token? Server-side-händelser slutar skickas tills en ny token sparas.")) return;
+  async function removeToken() {
+    if (!(await confirmAction({ title: "Ta bort Meta CAPI-token?", message: "Server-side-händelser slutar skickas tills en ny token sparas.", confirmLabel: "Ta bort", destructive: true }))) return;
     setError(null);
-    setMessage(null);
     startTransition(async () => {
       const result = await clearMetaCapiToken();
       if (result.ok) {
         setTokenConfigured(false);
-        setMessage("Token borttagen.");
+        toast("Token borttagen");
         router.refresh();
       } else {
         setError(result.error);
@@ -78,7 +75,7 @@ export function MarketingSettingsForm({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4 adm-card p-4 sm:p-5">
+      <div className="space-y-4 adm-card adm-card-pad">
         <div className="flex items-center justify-between">
           <div className="adm-card-title">Meta Pixel</div>
           <StatusBadge active={!!pixelId.trim()} />
@@ -98,13 +95,12 @@ export function MarketingSettingsForm({
         </div>
 
         {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
-        {message && <div className="text-[13px] text-[#0c5132]">{message}</div>}
         <button type="button" onClick={saveIds} disabled={isPending} className="adm-btn-primary">
           {isPending ? "Sparar…" : "Spara"}
         </button>
       </div>
 
-      <div className="space-y-3 adm-card p-4 sm:p-5">
+      <div className="space-y-3 adm-card adm-card-pad">
         <div className="flex items-center justify-between">
           <div className="adm-card-title">Meta Conversions API (server-side)</div>
           <StatusBadge active={tokenConfigured} />

@@ -44,7 +44,7 @@ export function ProductCoreForm({
   }
 
   return (
-    <div className="adm-card p-4 sm:p-5">
+    <div className="adm-card adm-card-pad">
       <div className="mb-3 flex items-center justify-between">
         <div className="adm-card-title">Produktinformation</div>
         {status === "saved" && <span className="text-xs text-[#0c5132]">Sparat</span>}
@@ -61,7 +61,7 @@ export function ProductCoreForm({
             <RichTextEditor value={description} onChange={setDescription} />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <div>
             <label className="adm-label">Leverantör</label>
             <input value={vendor} onChange={(e) => setVendor(e.target.value)} className="adm-input w-full" />

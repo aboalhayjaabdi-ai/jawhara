@@ -14,6 +14,7 @@ import {
 } from "@/app/admin/(authenticated)/storefront/actions/sections";
 import { SectionEditPanel } from "@/components/admin/section-edit-panel";
 import type { Section, SectionType } from "@/lib/admin/storefront-layout";
+import { toast } from "@/components/admin/confirm-dialog";
 
 type LayoutMeta = {
   draftSectionCount: number;
@@ -128,7 +129,6 @@ export function StorefrontEditor({ initialSections, meta }: { initialSections: S
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [publishNote, setPublishNote] = useState("");
   const [showPublish, setShowPublish] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -188,12 +188,12 @@ export function StorefrontEditor({ initialSections, meta }: { initialSections: S
     startTransition(async () => {
       const result = await publishHomeLayoutAction(publishNote || null);
       if (result.ok) {
-        setMessage(`Publicerad som version ${result.version}.`);
+        toast(`Publicerad som version ${result.version}.`);
         setShowPublish(false);
         setPublishNote("");
         setCurrentMeta((m) => ({ ...m, hasUnpublishedChanges: false, currentVersion: result.version }));
       } else {
-        setMessage(result.error);
+        toast(result.error, { error: true });
       }
     });
   }
@@ -238,7 +238,6 @@ export function StorefrontEditor({ initialSections, meta }: { initialSections: S
             </div>
           </div>
         )}
-        {message && <div className="border-b border-gray-200 bg-white px-3 py-2 text-xs text-[#0c5132]">{message}</div>}
 
         <div className="flex-1 space-y-2 overflow-y-auto p-3">
           {/* Explicit id – prevents dnd-kit's auto-generated aria-describedby id from drifting

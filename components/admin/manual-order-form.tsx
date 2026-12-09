@@ -91,7 +91,7 @@ export function ManualOrderForm() {
 
   if (checkoutUrl) {
     return (
-      <div className="adm-card p-4 sm:p-6">
+      <div className="adm-card adm-card-pad">
         <div className="text-sm font-medium text-gray-900">Fakturan är skapad i Shopify.</div>
         <p className="mt-2 text-sm text-gray-500">Skicka denna betalningslänk till kunden. Ordern dyker upp i orderlistan när kunden har betalat.</p>
         <div className="mt-3 flex items-center gap-2">
@@ -110,7 +110,7 @@ export function ManualOrderForm() {
 
   return (
     <div className="space-y-6">
-      <div className="adm-card p-4 sm:p-6">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Kund</div>
         <input
           value={email}
@@ -121,7 +121,7 @@ export function ManualOrderForm() {
         />
       </div>
 
-      <div className="adm-card p-4 sm:p-6">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Artiklar</div>
 
         <div className="relative">
@@ -191,7 +191,7 @@ export function ManualOrderForm() {
         )}
       </div>
 
-      <div className="adm-card p-4 sm:p-6">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Betalning</div>
         <div className="flex gap-4 text-sm">
           <label className="flex items-center gap-2">

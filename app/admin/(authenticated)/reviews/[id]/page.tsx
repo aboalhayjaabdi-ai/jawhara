@@ -4,6 +4,7 @@ import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { ReviewForm, type ReviewFormInitial } from "@/components/admin/review-form";
 import { ReviewReplyCard } from "@/components/admin/review-reply-card";
 import { PageHeader } from "@/components/admin/ui";
+import { IconExternal } from "@/components/admin/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -33,20 +34,23 @@ export default async function AdminReviewDetailPage({ params }: { params: Promis
 
   return (
     <div className="adm-page-narrow">
-      <PageHeader title={(review as any).products?.title ?? "(okänd produkt)"} backHref="/admin/reviews" backLabel="Tillbaka till recensioner" />
-      {(review as any).products?.handle && (
-        <a
-          href={`/products/${(review as any).products.handle}`}
-          target="_blank"
-          rel="noreferrer"
-          className="adm-link text-xs"
-        >
-          Visa produkt på webbutiken ↗
-        </a>
-      )}
+      <PageHeader
+        title={(review as any).products?.title ?? "(okänd produkt)"}
+        backHref="/admin/reviews"
+        backLabel="Tillbaka till recensioner"
+        subtitle="Recension"
+        actions={
+          (review as any).products?.handle && (
+            <a href={`/products/${(review as any).products.handle}`} target="_blank" rel="noreferrer" className="adm-btn">
+              <IconExternal size={16} />
+              <span className="hidden sm:inline">Visa i webbutiken</span>
+            </a>
+          )
+        }
+      />
 
       {(review as any).orders?.id && (
-        <div className="adm-banner adm-banner-success mt-3">
+        <div className="adm-banner adm-banner-success mb-4">
           Kopplad till order{" "}
           <Link href={`/admin/orders/${(review as any).orders.id}`} className="font-medium underline">
             {(review as any).orders.order_number}
@@ -55,18 +59,18 @@ export default async function AdminReviewDetailPage({ params }: { params: Promis
         </div>
       )}
 
-      <div className="mt-6 space-y-6">
+      <div className="flex flex-col gap-4">
         {photoUrls.length > 0 && (
-          <div className="adm-card p-4">
-            <div className="mb-3 adm-card-title">Bilder från kunden</div>
-            <div className="flex flex-wrap gap-3">
-              {photoUrls.map((url) => (
-                <a key={url} href={url} target="_blank" rel="noreferrer">
-                  <img src={url} alt="" className="h-24 w-24 rounded-md border border-gray-200 object-cover" />
+          <section className="adm-card adm-card-pad">
+            <h2 className="adm-card-title mb-3">Bilder från kunden</h2>
+            <div className="flex flex-wrap gap-2">
+              {photoUrls.map((url, i) => (
+                <a key={url} href={url} target="_blank" rel="noreferrer" aria-label={`Öppna bild ${i + 1}`}>
+                  <img src={url} alt="" className="h-20 w-20 rounded-lg border border-gray-200 object-cover sm:h-24 sm:w-24" />
                 </a>
               ))}
             </div>
-          </div>
+          </section>
         )}
         <ReviewForm reviewId={id} initial={initial} />
         <ReviewReplyCard reviewId={id} initialReply={review.merchant_reply_body} />

@@ -43,9 +43,9 @@ export function RedirectsList({ initial }: { initial: RedirectRow[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Ny omdirigering</div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <div>
             <label className="adm-label">Från (gammal länk)</label>
             <input value={source} onChange={(e) => setSource(e.target.value)} placeholder="/gammal-sida" className="adm-input w-full" />

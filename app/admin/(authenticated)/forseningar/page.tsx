@@ -29,7 +29,7 @@ export default async function DelaysPage() {
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="adm-card p-4 sm:p-6 text-sm text-gray-600">Inga ordrar att kolla just nu.</p>
+        <p className="adm-card adm-card-pad text-sm text-gray-600">Inga ordrar att kolla just nu.</p>
       ) : (
         <div className="overflow-x-auto adm-card">
           <table className="adm-table">

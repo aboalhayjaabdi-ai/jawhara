@@ -81,7 +81,7 @@ export function ProductSidebarActions({
 
   return (
     <div className="space-y-6">
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Status</div>
         <select
           value={currentStatus}
@@ -101,7 +101,7 @@ export function ProductSidebarActions({
         </div>
       </div>
 
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Handle</div>
         <div className="flex gap-2">
           <input value={handleValue} onChange={(e) => setHandleValue(e.target.value)} className="adm-input flex-1" />
@@ -119,7 +119,7 @@ export function ProductSidebarActions({
 
       {discountImpact.length > 0 && <DiscountImpactWarning impact={discountImpact} />}
 
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Duplicera</div>
         <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900">
           <input type="checkbox" checked={copyImages} onChange={(e) => setCopyImages(e.target.checked)} /> Kopiera bilder

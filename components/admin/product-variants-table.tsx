@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { isVariantAvailable } from "@/lib/inventory";
 import { saveVariants, deleteVariant, type VariantPatch } from "@/app/admin/(authenticated)/products/[id]/actions/variants";
 import { InventoryAdjustButton } from "@/components/admin/inventory-adjust-button";
+import { toast } from "@/components/admin/confirm-dialog";
 
 type Variant = VariantPatch & { id: string };
 
@@ -64,7 +65,7 @@ export function ProductVariantsTable({ productId, productStatus, initialVariants
     startTransition(async () => {
       const patches: VariantPatch[] = rows.map(({ key, ...rest }) => rest);
       const result = await saveVariants(productId, patches);
-      if (result.ok) setMessage("Alla varianter sparade.");
+      if (result.ok) toast("Alla varianter sparade");
       else setError(result.error);
     });
   }

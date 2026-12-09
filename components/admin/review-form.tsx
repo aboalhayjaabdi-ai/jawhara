@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateReview, deleteReview, type ReviewFormInput } from "@/app/admin/(authenticated)/reviews/[id]/actions";
+import { toast } from "@/components/admin/confirm-dialog";
+import { Dialog } from "@/components/admin/dialog";
 
 export type ReviewFormInitial = {
   rating: number;
@@ -26,8 +28,6 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
   const [body, setBody] = useState(initial.body ?? "");
   const [verifiedBuyer, setVerifiedBuyer] = useState(initial.verifiedBuyer);
   const [status, setStatus] = useState(initial.status);
-
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showDelete, setShowDelete] = useState(false);
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
@@ -35,12 +35,11 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
 
   function save() {
     setError(null);
-    setMessage(null);
     const input: ReviewFormInput = { rating, authorName: authorName || null, body: body || null, verifiedBuyer, status };
     startTransition(async () => {
       const result = await updateReview(reviewId, input);
       if (result.ok) {
-        setMessage("Sparat.");
+        toast("Sparat");
         router.refresh();
       } else {
         setError(result.error);
@@ -51,23 +50,25 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
   function confirmDelete() {
     startTransition(async () => {
       const result = await deleteReview(reviewId, true);
-      if (result.ok) router.push("/admin/reviews");
+      if (result.ok) {
+        toast("Recensionen raderades");
+        router.push("/admin/reviews");
+      }
       else setError(result.error);
     });
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3 adm-card p-4 sm:p-5">
-        <div className="flex items-center justify-between adm-card-title">
-          <span>Recension</span>
-          <span className="text-gray-400">
-            {initial.source === "judgeme" ? "Importerad från Judge.me" : initial.source === "storefront" ? "Inskickad av kund" : "Manuellt tillagd"} ·{" "}
-            {formatDate(initial.createdAt)}
+    <div className="flex flex-col gap-4">
+      <div className="space-y-3 adm-card adm-card-pad">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <h2 className="adm-card-title">Recension</h2>
+          <span className="text-xs text-gray-500">
+            {initial.source === "judgeme" ? "Importerad från Judge.me" : initial.source === "storefront" ? "Inskickad av kund" : "Manuellt tillagd"} · {formatDate(initial.createdAt)}
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <div>
             <label className="adm-label">Betyg</label>
             <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="adm-input w-full">
@@ -82,7 +83,7 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
             <label className="adm-label">Status</label>
             <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="adm-input w-full">
               <option value="pending">Väntar</option>
-              <option value="approved">Godkänd</option>
+              <option value="approved">Publicerad</option>
               <option value="rejected">Avvisad</option>
             </select>
           </div>
@@ -95,7 +96,7 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
 
         <div>
           <label className="adm-label">Text</label>
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="adm-input w-full" />
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} className="adm-textarea w-full" />
         </div>
 
         <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900">
@@ -110,32 +111,42 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
           </p>
         )}
       </div>
-
-      {message && <div className="text-[13px] text-[#0c5132]">{message}</div>}
-      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
-      <div className="flex items-center justify-between">
+      {error && (
+        <div role="alert" className="adm-banner adm-banner-critical">
+          {error}
+        </div>
+      )}
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <button type="button" onClick={() => (setDeleteConfirmed(false), setShowDelete(true))} className="adm-btn text-[#c70a24]">
+          Radera recension
+        </button>
         <button type="button" onClick={save} disabled={isPending} className="adm-btn-primary">
           {isPending ? "Sparar…" : "Spara"}
         </button>
-        {!showDelete ? (
-          <button type="button" onClick={() => setShowDelete(true)} className="text-[13px] font-medium text-[#c70a24] hover:underline">
-            Radera permanent…
-          </button>
-        ) : (
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-1 text-xs text-[#c70a24]">
-              <input type="checkbox" checked={deleteConfirmed} onChange={(e) => setDeleteConfirmed(e.target.checked)} />
-              Bekräfta permanent radering
-            </label>
-            <button type="button" onClick={confirmDelete} disabled={isPending || !deleteConfirmed} className="adm-btn-critical adm-btn-sm">
-              Radera permanent
-            </button>
-            <button type="button" onClick={() => setShowDelete(false)} className="text-xs text-gray-500">
+      </div>
+
+      <Dialog
+        open={showDelete}
+        onClose={() => !isPending && setShowDelete(false)}
+        role="alertdialog"
+        size="sm"
+        title="Radera recensionen?"
+        footer={
+          <>
+            <button type="button" onClick={() => setShowDelete(false)} disabled={isPending} className="adm-btn">
               Avbryt
             </button>
-          </div>
-        )}
-      </div>
+            <button type="button" onClick={confirmDelete} disabled={isPending || !deleteConfirmed} className="adm-btn-critical">
+              {isPending ? "Raderar…" : "Radera permanent"}
+            </button>
+          </>
+        }
+      >
+        <label className="flex items-start gap-2 rounded-lg bg-[#fee9e8] p-3 text-[13px] text-[#8e0b21]">
+          <input type="checkbox" checked={deleteConfirmed} onChange={(e) => setDeleteConfirmed(e.target.checked)} className="mt-0.5" />
+          Jag förstår att recensionen raderas permanent. Vill du bara dölja den räcker det att sätta status Avvisad.
+        </label>
+      </Dialog>
     </div>
   );
 }

@@ -26,7 +26,7 @@ export function NewProductForm() {
   }
 
   return (
-    <div className="space-y-4 adm-card p-4 sm:p-6">
+    <div className="space-y-4 adm-card adm-card-pad">
       <div>
         <label className="adm-label">Titel</label>
         <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />

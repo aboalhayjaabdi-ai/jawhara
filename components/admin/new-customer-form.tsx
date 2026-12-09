@@ -24,8 +24,8 @@ export function NewCustomerForm() {
   }
 
   return (
-    <div className="space-y-4 adm-card p-4 sm:p-6">
-      <div className="grid grid-cols-2 gap-3">
+    <div className="space-y-4 adm-card adm-card-pad">
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
         <div>
           <label className="adm-label">Förnamn</label>
           <input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="adm-input w-full" />

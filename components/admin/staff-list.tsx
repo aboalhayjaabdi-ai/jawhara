@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { inviteStaff, updateStaffRole, updateStaffLocale, setStaffDisabled, removeStaff } from "@/app/admin/(authenticated)/staff/actions";
 import type { StaffRow } from "@/lib/admin/staff";
 import type { AdminLocale, AdminRole } from "@/lib/admin/auth";
+import { confirmAction } from "@/components/admin/confirm-dialog";
 
 const ROLE_LABEL: Record<AdminRole, string> = { staff: "Personal", admin: "Administratör", fulfillment_staff: "Fraktpersonal (begränsad)" };
 const LOCALE_LABEL: Record<AdminLocale, string> = { sv: "Svenska", zh: "简体中文" };
@@ -80,9 +81,9 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
     });
   }
 
-  function handleRemove(id: string) {
+  async function handleRemove(id: string) {
     setError(null);
-    if (!confirm("Ta bort det här kontots admin-åtkomst permanent? Själva inloggningskontot påverkas inte.")) return;
+    if (!(await confirmAction({ title: "Ta bort admin-åtkomsten?", message: "Kontot förlorar åtkomsten till admin permanent. Själva inloggningskontot påverkas inte.", confirmLabel: "Ta bort", destructive: true }))) return;
     startTransition(async () => {
       const result = await removeStaff(id);
       if (result.ok) {
@@ -95,7 +96,7 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
 
   return (
     <div className="space-y-4">
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Bjud in medarbetare</div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
           <div>

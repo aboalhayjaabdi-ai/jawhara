@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { updateEmailTemplateDraft, publishEmailTemplate, discardEmailTemplateDraft, sendTestEmail } from "@/app/admin/(authenticated)/email-templates/actions";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import type { EmailTemplateContent } from "@/lib/email/templates";
+import { confirmAction, toast } from "@/components/admin/confirm-dialog";
 
 function formatDate(iso: string | null) {
   if (!iso) return "Aldrig publicerad";
@@ -29,17 +30,15 @@ export function EmailTemplateEditor({
   const [outroHtml, setOutroHtml] = useState(draft.outroHtml ?? "");
   const [previewVersion, setPreviewVersion] = useState<"draft" | "live">("draft");
   const [previewKey, setPreviewKey] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function handleSaveDraft() {
     setError(null);
-    setNotice(null);
     startTransition(async () => {
       const result = await updateEmailTemplateDraft(id, { subject, heading, introHtml, outroHtml });
       if (result.ok) {
-        setNotice("Utkast sparat.");
+        toast("Utkast sparat");
         setPreviewKey((k) => k + 1);
         router.refresh();
       } else {
@@ -48,9 +47,10 @@ export function EmailTemplateEditor({
     });
   }
 
-  function handlePublish() {
+  async function handlePublish() {
     setError(null);
-    setNotice(null);
+    const ok = await confirmAction({ title: "Publicera mallen?", message: "Alla kundmejl av den här typen skickas med den nya texten från och med nu.", confirmLabel: "Publicera" });
+    if (!ok) return;
     startTransition(async () => {
       const saveResult = await updateEmailTemplateDraft(id, { subject, heading, introHtml, outroHtml });
       if (!saveResult.ok) {
@@ -59,7 +59,7 @@ export function EmailTemplateEditor({
       }
       const result = await publishEmailTemplate(id);
       if (result.ok) {
-        setNotice("Publicerat. Riktiga kundmejl använder nu denna version.");
+        toast("Publicerat. Riktiga kundmejl använder nu denna version");
         setPreviewKey((k) => k + 1);
         router.refresh();
       } else {
@@ -68,12 +68,14 @@ export function EmailTemplateEditor({
     });
   }
 
-  function handleDiscard() {
+  async function handleDiscard() {
     setError(null);
-    setNotice(null);
+    const ok = await confirmAction({ title: "Återställ utkastet?", message: "Dina opublicerade ändringar tas bort och utkastet blir likadant som den publicerade versionen.", confirmLabel: "Återställ", destructive: true });
+    if (!ok) return;
     startTransition(async () => {
       const result = await discardEmailTemplateDraft(id);
       if (result.ok) {
+        toast("Utkastet återställdes");
         router.refresh();
       } else {
         setError(result.error);
@@ -83,7 +85,6 @@ export function EmailTemplateEditor({
 
   function handleSendTest() {
     setError(null);
-    setNotice(null);
     startTransition(async () => {
       const saveResult = await updateEmailTemplateDraft(id, { subject, heading, introHtml, outroHtml });
       if (!saveResult.ok) {
@@ -92,7 +93,7 @@ export function EmailTemplateEditor({
       }
       const result = await sendTestEmail(id);
       if (result.ok) {
-        setNotice("Testmejl skickat till din egen e-postadress.");
+        toast("Testmejl skickat till din egen e-postadress");
       } else {
         setError(result.error);
       }
@@ -100,16 +101,13 @@ export function EmailTemplateEditor({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div className="space-y-4">
-        <div className="adm-card p-4 text-xs text-gray-500">
-          {hasUnpublishedChanges ? (
-            <span className="text-[#8a6116]">Det finns opublicerade ändringar.</span>
-          ) : (
-            <span className="text-[#0c5132]">Utkast matchar den publicerade versionen.</span>
-          )}{" "}
-          Senast publicerad: {formatDate(publishedAt)}.
+        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+          {hasUnpublishedChanges ? <span className="adm-badge adm-badge-warning">Opublicerade ändringar</span> : <span className="adm-badge adm-badge-success">Publicerad</span>}
+          <span>Senast publicerad: {formatDate(publishedAt)}</span>
         </div>
+        <div className="adm-card adm-card-pad space-y-4">
 
         <div>
           <label className="adm-label">Ämnesrad</label>
@@ -123,12 +121,12 @@ export function EmailTemplateEditor({
         </div>
 
         <div>
-          <label className="adm-label mb-1">Inledningstext</label>
+          <label className="adm-label">Inledningstext</label>
           <RichTextEditor value={introHtml} onChange={setIntroHtml} />
         </div>
 
         <div>
-          <label className="adm-label mb-1">Avslutningstext (valfri)</label>
+          <label className="adm-label">Avslutningstext (valfri)</label>
           <RichTextEditor value={outroHtml} onChange={setOutroHtml} />
         </div>
 
@@ -136,12 +134,16 @@ export function EmailTemplateEditor({
           Ordernummer, radposter, summor, leveransadress och spårningsinformation är alltid riktiga uppgifter från beställningen
           och redigeras inte här.
         </p>
+        </div>
 
-        {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
-        {notice && <div className="text-[13px] text-[#0c5132]">{notice}</div>}
+        {error && (
+          <div role="alert" className="adm-banner adm-banner-critical">
+            {error}
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={handleSaveDraft} disabled={isPending} className="adm-btn-primary">
+          <button type="button" onClick={handleSaveDraft} disabled={isPending} className="adm-btn">
             Spara utkast
           </button>
           <button
@@ -164,18 +166,20 @@ export function EmailTemplateEditor({
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <span className="adm-card-title">Förhandsgranskning (exempeldata)</span>
-          <div className="flex gap-1 text-xs">
+          <div className="flex gap-0.5 rounded-lg bg-gray-100 p-0.5 text-xs font-medium" role="group" aria-label="Version att förhandsgranska">
             <button
               type="button"
               onClick={() => setPreviewVersion("draft")}
-              className={`rounded-md px-2 py-1 ${previewVersion === "draft" ? "bg-gray-900 text-white" : "text-gray-500 hover:bg-gray-100"}`}
+              aria-pressed={previewVersion === "draft"}
+              className={`rounded-md px-2.5 py-1 ${previewVersion === "draft" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}
             >
               Utkast
             </button>
             <button
               type="button"
               onClick={() => setPreviewVersion("live")}
-              className={`rounded-md px-2 py-1 ${previewVersion === "live" ? "bg-gray-900 text-white" : "text-gray-500 hover:bg-gray-100"}`}
+              aria-pressed={previewVersion === "live"}
+              className={`rounded-md px-2.5 py-1 ${previewVersion === "live" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}
             >
               Publicerad
             </button>
@@ -184,7 +188,7 @@ export function EmailTemplateEditor({
         <iframe
           key={`${previewVersion}-${previewKey}`}
           src={`/api/admin/email-templates/${id}/preview?version=${previewVersion}`}
-          className="h-[600px] w-full adm-card"
+          className="adm-card h-[520px] w-full bg-white sm:h-[640px]"
           title="Förhandsgranskning av e-postmall"
         />
       </div>

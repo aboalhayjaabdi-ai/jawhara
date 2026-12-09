@@ -65,9 +65,9 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
 
   return (
     <div className="space-y-6">
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Grunduppgifter</div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <div>
             <label className="adm-label">Nyckel (template_suffix)</label>
             <input value={key} onChange={(e) => setKey(e.target.value)} disabled={!!id} className="adm-input w-full disabled:bg-gray-50" />
@@ -79,17 +79,17 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
         </div>
       </div>
 
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Intro</div>
         <RichTextEditor value={introParagraph} onChange={setIntroParagraph} />
       </div>
 
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Förtroenderader (en per rad)</div>
         <textarea value={trustLines} onChange={(e) => setTrustLines(e.target.value)} rows={4} className="adm-input w-full resize-none" />
       </div>
 
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 flex items-center justify-between">
           <div className="adm-card-title">USP-block</div>
           <button type="button" onClick={() => setUspBlock((p) => [...p, { heading: "", body: "" }])} className="text-xs text-gray-700 underline">
@@ -117,7 +117,7 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
         ))}
       </div>
 
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 flex items-center justify-between">
           <div className="adm-card-title">FAQ</div>
           <button type="button" onClick={() => setFaq((p) => [...p, { question: "", answer: "" }])} className="text-xs text-gray-700 underline">
@@ -146,7 +146,7 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
         ))}
       </div>
 
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Beskrivningssektion</div>
         <label className="adm-label">Rubrik</label>
         <input value={descriptionHeading} onChange={(e) => setDescriptionHeading(e.target.value)} className="adm-input mb-3 w-full" />
@@ -173,9 +173,9 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
         ))}
       </div>
 
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Övrigt</div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <div>
             <label className="adm-label">Storleksguide-länk</label>
             <input value={sizeGuideHref} onChange={(e) => setSizeGuideHref(e.target.value)} className="adm-input w-full" />

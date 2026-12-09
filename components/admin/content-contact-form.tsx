@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateContactPage } from "@/app/admin/(authenticated)/content/actions";
+import { toast } from "@/components/admin/confirm-dialog";
 
 export function ContactPageForm({
   id,
@@ -22,16 +23,14 @@ export function ContactPageForm({
   const [intro, setIntro] = useState(initialIntro);
   const [emailNote, setEmailNote] = useState(initialEmailNote);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   function handleSave() {
     setError(null);
-    setSaved(false);
     startTransition(async () => {
       const result = await updateContactPage(id, handle, title, intro, emailNote);
       if (result.ok) {
-        setSaved(true);
+        toast("Sidan sparades");
         router.refresh();
       } else {
         setError(result.error);
@@ -40,7 +39,8 @@ export function ContactPageForm({
   }
 
   return (
-    <div className="max-w-xl space-y-4">
+    <div className="space-y-4">
+      <div className="adm-card adm-card-pad space-y-4">
       <div>
         <label className="adm-label">Titel</label>
         <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />
@@ -54,11 +54,17 @@ export function ContactPageForm({
         <input value={emailNote} onChange={(e) => setEmailNote(e.target.value)} className="adm-input w-full" />
       </div>
       <p className="text-xs text-gray-400">Själva kontaktformuläret (fält och funktion) redigeras inte här – bara texten runt det.</p>
-      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
-      {saved && <div className="text-[13px] text-[#0c5132]">Sparat.</div>}
-      <button type="button" onClick={handleSave} disabled={isPending} className="adm-btn-primary">
-        {isPending ? "Sparar…" : "Spara"}
-      </button>
+      </div>
+      {error && (
+        <div role="alert" className="adm-banner adm-banner-critical">
+          {error}
+        </div>
+      )}
+      <div className="flex justify-end">
+        <button type="button" onClick={handleSave} disabled={isPending} className="adm-btn-primary">
+          {isPending ? "Sparar…" : "Spara"}
+        </button>
+      </div>
     </div>
   );
 }

@@ -93,7 +93,7 @@ export function CustomersCsvImportWizard() {
 
   return (
     <div className="space-y-6">
-      <div className="adm-card p-4 sm:p-6">
+      <div className="adm-card adm-card-pad">
         <p className="mb-4 text-sm text-gray-600">
           Ladda upp en CSV-fil i samma format som exporten (<Link href="/admin/customers" className="underline">Kunder → Exportera CSV</Link>).
           Kunder matchas på <strong>e-post</strong> (skiftlägesokänsligt) – en befintlig e-post uppdateras, annars skapas en ny kund. En rad utan

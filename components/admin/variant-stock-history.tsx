@@ -36,7 +36,7 @@ export async function VariantStockHistory({ variants }: { variants: { id: string
 
   if (!movements || movements.length === 0) {
     return (
-      <div className="adm-card p-4 sm:p-5">
+      <div className="adm-card adm-card-pad">
         <div className="adm-card-title">Lagerhistorik</div>
         <p className="mt-2 text-sm text-gray-400">Ingen lagerhistorik ännu.</p>
       </div>

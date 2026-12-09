@@ -229,3 +229,43 @@ export function IndexTabs({
     </nav>
   );
 }
+
+/* ------------------------------------------------------------------ ResourceList */
+
+/**
+ * A card of clickable rows for short index pages (content pages, templates, ...): title + meta on
+ * the left, a badge/value on the right. Works the same on every width, so no table to squeeze.
+ */
+export function ResourceList({
+  items,
+  empty,
+  className,
+}: {
+  items: { key: string; href: string; title: ReactNode; meta?: ReactNode; aside?: ReactNode; icon?: ReactNode }[];
+  empty?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cx("adm-card overflow-hidden", className)}>
+      {items.length === 0 ? (
+        empty ?? <p className="px-4 py-10 text-center text-[13px] text-gray-500">Inget här ännu.</p>
+      ) : (
+        <ul className="divide-y divide-gray-100">
+          {items.map((it) => (
+            <li key={it.key}>
+              <Link href={it.href} prefetch={false} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-50">
+                {it.icon}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-semibold text-gray-900">{it.title}</div>
+                  {it.meta && <div className="truncate text-xs text-gray-600">{it.meta}</div>}
+                </div>
+                {it.aside && <div className="flex flex-shrink-0 items-center gap-2 text-[13px] text-gray-600">{it.aside}</div>}
+                <IconChevronRight size={16} className="flex-shrink-0 text-gray-400" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
