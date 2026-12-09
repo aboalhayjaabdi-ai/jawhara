@@ -34,13 +34,13 @@ export function ImageUploadField({
 
   return (
     <div>
-      <label className="text-xs text-gray-500">{label}</label>
+      <label className="adm-label">{label}</label>
       <div className="mt-1 flex items-center gap-3">
         {value && (
           // eslint-disable-next-line @next/next/no-img-element -- arbitrary external/storage URLs, no next/image domain config needed for this small admin thumbnail
           <img src={value} alt="" className="h-14 w-14 rounded border border-gray-200 object-cover" />
         )}
-        <label className="cursor-pointer text-xs font-medium text-gray-700 underline hover:text-gray-900">
+        <label className="adm-link cursor-pointer text-[13px] font-medium">
           {uploading ? "Laddar upp…" : value ? "Byt bild" : "Ladda upp bild"}
           <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleUpload(e.target.files)} disabled={uploading} />
         </label>

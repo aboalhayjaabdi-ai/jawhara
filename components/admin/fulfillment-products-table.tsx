@@ -33,10 +33,10 @@ function formatPriceRange(min: number | null, max: number | null): string {
  */
 export function FulfillmentProductsTable({ products, locale }: { products: FulfillmentProductRow[]; locale: AdminLocale }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-      <table className="w-full text-sm">
+    <div className="overflow-hidden adm-card">
+      <table className="adm-table">
         <thead>
-          <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+          <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
             <th className="px-4 py-3">{t(locale, "products.col.image")}</th>
             <th className="px-4 py-3">{t(locale, "products.col.title")}</th>
             <th className="px-4 py-3">{t(locale, "products.col.status")}</th>
@@ -45,7 +45,7 @@ export function FulfillmentProductsTable({ products, locale }: { products: Fulfi
         </thead>
         <tbody>
           {products.map((p) => (
-            <tr key={p.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
+            <tr key={p.id} className="">
               <td className="px-4 py-3">
                 <Link href={`/admin/products/${p.id}`} prefetch={false} className="relative block h-12 w-12 overflow-hidden rounded-md bg-gray-100">
                   {p.thumbnailUrl ? (

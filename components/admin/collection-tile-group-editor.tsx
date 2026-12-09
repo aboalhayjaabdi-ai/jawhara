@@ -47,8 +47,8 @@ export function CollectionTileGroupEditor({
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Underkategori-rutor (mall: {templateSuffix})</div>
+    <div className="adm-card p-4 sm:p-5">
+      <div className="mb-3 adm-card-title">Underkategori-rutor (mall: {templateSuffix})</div>
 
       <div className="space-y-1">
         {items.map((item, i) => (
@@ -69,14 +69,14 @@ export function CollectionTileGroupEditor({
       </div>
 
       <div className="mt-3 flex gap-2">
-        <select value={selectedToAdd} onChange={(e) => setSelectedToAdd(e.target.value)} className="flex-1 rounded-md border border-gray-200 px-3 py-2 text-sm">
+        <select value={selectedToAdd} onChange={(e) => setSelectedToAdd(e.target.value)} className="adm-input flex-1">
           {allCollections.map((c) => (
             <option key={c.id} value={c.id}>
               {c.title}
             </option>
           ))}
         </select>
-        <button type="button" onClick={add} disabled={isPending} className="rounded-md border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">
+        <button type="button" onClick={add} disabled={isPending} className="adm-btn">
           Lägg till
         </button>
       </div>

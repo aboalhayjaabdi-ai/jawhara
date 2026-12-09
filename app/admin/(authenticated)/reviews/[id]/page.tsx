@@ -32,10 +32,10 @@ export default async function AdminReviewDetailPage({ params }: { params: Promis
 
   return (
     <div className="max-w-2xl">
-      <Link href="/admin/reviews" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+      <Link href="/admin/reviews" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
         ← Recensioner
       </Link>
-      <h1 className="mt-2 mb-1 text-2xl font-semibold text-gray-900">
+      <h1 className="mt-1 mb-1 adm-page-title">
         {(review as any).products?.title ?? "(okänd produkt)"}
       </h1>
       {(review as any).products?.handle && (
@@ -43,7 +43,7 @@ export default async function AdminReviewDetailPage({ params }: { params: Promis
           href={`/products/${(review as any).products.handle}`}
           target="_blank"
           rel="noreferrer"
-          className="text-xs text-gray-500 underline hover:text-gray-900"
+          className="adm-link text-xs"
         >
           Visa produkt på webbutiken ↗
         </a>
@@ -61,8 +61,8 @@ export default async function AdminReviewDetailPage({ params }: { params: Promis
 
       <div className="mt-6 space-y-6">
         {photoUrls.length > 0 && (
-          <div className="rounded-lg border border-gray-200 bg-white p-4">
-            <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Bilder från kunden</div>
+          <div className="adm-card p-4">
+            <div className="mb-3 adm-card-title">Bilder från kunden</div>
             <div className="flex flex-wrap gap-3">
               {photoUrls.map((url) => (
                 <a key={url} href={url} target="_blank" rel="noreferrer">

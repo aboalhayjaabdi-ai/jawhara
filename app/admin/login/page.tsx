@@ -36,13 +36,13 @@ export default function AdminLoginPage() {
       <h1 className="mb-8 text-center font-serif text-xl">Jawhara Admin</h1>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="text-xs uppercase tracking-wide text-muted">
+          <label htmlFor="email" className="text-xs font-medium text-gray-500">
             E-post
           </label>
           <input id="email" name="email" type="email" required autoComplete="username" className="h-11 border border-line px-3 text-sm" />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="password" className="text-xs uppercase tracking-wide text-muted">
+          <label htmlFor="password" className="text-xs font-medium text-gray-500">
             Lösenord
           </label>
           <input
@@ -58,7 +58,7 @@ export default function AdminLoginPage() {
         <button
           type="submit"
           disabled={status === "submitting"}
-          className="mt-2 flex h-12 w-full items-center justify-center bg-fg text-xs font-semibold uppercase tracking-widest text-bg disabled:opacity-40"
+          className="mt-2 flex h-12 w-full items-center justify-center bg-fg text-xs font-semibold text-bg disabled:opacity-40"
         >
           {status === "submitting" ? "Loggar in…" : "Logga in"}
         </button>

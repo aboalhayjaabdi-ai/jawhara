@@ -60,19 +60,19 @@ export default async function AdminDiscountsPage({ searchParams }: { searchParam
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-gray-900">Rabatter</h1>
-        <Link href="/admin/discounts/new" className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800">
+        <h1 className="adm-page-title">Rabatter</h1>
+        <Link href="/admin/discounts/new" className="adm-btn-primary">
           Ny rabatt
         </Link>
       </div>
 
-      <div className="mb-3 text-xs uppercase tracking-wide text-gray-500">{total} rabatter totalt</div>
+      <div className="mb-3 adm-card-title">{total} rabatter totalt</div>
 
       <DiscountsFilterBar />
       <DiscountsTable discounts={rows} />
 
       {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold uppercase tracking-wide">
+        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
           {page > 1 && (
             <Link href={`/admin/discounts?${new URLSearchParams({ ...Object.fromEntries(exportParams), page: String(page - 1) }).toString()}`} className="text-gray-500 hover:text-gray-900">
               Föregående

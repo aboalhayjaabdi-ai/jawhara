@@ -59,7 +59,7 @@ export function InventoryAdjustButton({
 
   return (
     <div className="absolute z-10 mt-1 w-56 rounded-md border border-gray-200 bg-white p-3 shadow-lg">
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Justera lager (nu: {currentQuantity})</div>
+      <div className="mb-2 adm-card-title">Justera lager (nu: {currentQuantity})</div>
       <div className="mb-2 flex gap-2 text-xs">
         <label className="flex items-center gap-1">
           <input type="radio" checked={mode === "delta"} onChange={() => setMode("delta")} /> Ändra med
@@ -93,7 +93,7 @@ export function InventoryAdjustButton({
         <button type="button" onClick={() => setOpen(false)} className="text-xs text-gray-500 hover:text-gray-900">
           Avbryt
         </button>
-        <button type="button" onClick={submit} disabled={isPending} className="rounded-md bg-gray-900 px-3 py-1 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+        <button type="button" onClick={submit} disabled={isPending} className="adm-btn-primary adm-btn-sm">
           {isPending ? "Sparar…" : "Spara"}
         </button>
       </div>

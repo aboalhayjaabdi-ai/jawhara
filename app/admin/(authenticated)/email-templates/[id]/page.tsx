@@ -12,10 +12,10 @@ export default async function EditEmailTemplatePage({ params }: { params: Promis
 
   return (
     <div className="max-w-5xl">
-      <Link href="/admin/email-templates" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+      <Link href="/admin/email-templates" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
         ← E-postmallar
       </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold text-gray-900">{template.name}</h1>
+      <h1 className="mt-1 mb-5 adm-page-title">{template.name}</h1>
       <EmailTemplateEditor
         id={template.id}
         draft={template.draft}

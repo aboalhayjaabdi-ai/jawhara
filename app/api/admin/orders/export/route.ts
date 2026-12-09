@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
-import { parseOrdersListFilters, applyOrdersListFilters, resolveCarrierOrderIds } from "@/lib/admin/orders-filters";
+import { parseOrdersListFilters, applyOrdersListFilters, resolveCarrierOrderIds, ordersListSource } from "@/lib/admin/orders-filters";
 
 const PROVIDER_LABEL: Record<string, string> = { shopify: "Shopify", stripe: "Stripe", manual: "Manuell" };
 
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   } else {
     const filters = parseOrdersListFilters(Object.fromEntries(sp.entries()));
     const carrierOrderIds = filters.carrier ? await resolveCarrierOrderIds(filters.carrier) : undefined;
-    let query = supabaseService.from("orders").select("id");
+    let query = ordersListSource(supabaseService, filters, "id");
     query = applyOrdersListFilters(query as any, filters, carrierOrderIds);
 
     const limitParam = sp.get("limit");
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       query = query.limit(Number(limitParam) || 100);
     }
     const { data } = await query;
-    orderIds = (data ?? []).map((r: any) => r.id);
+    orderIds = ((data ?? []) as { id: string }[]).map((r) => r.id);
   }
 
   if (orderIds.length === 0) {

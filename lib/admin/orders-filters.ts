@@ -46,6 +46,41 @@ export function parseOrdersListFilters(sp: SearchParams): OrdersListFilters {
  * orders carry IN_PROGRESS for the same real-world state. */
 const PARTIALLY_FULFILLED_VALUES = ["PARTIALLY_FULFILLED", "IN_PROGRESS"];
 
+/**
+ * "Att leverera": paid, live orders still waiting to be shipped -- the same set Shopify's own
+ * unfulfilled-orders badge counts. fulfillment_status is stored uppercase (UNFULFILLED) by both the
+ * Shopify sync and our own actions, and null for Stripe orders nobody has shipped yet; refunded,
+ * unpaid, cancelled and hidden orders are not work to do. Shared by the dashboard tile and the
+ * navigation badge so the two can never disagree. Pair with ORDERS_TO_FULFILL_QUERY for the list.
+ */
+export function applyToFulfillFilter<T>(query: T): T {
+  return (query as any)
+    .is("cancelled_at", null)
+    .is("hidden_at", null)
+    .ilike("financial_status", "paid")
+    .or("fulfillment_status.eq.UNFULFILLED,fulfillment_status.is.null") as T;
+}
+
+/** The order-list query string showing exactly the orders applyToFulfillFilter() counts. */
+export const ORDERS_TO_FULFILL_QUERY = "fulfillment=UNFULFILLED&status=PAID";
+
+/** Queries of 2+ characters go through the admin search engine (migrations 0058/0059): order
+ * number in any format, customer/recipient name, e-mail, phone in any format, address, postcode,
+ * tracking number, SKU and item title, diacritic- and case-insensitive. */
+export function usesSearchEngine(q?: string): boolean {
+  return !!q && q.trim().length >= 2;
+}
+
+/**
+ * The starting point of every order-list query: plain `orders`, or -- when the list is searched --
+ * the `admin_search_orders` row function, which PostgREST lets us filter, sort, paginate, count and
+ * embed exactly like the table. Pair with applyOrdersListFilters().
+ */
+export function ordersListSource(client: any, filters: OrdersListFilters, columns: string, options?: { count?: "exact" }): any {
+  if (usesSearchEngine(filters.q)) return client.rpc("admin_search_orders", { p_q: (filters.q ?? "").trim().slice(0, 120) }, options).select(columns);
+  return client.from("orders").select(columns, options);
+}
+
 /** Orders whose fulfillments include the given carrier -- resolved as a plain order-id allowlist
  * since PostgREST can't filter the parent by a child table's column in one query. Call this before
  * applyOrdersListFilters and pass the result as filters.carrier is NOT used directly by
@@ -67,7 +102,12 @@ export function applyOrdersListFilters<
   if (filters.view === "hidden") q = q.not("hidden_at", "is", null);
   else if (filters.view !== "all") q = q.is("hidden_at", null);
 
-  if (filters.q) q = q.or(`order_number.ilike.%${filters.q}%,email.ilike.%${filters.q}%`);
+  // 2+ character searches are resolved by ordersListSource(); a single character falls back to a
+  // plain prefix-free match. PostgREST's or() syntax treats , ( ) as separators, so strip them.
+  if (filters.q && !usesSearchEngine(filters.q)) {
+    const term = filters.q.trim().replace(/[,()*%\\]/g, "");
+    if (term) q = q.or(`order_number.ilike.%${term}%,email.ilike.%${term}%`);
+  }
   if (filters.customerId) q = q.eq("customer_id", filters.customerId);
 
   if (filters.status === "CANCELLED") {
@@ -113,7 +153,7 @@ export async function getAdjacentOrderIds(
   filters: OrdersListFilters,
   carrierOrderIds?: string[]
 ): Promise<{ prevId: string | null; nextId: string | null }> {
-  let query: any = supabaseService.from("orders").select("id");
+  let query: any = ordersListSource(supabaseService, filters, "id");
   query = applyOrdersListFilters(query, filters, carrierOrderIds);
   const { data } = await query;
   const ids: string[] = (data ?? []).map((r: any) => r.id);

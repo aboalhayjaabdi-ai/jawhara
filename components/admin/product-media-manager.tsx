@@ -27,7 +27,7 @@ function SortableImage({
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
 
   return (
-    <div ref={setNodeRef} style={style} className="rounded-lg border border-gray-200 bg-white p-2">
+    <div ref={setNodeRef} style={style} className="adm-card p-2">
       <div {...attributes} {...listeners} className="relative mb-2 aspect-square w-full cursor-grab overflow-hidden rounded bg-gray-100 active:cursor-grabbing">
         <Image src={item.url} alt={item.altText ?? ""} fill className="object-cover" sizes="160px" />
       </div>
@@ -119,10 +119,10 @@ export function ProductMediaManager({ productId, initialMedia, variants }: { pro
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
+    <div className="adm-card p-4 sm:p-5">
       <div className="mb-3 flex items-center justify-between">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Bilder</div>
-        <label className="cursor-pointer text-xs font-medium text-gray-700 underline hover:text-gray-900">
+        <div className="adm-card-title">Bilder</div>
+        <label className="adm-link cursor-pointer text-[13px] font-medium">
           {uploading ? "Laddar upp…" : "+ Ladda upp"}
           <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleUpload(e.target.files)} disabled={uploading} />
         </label>

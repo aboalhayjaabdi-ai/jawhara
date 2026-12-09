@@ -71,15 +71,15 @@ export default async function WebAnalyticsPage({
   return (
     <div className="max-w-6xl">
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Webbplatsstatistik</h1>
+        <h1 className="adm-page-title">Webbplatsstatistik</h1>
         <DateRangePicker current={range} from={from} to={to} basePath="/admin/analytics" options={RANGE_OPTIONS} />
       </div>
 
       <div className="-mx-5 mb-4 flex gap-4 overflow-x-auto px-5 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
         {headlineTiles.map((t) => (
-          <div key={t.label} className="min-w-[160px] flex-shrink-0 rounded-lg border border-gray-200 bg-white p-5 lg:min-w-0">
-            <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{t.label}</div>
-            <div className="mt-2 text-2xl font-semibold text-gray-900">{t.value}</div>
+          <div key={t.label} className="min-w-[160px] flex-shrink-0 adm-card p-4 sm:p-5 lg:min-w-0">
+            <div className="text-[13px] font-medium text-gray-600">{t.label}</div>
+            <div className="mt-1 adm-page-title">{t.value}</div>
             {t.sub && <div className="mt-1 text-xs text-gray-400">{t.sub}</div>}
           </div>
         ))}
@@ -87,27 +87,27 @@ export default async function WebAnalyticsPage({
 
       <div className="-mx-5 mb-8 flex gap-4 overflow-x-auto px-5 pb-1 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
         {secondaryTiles.map((t) => (
-          <div key={t.label} className="min-w-[160px] flex-shrink-0 rounded-lg border border-gray-200 bg-white p-5 lg:min-w-0">
-            <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{t.label}</div>
-            <div className="mt-2 text-2xl font-semibold text-gray-900">{t.value}</div>
+          <div key={t.label} className="min-w-[160px] flex-shrink-0 adm-card p-4 sm:p-5 lg:min-w-0">
+            <div className="text-[13px] font-medium text-gray-600">{t.label}</div>
+            <div className="mt-1 adm-page-title">{t.value}</div>
             {t.sub && <div className="mt-1 text-xs text-gray-400">{t.sub}</div>}
           </div>
         ))}
       </div>
 
-      <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Konverteringstratt</h2>
+      <div className="mb-8 adm-card p-4 sm:p-6">
+        <h2 className="mb-4 adm-card-title">Konverteringstratt</h2>
         <ConversionFunnel stages={funnelStages} />
       </div>
 
-      <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Besök över tid</h2>
+      <div className="mb-8 adm-card p-4 sm:p-6">
+        <h2 className="mb-4 adm-card-title">Besök över tid</h2>
         <VisitsTrendChart data={metrics.dailyVisits.map((d) => ({ date: d.date, visits: d.visits }))} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 bg-white p-6">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Trafikkällor</h2>
+        <div className="adm-card p-4 sm:p-6">
+          <h2 className="mb-4 adm-card-title">Trafikkällor</h2>
           {metrics.trafficSources.length === 0 ? (
             <p className="text-sm text-gray-400">Inga besök under perioden.</p>
           ) : (
@@ -132,8 +132,8 @@ export default async function WebAnalyticsPage({
           )}
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-6">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Mest visade produkter</h2>
+        <div className="adm-card p-4 sm:p-6">
+          <h2 className="mb-4 adm-card-title">Mest visade produkter</h2>
           {metrics.topProducts.length === 0 ? (
             <p className="text-sm text-gray-400">Inga produktvisningar under perioden.</p>
           ) : (

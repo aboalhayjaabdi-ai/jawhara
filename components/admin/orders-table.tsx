@@ -1,17 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { bulkFulfillOrders } from "@/app/admin/(authenticated)/orders/actions/bulk-fulfillment";
 import { hideOrders, unhideOrders } from "@/app/admin/(authenticated)/orders/actions/hide";
 import { financialStatusLabel, fulfillmentStatusLabel, STATUS_TONE_CLASSES } from "@/lib/admin/order-status-labels";
+import type { AdminLocale } from "@/lib/admin/auth";
+import { t } from "@/lib/admin/i18n";
+import { confirmAction, toast } from "./confirm-dialog";
+import { IconX } from "./icons";
 
 export type OrderRow = {
   id: string;
   order_number: string;
   created_at: string;
   email: string | null;
-  total_price: number;
+  total_price: number | null;
   currency_code: string;
   financial_status: string | null;
   fulfillment_status: string | null;
@@ -23,33 +28,85 @@ export type OrderRow = {
   isTestOrder?: boolean;
 };
 
-function TestOrderBadge() {
-  return (
-    <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800">
-      Testorder
-    </span>
-  );
-}
+const PROVIDER_LABEL: Record<OrderRow["source"], string> = { shopify: "Shopify", stripe: "Webbutik", manual: "Manuell" };
 
 function formatMoney(amount: number | null, currency: string) {
   if (amount == null) return "—";
-  return `${Math.round(amount)} ${currency}`;
+  return `${new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 }).format(Math.round(amount))} ${currency === "SEK" ? "kr" : currency}`;
 }
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric" });
+/** "Idag 14:05", "Igår 09:12", "3 dec. 14:05", "3 dec. 2025" -- how Shopify dates its order list. */
+function formatWhen(iso: string) {
+  const d = new Date(iso);
+  const now = new Date();
+  const time = d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+  const dayDiff = Math.round((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000);
+  if (dayDiff === 0) return `Idag ${time}`;
+  if (dayDiff === 1) return `Igår ${time}`;
+  if (d.getFullYear() === now.getFullYear()) return `${d.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })} ${time}`;
+  return d.toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+function StatusBadge({ tone, label }: { tone: keyof typeof STATUS_TONE_CLASSES; label: string }) {
+  return <span className={STATUS_TONE_CLASSES[tone]}>{label}</span>;
 }
 
-const PROVIDER_LABEL: Record<OrderRow["source"], string> = { shopify: "Shopify", stripe: "Stripe", manual: "Manuell" };
+/** Fulfillment-staff labels come from the i18n dictionary; everything else is Swedish. */
+function fulfillmentLabel(status: string | null, mode: "full" | "fulfillment", locale: AdminLocale) {
+  const base = fulfillmentStatusLabel(status);
+  if (mode === "full") return base;
+  const key = status === "FULFILLED" ? "orders.status.FULFILLED" : status === "PARTIALLY_FULFILLED" || status === "IN_PROGRESS" ? "orders.status.PARTIALLY_FULFILLED" : "orders.status.UNFULFILLED";
+  return { ...base, label: t(locale, key) };
+}
 
-export function OrdersTable({ orders, viewingHidden = false, returnQuery = "" }: { orders: OrderRow[]; viewingHidden?: boolean; returnQuery?: string }) {
+function isInteractive(target: EventTarget | null) {
+  return target instanceof Element && !!target.closest("a, button, input, label, select, textarea");
+}
+
+/**
+ * The order list: a dense table from 768px up (whole row clickable, checkbox column for bulk
+ * actions) and a card list on phones with a "Välj" selection mode, so bulk fulfil/hide/export are
+ * available on every screen size. Bulk actions live in a bar pinned to the bottom of the screen
+ * that stays reachable however far the list is scrolled.
+ *
+ * mode="fulfillment" is the restricted fulfillment_staff view: no prices, payment status, e-mail or
+ * channel, and bulk fulfilment as the only action (the same Server Action, which re-checks the role).
+ */
+export function OrdersTable({
+  orders,
+  total,
+  mode = "full",
+  locale = "sv",
+  viewingHidden = false,
+  returnQuery = "",
+  emptyState,
+}: {
+  orders: OrderRow[];
+  /** Matching orders across all pages (the list itself holds one page). */
+  total?: number;
+  mode?: "full" | "fulfillment";
+  locale?: AdminLocale;
+  viewingHidden?: boolean;
+  returnQuery?: string;
+  emptyState?: React.ReactNode;
+}) {
+  const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [message, setMessage] = useState<string | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const full = mode === "full";
+
+  // Drop selections that left the list (page change, filter change, rows hidden by an action).
+  const idsKey = useMemo(() => orders.map((o) => o.id).join(","), [orders]);
+  useEffect(() => {
+    const present = new Set(idsKey.split(","));
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => present.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [idsKey]);
+
+  const href = (id: string) => `/admin/orders/${id}${returnQuery ? `?from=${encodeURIComponent(returnQuery)}` : ""}`;
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -60,195 +117,254 @@ export function OrdersTable({ orders, viewingHidden = false, returnQuery = "" }:
     });
   }
 
-  function bulkFulfill() {
-    setMessage(null);
+  function clearSelection() {
+    setSelected(new Set());
+    setSelectMode(false);
+  }
+
+  async function bulkFulfill() {
+    const n = selected.size;
+    const ok = await confirmAction({
+      title: full ? `Markera ${n} ${n === 1 ? "order" : "ordrar"} som levererade?` : `${t(locale, "orders.bulkFulfill")} (${n})`,
+      message: full
+        ? "Alla återstående artiklar markeras som skickade, utan spårningsnummer. Shopify-ordrar skapas även som leveranser i Shopify. Kunden får leveransmejlet först när spårningsnummer läggs till."
+        : undefined,
+      confirmLabel: t(locale, "orders.bulkFulfill"),
+      cancelLabel: full ? "Avbryt" : locale === "zh" ? "取消" : "Avbryt",
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await bulkFulfillOrders(Array.from(selected));
-      if (result.ok) {
-        setMessage(`${result.fulfilled} order(er) levererade${result.skipped.length ? `, ${result.skipped.length} hoppades över` : ""}.`);
-        setSelected(new Set());
-      } else {
-        setMessage(result.error);
+      if (!result.ok) {
+        toast(result.error, { error: true });
+        return;
       }
+      toast(`${result.fulfilled} ${t(locale, "orders.fulfilledToast")}${result.skipped.length ? `, ${result.skipped.length} ${t(locale, "orders.skipped")}` : ""}`);
+      clearSelection();
+      router.refresh();
     });
   }
 
-  function bulkHide() {
-    if (!confirm(`Ta bort ${selected.size} order(er) från den vanliga listan? De kan återställas senare -- inget betalnings- eller bokföringsdata påverkas.`)) return;
-    setMessage(null);
+  async function bulkHide() {
+    const n = selected.size;
+    const ok = await confirmAction({
+      title: `Ta bort ${n} ${n === 1 ? "order" : "ordrar"} från listan?`,
+      message: "Ordrarna flyttas till fliken Borttagna och kan återställas när som helst. Betalningar, bokföring och kunddata påverkas inte.",
+      confirmLabel: "Ta bort från listan",
+      destructive: true,
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await hideOrders(Array.from(selected));
-      if (result.ok) {
-        setMessage(`${result.count} order(er) borttagna från listan.`);
-        setSelected(new Set());
-      } else {
-        setMessage(result.error);
-      }
+      if (!result.ok) return void toast(result.error, { error: true });
+      toast(`${result.count} ${result.count === 1 ? "order borttagen" : "ordrar borttagna"} från listan`);
+      clearSelection();
+      router.refresh();
     });
   }
 
   function bulkUnhide() {
-    setMessage(null);
     startTransition(async () => {
       const result = await unhideOrders(Array.from(selected));
-      if (result.ok) {
-        setMessage(`${result.count} order(er) återställda.`);
-        setSelected(new Set());
-      } else {
-        setMessage(result.error);
-      }
+      if (!result.ok) return void toast(result.error, { error: true });
+      toast(`${result.count} ${result.count === 1 ? "order återställd" : "ordrar återställda"}`);
+      clearSelection();
+      router.refresh();
     });
   }
 
-  return (
-    <div>
-      {selected.size > 0 && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-sm">
-          <span className="text-gray-700">{selected.size} valda</span>
-          <div className="flex gap-2">
-            {!viewingHidden && (
-              <button
-                type="button"
-                onClick={bulkFulfill}
-                disabled={isPending}
-                className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50"
-              >
-                {isPending ? "Levererar…" : "Fulfillera valda"}
-              </button>
-            )}
-            <a
-              href={`/api/admin/orders/export?ids=${Array.from(selected).join(",")}`}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-            >
-              Exportera valda
-            </a>
-            {viewingHidden ? (
-              <button
-                type="button"
-                onClick={bulkUnhide}
-                disabled={isPending}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
-              >
-                {isPending ? "Återställer…" : "Återställ valda"}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={bulkHide}
-                disabled={isPending}
-                className="rounded-md border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-50"
-              >
-                {isPending ? "Tar bort…" : "Ta bort valda"}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-      {message && <div className="mb-3 text-xs text-gray-500">{message}</div>}
+  const allSelected = orders.length > 0 && selected.size === orders.length;
+  const someSelected = selected.size > 0 && !allSelected;
 
-      {/* Mobile: a card list resembling the native Shopify Admin app's order list (order number +
-          price, "{customer} • {N} artiklar • {time}", status pills, carrier/channel line) -- no
-          bulk-select here, that stays a desktop-table feature. Desktop table below is untouched. */}
-      <div className="space-y-2 lg:hidden">
-        {orders.map((o) => {
-          const financial = financialStatusLabel(o.financial_status, o.cancelled_at);
-          const fulfillment = fulfillmentStatusLabel(o.fulfillment_status);
-          return (
-            <Link
-              key={o.id}
-              href={`/admin/orders/${o.id}${returnQuery ? `?from=${encodeURIComponent(returnQuery)}` : ""}`}
-              prefetch={false}
-              className="block rounded-lg border border-gray-200 bg-white p-4 active:bg-gray-50"
-            >
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="flex items-center gap-1.5 font-semibold text-gray-900">
-                  {o.order_number}
-                  {o.isTestOrder && <TestOrderBadge />}
-                </span>
-                <span className="font-semibold text-gray-900">{formatMoney(o.total_price, o.currency_code)}</span>
-              </div>
-              <div className="mt-1 text-sm text-gray-500">
-                {[o.customerName || o.email || "—", `${o.itemCount ?? 0} artiklar`, formatTime(o.created_at)].join(" · ")}
-              </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_TONE_CLASSES[fulfillment.tone]}`}>{fulfillment.label}</span>
-                <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_TONE_CLASSES[financial.tone]}`}>{financial.label}</span>
-              </div>
-              <div className="mt-2 text-xs text-gray-400">
-                {formatDate(o.created_at)} · {[o.carrier, PROVIDER_LABEL[o.source]].filter(Boolean).join(" · ")}
-              </div>
-            </Link>
-          );
-        })}
-        {orders.length === 0 && <p className="py-10 text-center text-sm text-gray-400">Inga ordrar hittades.</p>}
+  if (orders.length === 0) {
+    return <>{emptyState ?? <p className="px-4 py-12 text-center text-[13px] text-gray-500">{t(locale, "orders.empty")}</p>}</>;
+  }
+
+  return (
+    <>
+      {/* ---------------------------------------------------------------- phones: card list */}
+      <div className="md:hidden">
+        <div className="flex items-center justify-between border-b border-gray-200 px-4 py-2 text-[13px]">
+          {selectMode ? (
+            <label className="flex min-h-[2.25rem] items-center gap-2.5 font-medium text-gray-700">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                ref={(el) => {
+                  if (el) el.indeterminate = someSelected;
+                }}
+                onChange={(e) => setSelected(e.target.checked ? new Set(orders.map((o) => o.id)) : new Set())}
+                className="h-5 w-5"
+              />
+              {selected.size > 0 ? `${selected.size} ${t(locale, "orders.selected")}` : t(locale, "common.selectAll")}
+            </label>
+          ) : (
+            <span className="text-gray-500">
+              {total ?? orders.length} {t(locale, "orders.count")}
+            </span>
+          )}
+          <button type="button" onClick={() => (selectMode ? clearSelection() : setSelectMode(true))} className="adm-btn-plain min-h-[2.25rem] px-1">
+            {selectMode ? t(locale, "common.done") : t(locale, "common.select")}
+          </button>
+        </div>
+        <ul className="divide-y divide-gray-100">
+          {orders.map((o) => {
+            const financial = financialStatusLabel(o.financial_status, o.cancelled_at);
+            const fulfillment = fulfillmentLabel(o.fulfillment_status, mode, locale);
+            const checked = selected.has(o.id);
+            const body = (
+              <>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="flex min-w-0 items-center gap-1.5 font-semibold text-gray-900">
+                    <span className="truncate">{o.order_number}</span>
+                    {o.isTestOrder && <span className="adm-badge adm-badge-warning">Test</span>}
+                  </span>
+                  {full ? (
+                    <span className="flex-shrink-0 font-semibold tabular-nums text-gray-900">{formatMoney(o.total_price, o.currency_code)}</span>
+                  ) : (
+                    <span className="flex-shrink-0 text-xs text-gray-500">{formatWhen(o.created_at)}</span>
+                  )}
+                </div>
+                <div className="mt-0.5 truncate text-[13px] text-gray-600">
+                  {[o.customerName || (full ? o.email : null) || "—", o.itemCount != null ? `${o.itemCount} ${t(locale, "orders.items")}` : null].filter(Boolean).join(" · ")}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <StatusBadge tone={fulfillment.tone} label={fulfillment.label} />
+                  {full && <StatusBadge tone={financial.tone} label={financial.label} />}
+                  {full && <span className="ml-auto text-xs text-gray-500">{formatWhen(o.created_at)}</span>}
+                </div>
+                {full && (o.carrier || o.source !== "stripe") && (
+                  <div className="mt-1.5 text-xs text-gray-500">{[o.carrier, PROVIDER_LABEL[o.source]].filter(Boolean).join(" · ")}</div>
+                )}
+              </>
+            );
+            return (
+              <li key={o.id} className={checked ? "bg-[#f1f6fe]" : undefined}>
+                {selectMode ? (
+                  <label className="flex cursor-pointer items-start gap-3 px-4 py-3">
+                    <input type="checkbox" checked={checked} onChange={() => toggle(o.id)} className="mt-0.5 h-5 w-5 flex-shrink-0" />
+                    <div className="min-w-0 flex-1">{body}</div>
+                  </label>
+                ) : (
+                  <Link href={href(o.id)} prefetch={false} className="block px-4 py-3 active:bg-gray-50">
+                    {body}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
-      <div className="hidden overflow-hidden rounded-lg border border-gray-200 bg-white lg:block">
-        <table className="w-full text-sm">
+      {/* ---------------------------------------------------------------- tablet/desktop: table */}
+      <div className="adm-scroll-x hidden md:block">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
-              <th className="px-4 py-3">
+            <tr>
+              <th className="w-10">
                 <input
                   type="checkbox"
-                  checked={orders.length > 0 && selected.size === orders.length}
+                  aria-label={t(locale, "common.selectAll")}
+                  checked={allSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSelected;
+                  }}
                   onChange={(e) => setSelected(e.target.checked ? new Set(orders.map((o) => o.id)) : new Set())}
-                  className="h-4 w-4 rounded border-gray-300"
+                  className="h-4 w-4"
                 />
               </th>
-              <th className="px-5 py-3">Order</th>
-              <th className="px-5 py-3">Datum</th>
-              <th className="px-5 py-3">Kund</th>
-              <th className="px-5 py-3">Summa</th>
-              <th className="px-5 py-3">Betalstatus</th>
-              <th className="px-5 py-3">Leveransstatus</th>
-              <th className="px-5 py-3">Källa</th>
+              <th>{t(locale, "orders.col.order")}</th>
+              <th>{t(locale, "orders.col.date")}</th>
+              <th>{t(locale, "orders.col.customer")}</th>
+              {full && <th className="hidden xl:table-cell">Kanal</th>}
+              {full && <th className="text-right">Summa</th>}
+              {full && <th>Betalning</th>}
+              <th>{full ? "Leverans" : t(locale, "orders.col.status")}</th>
+              <th className="hidden lg:table-cell">{full ? "Artiklar" : t(locale, "orders.col.items")}</th>
+              {full && <th className="hidden xl:table-cell">Transportör</th>}
             </tr>
           </thead>
           <tbody>
             {orders.map((o) => {
               const financial = financialStatusLabel(o.financial_status, o.cancelled_at);
-              const fulfillment = fulfillmentStatusLabel(o.fulfillment_status);
+              const fulfillment = fulfillmentLabel(o.fulfillment_status, mode, locale);
+              const checked = selected.has(o.id);
               return (
-              <tr key={o.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
-                <td className="px-4 py-3">
-                  <input type="checkbox" checked={selected.has(o.id)} onChange={() => toggle(o.id)} className="h-4 w-4 rounded border-gray-300" />
-                </td>
-                <td className="px-5 py-3">
-                  <Link
-                    href={`/admin/orders/${o.id}${returnQuery ? `?from=${encodeURIComponent(returnQuery)}` : ""}`}
-                    prefetch={false}
-                    className="flex items-center gap-1.5 font-medium text-gray-900 hover:underline"
-                  >
-                    {o.order_number}
-                    {o.isTestOrder && <TestOrderBadge />}
-                  </Link>
-                </td>
-                <td className="px-5 py-3 text-gray-500">{formatDate(o.created_at)}</td>
-                <td className="px-5 py-3 text-gray-500">{o.customerName || o.email || "—"}</td>
-                <td className="px-5 py-3 text-gray-900">{formatMoney(o.total_price, o.currency_code)}</td>
-                <td className="px-5 py-3">
-                  <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_TONE_CLASSES[financial.tone]}`}>{financial.label}</span>
-                </td>
-                <td className="px-5 py-3">
-                  <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_TONE_CLASSES[fulfillment.tone]}`}>{fulfillment.label}</span>
-                </td>
-                <td className="px-5 py-3">
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                      o.source === "shopify" ? "bg-gray-100 text-gray-700" : o.source === "stripe" ? "bg-gray-900 text-white" : "text-gray-400"
-                    }`}
-                  >
-                    {PROVIDER_LABEL[o.source]}
-                  </span>
-                </td>
-              </tr>
+                <tr
+                  key={o.id}
+                  aria-selected={checked}
+                  onClick={(e) => {
+                    if (isInteractive(e.target)) return;
+                    if (e.metaKey || e.ctrlKey) window.open(href(o.id), "_blank");
+                    else router.push(href(o.id));
+                  }}
+                  className="cursor-pointer"
+                >
+                  <td>
+                    <input type="checkbox" aria-label={`Välj ${o.order_number}`} checked={checked} onChange={() => toggle(o.id)} className="h-4 w-4" />
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <Link href={href(o.id)} prefetch={false} className="inline-flex items-center gap-1.5 font-semibold text-gray-900 hover:underline">
+                      {o.order_number}
+                      {o.isTestOrder && <span className="adm-badge adm-badge-warning">Test</span>}
+                    </Link>
+                  </td>
+                  <td className="whitespace-nowrap text-gray-600">{formatWhen(o.created_at)}</td>
+                  <td className="max-w-[220px] truncate text-gray-900">{o.customerName || (full ? o.email : null) || <span className="text-gray-400">{full ? "Ingen kund" : "—"}</span>}</td>
+                  {full && <td className="hidden whitespace-nowrap text-gray-600 xl:table-cell">{PROVIDER_LABEL[o.source]}</td>}
+                  {full && <td className="whitespace-nowrap text-right tabular-nums text-gray-900">{formatMoney(o.total_price, o.currency_code)}</td>}
+                  {full && (
+                    <td className="whitespace-nowrap">
+                      <StatusBadge tone={financial.tone} label={financial.label} />
+                    </td>
+                  )}
+                  <td className="whitespace-nowrap">
+                    <StatusBadge tone={fulfillment.tone} label={fulfillment.label} />
+                  </td>
+                  <td className="hidden whitespace-nowrap text-gray-600 lg:table-cell">
+                    {o.itemCount ?? 0} {o.itemCount === 1 ? "artikel" : "artiklar"}
+                  </td>
+                  {full && <td className="hidden whitespace-nowrap text-gray-600 xl:table-cell">{o.carrier ?? "—"}</td>}
+                </tr>
               );
             })}
           </tbody>
         </table>
-
-        {orders.length === 0 && <p className="py-10 text-center text-sm text-gray-400">Inga ordrar hittades.</p>}
       </div>
-    </div>
+
+      {/* ---------------------------------------------------------------- bulk action bar */}
+      {selected.size > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:pl-[var(--adm-sidebar-w,15rem)]">
+          <div role="toolbar" aria-label="Massåtgärder" className="flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-xl bg-[#1a1a1a] p-2 pl-3 text-[13px] text-white shadow-2xl">
+            <span className="mr-auto font-medium">
+              {selected.size} {t(locale, "orders.selected")}
+            </span>
+            {!viewingHidden && (
+              <button type="button" onClick={bulkFulfill} disabled={isPending} className="adm-btn adm-btn-sm">
+                {isPending ? "…" : t(locale, "orders.bulkFulfill")}
+              </button>
+            )}
+            {full && (
+              <a href={`/api/admin/orders/export?ids=${Array.from(selected).join(",")}`} className="adm-btn adm-btn-sm">
+                Exportera
+              </a>
+            )}
+            {full &&
+              (viewingHidden ? (
+                <button type="button" onClick={bulkUnhide} disabled={isPending} className="adm-btn adm-btn-sm">
+                  {isPending ? "Återställer…" : "Återställ"}
+                </button>
+              ) : (
+                <button type="button" onClick={bulkHide} disabled={isPending} className="adm-btn adm-btn-sm text-[#c70a24]">
+                  Ta bort
+                </button>
+              ))}
+            <button type="button" onClick={clearSelection} aria-label={t(locale, "common.clearSelection")} title={t(locale, "common.clearSelection")} className="flex h-8 w-8 items-center justify-center rounded-md text-gray-300 hover:bg-white/10 hover:text-white">
+              <IconX size={18} />
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

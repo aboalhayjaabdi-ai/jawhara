@@ -91,7 +91,7 @@ function SortableSectionRow({
           <input type="checkbox" checked={section.visible} onChange={(e) => onToggleVisible(e.target.checked)} />
           Synlig
         </label>
-        <button type="button" onClick={onToggleOpen} className="text-xs font-medium text-gray-700 underline hover:text-gray-900">
+        <button type="button" onClick={onToggleOpen} className="adm-link text-[13px] font-medium">
           {isOpen ? "Stäng" : "Redigera"}
         </button>
         {!confirmDelete ? (
@@ -209,16 +209,16 @@ export function StorefrontEditor({ initialSections, meta }: { initialSections: S
     <div className="flex flex-1 gap-4 overflow-hidden">
       <div className="flex w-[420px] flex-shrink-0 flex-col overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
         <div className="flex items-center justify-between border-b border-gray-200 bg-white px-3 py-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+          <span className="adm-card-title">
             {currentMeta.hasUnpublishedChanges ? "Opublicerade ändringar" : "Inga opublicerade ändringar"} · v{currentMeta.currentVersion}
           </span>
           <div className="flex items-center gap-2">
             {currentMeta.hasUnpublishedChanges && (
-              <button type="button" onClick={handleDiscard} className="text-xs text-gray-500 underline hover:text-gray-900">
+              <button type="button" onClick={handleDiscard} className="adm-link text-xs">
                 Återställ utkast
               </button>
             )}
-            <button type="button" onClick={() => setShowPublish(true)} className="rounded-md bg-gray-900 px-3 py-1 text-xs font-medium text-white hover:bg-gray-800">
+            <button type="button" onClick={() => setShowPublish(true)} className="adm-btn-primary adm-btn-sm">
               Publicera
             </button>
           </div>
@@ -226,10 +226,10 @@ export function StorefrontEditor({ initialSections, meta }: { initialSections: S
 
         {showPublish && (
           <div className="border-b border-gray-200 bg-white p-3">
-            <label className="text-xs text-gray-500">Anteckning (valfri)</label>
-            <input value={publishNote} onChange={(e) => setPublishNote(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-2 py-1 text-sm" placeholder="Vad ändrades?" />
+            <label className="adm-label">Anteckning (valfri)</label>
+            <input value={publishNote} onChange={(e) => setPublishNote(e.target.value)} className="adm-input adm-input-sm mt-1 w-full px-2" placeholder="Vad ändrades?" />
             <div className="mt-2 flex gap-2">
-              <button type="button" onClick={handlePublish} disabled={isPending} className="rounded-md bg-gray-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50">
+              <button type="button" onClick={handlePublish} disabled={isPending} className="adm-btn-primary adm-btn-sm">
                 {isPending ? "Publicerar…" : "Bekräfta publicering"}
               </button>
               <button type="button" onClick={() => setShowPublish(false)} className="text-xs text-gray-500">

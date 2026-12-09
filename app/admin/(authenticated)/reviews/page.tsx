@@ -13,8 +13,8 @@ const PAGE_SIZE = 50;
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
-      <div className="text-xs uppercase tracking-wide text-gray-500">{label}</div>
+    <div className="adm-card p-4">
+      <div className="adm-card-title">{label}</div>
       <div className="mt-1 text-xl font-semibold text-gray-900">{value}</div>
     </div>
   );
@@ -60,8 +60,8 @@ export default async function AdminReviewsPage({ searchParams }: { searchParams:
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-gray-900">Recensioner</h1>
-        <Link href="/admin/reviews/new" className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800">
+        <h1 className="adm-page-title">Recensioner</h1>
+        <Link href="/admin/reviews/new" className="adm-btn-primary">
           Ny recension
         </Link>
       </div>
@@ -79,13 +79,13 @@ export default async function AdminReviewsPage({ searchParams }: { searchParams:
         <StatTile label="Verifierade köp" value={stats.verifiedPercent != null ? `${stats.verifiedPercent.toFixed(0)}%` : "—"} />
       </div>
 
-      <div className="mb-3 text-xs uppercase tracking-wide text-gray-500">{total} recensioner totalt</div>
+      <div className="mb-3 adm-card-title">{total} recensioner totalt</div>
 
       <ReviewsFilterBar />
       <ReviewsTable reviews={rows} />
 
       {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold uppercase tracking-wide">
+        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
           {page > 1 && (
             <Link href={`/admin/reviews?${new URLSearchParams({ ...Object.fromEntries(exportParams), page: String(page - 1) }).toString()}`} className="text-gray-500 hover:text-gray-900">
               Föregående

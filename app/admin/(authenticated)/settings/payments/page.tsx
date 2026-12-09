@@ -40,14 +40,14 @@ export default async function AdminPaymentsSettingsPage({ searchParams }: { sear
 
   return (
     <div className="max-w-3xl">
-      <Link href="/admin/settings" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+      <Link href="/admin/settings" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
         ← Inställningar
       </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold text-gray-900">Betalningar</h1>
+      <h1 className="mt-1 mb-5 adm-page-title">Betalningar</h1>
 
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Betalleverantör</div>
+        <div className="adm-card p-4 sm:p-5">
+          <div className="mb-2 adm-card-title">Betalleverantör</div>
           <div className="flex items-center gap-2 text-sm">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             <span className="font-medium text-gray-900">Shopify Checkout</span>
@@ -57,8 +57,8 @@ export default async function AdminPaymentsSettingsPage({ searchParams }: { sear
           </p>
         </div>
 
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Kassastatus</div>
+        <div className="adm-card p-4 sm:p-5">
+          <div className="mb-2 adm-card-title">Kassastatus</div>
           <div className="flex items-center gap-2 text-sm">
             <span className={`h-2 w-2 rounded-full ${checkoutEnabled ? "bg-emerald-500" : "bg-gray-300"}`} />
             <span className="font-medium text-gray-900">{checkoutEnabled ? "Aktiverad" : "Avaktiverad"}</span>
@@ -69,11 +69,11 @@ export default async function AdminPaymentsSettingsPage({ searchParams }: { sear
         </div>
       </div>
 
-      <div className="mb-3 text-xs uppercase tracking-wide text-gray-500">{total} betalningar totalt</div>
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="mb-3 adm-card-title">{total} betalningar totalt</div>
+      <div className="overflow-hidden adm-card">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
               <th className="px-4 py-3">Order</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Metod</th>
@@ -83,7 +83,7 @@ export default async function AdminPaymentsSettingsPage({ searchParams }: { sear
           </thead>
           <tbody>
             {(payments ?? []).map((p: any) => (
-              <tr key={p.id} className="border-b border-gray-100 last:border-0">
+              <tr key={p.id} className="">
                 <td className="px-4 py-3">
                   {p.orders ? (
                     <Link href={`/admin/orders/${p.orders.id}`} className="font-medium text-gray-900 underline">
@@ -105,11 +105,11 @@ export default async function AdminPaymentsSettingsPage({ searchParams }: { sear
             ))}
           </tbody>
         </table>
-        {(payments ?? []).length === 0 && <p className="py-10 text-center text-sm text-gray-400">Inga betalningar hittades.</p>}
+        {(payments ?? []).length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Inga betalningar hittades.</p>}
       </div>
 
       {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold uppercase tracking-wide">
+        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
           {page > 1 && (
             <Link href={`/admin/settings/payments?page=${page - 1}`} className="text-gray-500 hover:text-gray-900">
               Föregående

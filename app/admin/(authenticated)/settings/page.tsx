@@ -10,21 +10,21 @@ export default async function AdminSettingsPage() {
   return (
     <div className="max-w-xl">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Inställningar</h1>
+        <h1 className="adm-page-title">Inställningar</h1>
         <div className="flex flex-wrap gap-4 text-xs">
-          <Link href="/admin/settings/shipping" className="text-gray-500 underline hover:text-gray-900">
+          <Link href="/admin/settings/shipping" className="adm-link">
             Frakt
           </Link>
-          <Link href="/admin/settings/payments" className="text-gray-500 underline hover:text-gray-900">
+          <Link href="/admin/settings/payments" className="adm-link">
             Betalningar
           </Link>
-          <Link href="/admin/settings/marketing" className="text-gray-500 underline hover:text-gray-900">
+          <Link href="/admin/settings/marketing" className="adm-link">
             Marknadsföring
           </Link>
-          <Link href="/admin/settings/redirects" className="text-gray-500 underline hover:text-gray-900">
+          <Link href="/admin/settings/redirects" className="adm-link">
             Omdirigeringar
           </Link>
-          <Link href="/admin/audit-log" className="text-gray-500 underline hover:text-gray-900">
+          <Link href="/admin/audit-log" className="adm-link">
             Aktivitetslogg
           </Link>
         </div>

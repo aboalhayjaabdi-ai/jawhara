@@ -21,7 +21,7 @@ export function RestoreVersionButton({ version }: { version: number }) {
 
   if (!confirm) {
     return (
-      <button type="button" onClick={() => setConfirm(true)} className="text-xs font-medium text-gray-700 underline hover:text-gray-900">
+      <button type="button" onClick={() => setConfirm(true)} className="adm-link text-[13px] font-medium">
         Återställ till utkast…
       </button>
     );
@@ -34,7 +34,7 @@ export function RestoreVersionButton({ version }: { version: number }) {
       <button type="button" onClick={() => setConfirm(false)} className="text-xs text-gray-400">
         Avbryt
       </button>
-      {error && <span className="text-xs text-rose-600">{error}</span>}
+      {error && <span className="text-xs text-[#c70a24]">{error}</span>}
     </span>
   );
 }

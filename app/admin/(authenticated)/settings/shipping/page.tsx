@@ -9,12 +9,12 @@ export default async function AdminShippingSettingsPage() {
 
   return (
     <div className="max-w-2xl">
-      <Link href="/admin/settings" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+      <Link href="/admin/settings" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
         ← Inställningar
       </Link>
       <div className="mt-2 mb-1 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Frakt</h1>
-        <Link href="/admin/settings/carriers" className="text-xs text-gray-500 underline hover:text-gray-900">
+        <h1 className="adm-page-title">Frakt</h1>
+        <Link href="/admin/settings/carriers" className="adm-link text-xs">
           Transportörer →
         </Link>
       </div>

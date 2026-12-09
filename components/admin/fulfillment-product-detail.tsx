@@ -57,8 +57,8 @@ export function FulfillmentProductDetail({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-gray-200 bg-white p-5">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">{t(locale, "product.images")}</div>
+      <div className="adm-card p-4 sm:p-5">
+        <div className="mb-3 adm-card-title">{t(locale, "product.images")}</div>
         {images.length === 0 ? (
           <p className="text-sm text-gray-400">{t(locale, "product.noImages")}</p>
         ) : (
@@ -73,17 +73,17 @@ export function FulfillmentProductDetail({
       </div>
 
       {description && (
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">{t(locale, "product.description")}</div>
+        <div className="adm-card p-4 sm:p-5">
+          <div className="mb-3 adm-card-title">{t(locale, "product.description")}</div>
           <p className="whitespace-pre-line text-sm text-gray-700">{description}</p>
         </div>
       )}
 
-      <div className="rounded-lg border border-gray-200 bg-white">
-        <div className="border-b border-gray-200 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">{t(locale, "product.variants")}</div>
-        <table className="w-full text-sm">
+      <div className="adm-card">
+        <div className="adm-card-title border-b border-gray-100 px-4 py-3 sm:px-5">{t(locale, "product.variants")}</div>
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b border-gray-100 text-left text-xs font-medium text-gray-500">
               <th className="px-5 py-2">{t(locale, "product.col.option")}</th>
               <th className="px-5 py-2">{t(locale, "product.col.sku")}</th>
               <th className="px-5 py-2">{t(locale, "product.col.price")}</th>

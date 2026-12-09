@@ -15,10 +15,10 @@ export default async function EditContentPage({ params }: { params: Promise<{ id
 
   return (
     <div className="max-w-3xl">
-      <Link href="/admin/content" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+      <Link href="/admin/content" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
         ← Innehåll
       </Link>
-      <h1 className="mt-2 mb-1 text-2xl font-semibold text-gray-900">{p.title}</h1>
+      <h1 className="mt-1 mb-1 adm-page-title">{p.title}</h1>
       <p className="mb-6 text-xs text-gray-400">/pages/{p.handle}</p>
 
       {p.type === "html" && <HtmlPageForm id={p.id} handle={p.handle} initialTitle={p.title} initialBodyHtml={p.body_html ?? ""} />}

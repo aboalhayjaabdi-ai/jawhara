@@ -26,29 +26,29 @@ export function NewProductForm() {
   }
 
   return (
-    <div className="space-y-4 rounded-lg border border-gray-200 bg-white p-6">
+    <div className="space-y-4 adm-card p-4 sm:p-6">
       <div>
-        <label className="text-xs text-gray-500">Titel</label>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+        <label className="adm-label">Titel</label>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input mt-1 w-full" />
       </div>
       <div>
-        <label className="text-xs text-gray-500">URL-handle (valfritt, genereras annars automatiskt)</label>
-        <input value={handle} onChange={(e) => setHandle(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+        <label className="adm-label">URL-handle (valfritt, genereras annars automatiskt)</label>
+        <input value={handle} onChange={(e) => setHandle(e.target.value)} className="adm-input mt-1 w-full" />
       </div>
       <div>
-        <label className="text-xs text-gray-500">Status</label>
-        <select value={status} onChange={(e) => setStatus(e.target.value as any)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm">
+        <label className="adm-label">Status</label>
+        <select value={status} onChange={(e) => setStatus(e.target.value as any)} className="adm-input mt-1 w-full">
           <option value="draft">Utkast</option>
           <option value="active">Aktiv</option>
           <option value="archived">Arkiverad</option>
         </select>
       </div>
-      {error && <div className="text-sm text-rose-600">{error}</div>}
+      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
       <button
         type="button"
         onClick={submit}
         disabled={isPending}
-        className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+        className="adm-btn-primary"
       >
         {isPending ? "Skapar…" : "Skapa produkt"}
       </button>

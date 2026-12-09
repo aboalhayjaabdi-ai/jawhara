@@ -33,7 +33,7 @@ export default async function AdminProductDetailPage({ params, searchParams }: {
     if (isFulfillmentStaff) {
       return (
         <div className="max-w-6xl">
-          <Link href="/admin/products" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+          <Link href="/admin/products" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
             {t(locale, "product.back")}
           </Link>
           <p className="mt-4 text-sm text-gray-500">{t(locale, "product.notFound")}</p>
@@ -79,10 +79,10 @@ export default async function AdminProductDetailPage({ params, searchParams }: {
     return (
       <div className="max-w-6xl">
         <div className="mb-6">
-          <Link href="/admin/products" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+          <Link href="/admin/products" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
             {t(locale, "product.back")}
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-gray-900">{product.title}</h1>
+          <h1 className="mt-1 adm-page-title">{product.title}</h1>
         </div>
         <FulfillmentProductDetail
           images={images}
@@ -108,10 +108,10 @@ export default async function AdminProductDetailPage({ params, searchParams }: {
   return (
     <div className="max-w-6xl">
       <div className="mb-6">
-        <Link href="/admin/products" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+        <Link href="/admin/products" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
           ← Produkter
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-gray-900">{product.title}</h1>
+        <h1 className="mt-1 adm-page-title">{product.title}</h1>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">

@@ -16,16 +16,16 @@ export default async function AdminProductTemplatesPage() {
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-gray-900">Produktmallar</h1>
-        <Link href="/admin/product-templates/new" className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800">
+        <h1 className="adm-page-title">Produktmallar</h1>
+        <Link href="/admin/product-templates/new" className="adm-btn-primary">
           Ny mall
         </Link>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-hidden adm-card">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
               <th className="px-5 py-3">Namn</th>
               <th className="px-5 py-3">Nyckel</th>
               <th className="px-5 py-3">Används av</th>
@@ -33,7 +33,7 @@ export default async function AdminProductTemplatesPage() {
           </thead>
           <tbody>
             {(templates ?? []).map((t) => (
-              <tr key={t.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
+              <tr key={t.id} className="">
                 <td className="px-5 py-3">
                   <Link href={`/admin/product-templates/${t.id}`} className="font-medium text-gray-900 hover:underline">
                     {t.name}
@@ -45,7 +45,7 @@ export default async function AdminProductTemplatesPage() {
             ))}
           </tbody>
         </table>
-        {(templates ?? []).length === 0 && <p className="py-10 text-center text-sm text-gray-400">Inga mallar ännu.</p>}
+        {(templates ?? []).length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Inga mallar ännu.</p>}
       </div>
     </div>
   );

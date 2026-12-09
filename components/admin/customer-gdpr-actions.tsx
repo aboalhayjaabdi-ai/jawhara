@@ -41,7 +41,7 @@ export function CustomerGdprActions({ customerId, customerLabel, hasOrders }: { 
 
   return (
     <div className="rounded-lg border border-rose-200 bg-rose-50 p-5">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-rose-700">GDPR</div>
+      <div className="mb-2 text-xs font-semibold text-rose-700">GDPR</div>
       <p className="mb-3 text-xs text-rose-700">
         Exportera personuppgifter, anonymisera, eller radera kunden permanent. {hasOrders && "Kunden har orderhistorik som måste bevaras för bokföringsändamål -- radering är inte tillgänglig; använd Anonymisera."}
       </p>
@@ -62,7 +62,7 @@ export function CustomerGdprActions({ customerId, customerLabel, hasOrders }: { 
             Anonymisera…
           </button>
           {!hasOrders && (
-            <button type="button" onClick={() => setMode("delete")} className="text-xs font-medium text-rose-700 underline hover:text-rose-900">
+            <button type="button" onClick={() => setMode("delete")} className="text-[13px] font-medium text-[#c70a24] hover:underline">
               Radera permanent…
             </button>
           )}
@@ -74,7 +74,7 @@ export function CustomerGdprActions({ customerId, customerLabel, hasOrders }: { 
           <label className="text-xs text-rose-700">
             Skriv <strong>{customerLabel}</strong> för att bekräfta
           </label>
-          <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} className="w-full rounded-md border border-rose-300 px-3 py-2 text-sm" />
+          <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} className="adm-input w-full border-rose-300" />
           <div className="flex gap-2">
             <button
               type="button"

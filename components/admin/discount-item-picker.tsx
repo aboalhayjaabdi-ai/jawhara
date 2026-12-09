@@ -83,7 +83,7 @@ export function DiscountItemPicker({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Sök produkt att lägga till…"
-            className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+            className="adm-input w-full"
           />
           {loading && <div className="mt-1 text-xs text-gray-400">Söker…</div>}
           {results.length > 0 && (

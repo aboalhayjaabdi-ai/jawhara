@@ -56,15 +56,15 @@ export default async function InventoryHistoryPage({ searchParams }: { searchPar
 
   return (
     <div className="max-w-5xl">
-      <Link href="/admin/products/inventory" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+      <Link href="/admin/products/inventory" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
         ← Lågt lager
       </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold text-gray-900">Lagerhistorik</h1>
+      <h1 className="mt-1 mb-5 adm-page-title">Lagerhistorik</h1>
 
       <form className="mb-4 flex flex-wrap items-end gap-3 text-sm">
         <div>
-          <label className="block text-xs text-gray-500">Anledning</label>
-          <select name="reason" defaultValue={reason ?? ""} className="mt-1 rounded-md border border-gray-200 px-2 py-1.5 text-sm">
+          <label className="adm-label">Anledning</label>
+          <select name="reason" defaultValue={reason ?? ""} className="adm-input mt-1 px-2">
             <option value="">Alla</option>
             {Object.entries(REASON_LABEL).map(([key, label]) => (
               <option key={key} value={key}>
@@ -74,24 +74,24 @@ export default async function InventoryHistoryPage({ searchParams }: { searchPar
           </select>
         </div>
         <div>
-          <label className="block text-xs text-gray-500">Från</label>
-          <input type="date" name="from" defaultValue={from ?? ""} className="mt-1 rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
+          <label className="adm-label">Från</label>
+          <input type="date" name="from" defaultValue={from ?? ""} className="adm-input mt-1 px-2" />
         </div>
         <div>
-          <label className="block text-xs text-gray-500">Till</label>
-          <input type="date" name="to" defaultValue={to ?? ""} className="mt-1 rounded-md border border-gray-200 px-2 py-1.5 text-sm" />
+          <label className="adm-label">Till</label>
+          <input type="date" name="to" defaultValue={to ?? ""} className="adm-input mt-1 px-2" />
         </div>
-        <button type="submit" className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+        <button type="submit" className="adm-btn">
           Filtrera
         </button>
       </form>
 
-      <div className="mb-3 text-xs uppercase tracking-wide text-gray-500">{total} händelser</div>
+      <div className="mb-3 adm-card-title">{total} händelser</div>
 
-      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto adm-card">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-gray-200 text-left adm-card-title">
               <th className="p-3">Datum</th>
               <th className="p-3">Produkt</th>
               <th className="p-3">Variant</th>
@@ -107,7 +107,7 @@ export default async function InventoryHistoryPage({ searchParams }: { searchPar
               const variant = m.product_variants;
               const option = [variant?.option1, variant?.option2, variant?.option3].filter(Boolean).join(" / ");
               return (
-                <tr key={m.id} className="border-b border-gray-100">
+                <tr key={m.id} className="">
                   <td className="p-3 text-xs text-gray-500">{formatDate(m.created_at)}</td>
                   <td className="p-3">
                     {variant?.products?.handle ? (
@@ -139,7 +139,7 @@ export default async function InventoryHistoryPage({ searchParams }: { searchPar
       </div>
 
       {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold uppercase tracking-wide">
+        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
           {page > 1 && (
             <Link href={`/admin/products/inventory/history?${filterParams(page - 1)}`} className="text-gray-500 hover:text-gray-900">
               Föregående

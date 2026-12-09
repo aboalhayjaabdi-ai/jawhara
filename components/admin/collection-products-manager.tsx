@@ -84,15 +84,15 @@ export function CollectionProductsManager({ collectionId, initialMembers }: { co
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Produkter i kollektionen ({members.length})</div>
+    <div className="adm-card p-4 sm:p-5">
+      <div className="mb-3 adm-card-title">Produkter i kollektionen ({members.length})</div>
 
       <div className="relative mb-3">
         <input
           value={query}
           onChange={(e) => search(e.target.value)}
           placeholder="Sök och lägg till produkt…"
-          className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+          className="adm-input w-full"
         />
         {results.length > 0 && (
           <div className="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white shadow-lg">

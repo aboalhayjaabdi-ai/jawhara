@@ -30,16 +30,16 @@ export function HtmlPageForm({ id, handle, initialTitle, initialBodyHtml }: { id
   return (
     <div className="space-y-4">
       <div>
-        <label className="text-xs text-gray-500">Titel</label>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+        <label className="adm-label">Titel</label>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input mt-1 w-full" />
       </div>
       <div>
-        <label className="mb-1 block text-xs text-gray-500">Innehåll</label>
+        <label className="adm-label mb-1">Innehåll</label>
         <RichTextEditor value={bodyHtml} onChange={setBodyHtml} />
       </div>
-      {error && <div className="text-sm text-rose-600">{error}</div>}
-      {saved && <div className="text-sm text-emerald-600">Sparat.</div>}
-      <button type="button" onClick={handleSave} disabled={isPending} className="rounded-md bg-gray-900 px-4 py-2 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
+      {saved && <div className="text-[13px] text-[#0c5132]">Sparat.</div>}
+      <button type="button" onClick={handleSave} disabled={isPending} className="adm-btn-primary">
         {isPending ? "Sparar…" : "Spara"}
       </button>
     </div>

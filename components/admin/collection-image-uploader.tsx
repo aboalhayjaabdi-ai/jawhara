@@ -25,13 +25,13 @@ export function CollectionImageUploader({ collectionId, initialUrl }: { collecti
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Bild</div>
+    <div className="adm-card p-4 sm:p-5">
+      <div className="mb-3 adm-card-title">Bild</div>
       <div className="relative mb-3 aspect-[4/5] w-full overflow-hidden rounded bg-gray-100">
         {url && <Image src={url} alt="" fill className="object-cover" sizes="280px" />}
       </div>
       {error && <div className="mb-2 text-xs text-rose-600">{error}</div>}
-      <label className="block cursor-pointer rounded-md border border-gray-300 px-3 py-2 text-center text-xs font-medium text-gray-700 hover:bg-gray-50">
+      <label className="adm-btn block cursor-pointer text-center">
         {uploading ? "Laddar upp…" : "Ladda upp bild"}
         <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleUpload(e.target.files)} disabled={uploading} />
       </label>

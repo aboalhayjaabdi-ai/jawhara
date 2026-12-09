@@ -36,20 +36,20 @@ export async function VariantStockHistory({ variants }: { variants: { id: string
 
   if (!movements || movements.length === 0) {
     return (
-      <div className="rounded-lg border border-gray-200 bg-white p-5">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Lagerhistorik</div>
+      <div className="adm-card p-4 sm:p-5">
+        <div className="adm-card-title">Lagerhistorik</div>
         <p className="mt-2 text-sm text-gray-400">Ingen lagerhistorik ännu.</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white">
-      <div className="border-b border-gray-200 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Lagerhistorik</div>
+    <div className="adm-card">
+      <div className="adm-card-title border-b border-gray-100 px-4 py-3 sm:px-5">Lagerhistorik</div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b border-gray-100 text-left text-xs font-medium text-gray-500">
               <th className="px-4 py-2">Datum</th>
               <th className="px-2 py-2">Variant</th>
               <th className="px-2 py-2">Ändring</th>

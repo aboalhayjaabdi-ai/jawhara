@@ -29,11 +29,11 @@ export default async function DelaysPage() {
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">Inga ordrar att kolla just nu.</p>
+        <p className="adm-card p-4 sm:p-6 text-sm text-gray-600">Inga ordrar att kolla just nu.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+        <div className="overflow-x-auto adm-card">
+          <table className="adm-table">
+            <thead className="bg-gray-50 text-left adm-card-title">
               <tr>
                 <th className="px-3 py-2">Order</th>
                 <th className="px-3 py-2">Kund</th>
@@ -63,7 +63,7 @@ export default async function DelaysPage() {
                   </td>
                   <td className="px-3 py-2 text-right">
                     <form action={sendDelayNoticeAction.bind(null, r.orderId)}>
-                      <button type="submit" disabled={!r.email} className="rounded bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-700 disabled:opacity-40">
+                      <button type="submit" disabled={!r.email} className="adm-btn-primary">
                         Skicka förseningsmejl
                       </button>
                     </form>

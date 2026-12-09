@@ -58,8 +58,8 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-5">
-        <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-gray-500">
+      <div className="space-y-3 adm-card p-4 sm:p-5">
+        <div className="flex items-center justify-between adm-card-title">
           <span>Recension</span>
           <span className="text-gray-400">
             {initial.source === "judgeme" ? "Importerad från Judge.me" : initial.source === "storefront" ? "Inskickad av kund" : "Manuellt tillagd"} ·{" "}
@@ -69,8 +69,8 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs text-gray-500">Betyg</label>
-            <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm">
+            <label className="adm-label">Betyg</label>
+            <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="adm-input mt-1 w-full">
               {[5, 4, 3, 2, 1].map((n) => (
                 <option key={n} value={n}>
                   {n} stjärn{n === 1 ? "a" : "or"}
@@ -79,8 +79,8 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
             </select>
           </div>
           <div>
-            <label className="text-xs text-gray-500">Status</label>
-            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm">
+            <label className="adm-label">Status</label>
+            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="adm-input mt-1 w-full">
               <option value="pending">Väntar</option>
               <option value="approved">Godkänd</option>
               <option value="rejected">Avvisad</option>
@@ -89,16 +89,16 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
         </div>
 
         <div>
-          <label className="text-xs text-gray-500">Författare</label>
-          <input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Anonym" className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+          <label className="adm-label">Författare</label>
+          <input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Anonym" className="adm-input mt-1 w-full" />
         </div>
 
         <div>
-          <label className="text-xs text-gray-500">Text</label>
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+          <label className="adm-label">Text</label>
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="adm-input mt-1 w-full" />
         </div>
 
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900">
           <input type="checkbox" checked={verifiedBuyer} onChange={(e) => setVerifiedBuyer(e.target.checked)} />
           Verifierat köp
         </label>
@@ -111,14 +111,14 @@ export function ReviewForm({ reviewId, initial }: { reviewId: string; initial: R
         )}
       </div>
 
-      {message && <div className="text-sm text-emerald-600">{message}</div>}
-      {error && <div className="text-sm text-rose-600">{error}</div>}
+      {message && <div className="text-[13px] text-[#0c5132]">{message}</div>}
+      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
       <div className="flex items-center justify-between">
-        <button type="button" onClick={save} disabled={isPending} className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+        <button type="button" onClick={save} disabled={isPending} className="adm-btn-primary">
           {isPending ? "Sparar…" : "Spara"}
         </button>
         {!showDelete ? (
-          <button type="button" onClick={() => setShowDelete(true)} className="text-xs font-medium text-rose-700 underline hover:text-rose-900">
+          <button type="button" onClick={() => setShowDelete(true)} className="text-[13px] font-medium text-[#c70a24] hover:underline">
             Radera permanent…
           </button>
         ) : (

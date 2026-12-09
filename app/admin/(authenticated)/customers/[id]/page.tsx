@@ -80,33 +80,33 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
     <div className="max-w-6xl">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <Link href="/admin/customers" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+          <Link href="/admin/customers" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
             ← Kunder
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-gray-900">{name}</h1>
+          <h1 className="mt-1 adm-page-title">{name}</h1>
         </div>
         <div className="flex items-center gap-2">
           <span className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ${customer.source === "shopify" ? "bg-gray-100 text-gray-700" : "text-gray-400"}`}>
             {customer.source === "shopify" ? "Shopify" : "Manuell"}
           </span>
-          {customer.anonymized_at && <span className="rounded-md bg-amber-100 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700">Anonymiserad</span>}
+          {customer.anonymized_at && <span className="adm-badge adm-badge-warning">Anonymiserad</span>}
         </div>
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-lg border border-gray-200 bg-white p-4">
+        <div className="adm-card p-4">
           <div className="text-xs text-gray-500">Ordrar</div>
           <div className="mt-1 text-xl font-semibold text-gray-900">{stats.orderCount}</div>
         </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4">
+        <div className="adm-card p-4">
           <div className="text-xs text-gray-500">Totalt köpt</div>
           <div className="mt-1 text-xl font-semibold text-gray-900">{formatSek(stats.totalSpent)}</div>
         </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4">
+        <div className="adm-card p-4">
           <div className="text-xs text-gray-500">Genomsnittlig order</div>
           <div className="mt-1 text-xl font-semibold text-gray-900">{aov != null ? formatSek(aov) : "—"}</div>
         </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4">
+        <div className="adm-card p-4">
           <div className="text-xs text-gray-500">Senaste order</div>
           <div className="mt-1 text-xl font-semibold text-gray-900">{stats.lastOrderAt ? formatDate(stats.lastOrderAt) : "—"}</div>
         </div>
@@ -118,12 +118,12 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
           <CustomerNotesTags customerId={id} initialNote={customer.note} initialTags={customer.tags ?? []} />
           <CustomerAddressBook customerId={id} initialAddresses={addressRows} />
 
-          <div className="rounded-lg border border-gray-200 bg-white">
-            <div className="border-b border-gray-200 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Orderhistorik</div>
+          <div className="adm-card">
+            <div className="adm-card-title border-b border-gray-100 px-4 py-3 sm:px-5">Orderhistorik</div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="adm-table">
                 <thead>
-                  <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400">
+                  <tr className="border-b border-gray-100 text-left text-xs font-medium text-gray-500">
                     <th className="px-5 py-2">Order</th>
                     <th className="px-5 py-2">Datum</th>
                     <th className="px-5 py-2">Status</th>

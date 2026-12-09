@@ -93,7 +93,7 @@ export function CustomersCsvImportWizard() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
+      <div className="adm-card p-4 sm:p-6">
         <p className="mb-4 text-sm text-gray-600">
           Ladda upp en CSV-fil i samma format som exporten (<Link href="/admin/customers" className="underline">Kunder → Exportera CSV</Link>).
           Kunder matchas på <strong>e-post</strong> (skiftlägesokänsligt) -- en befintlig e-post uppdateras, annars skapas en ny kund. En rad utan
@@ -114,7 +114,7 @@ export function CustomersCsvImportWizard() {
           type="button"
           onClick={runPreview}
           disabled={!csvText || loading !== null}
-          className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+          className="adm-btn-primary mt-4"
         >
           {loading === "preview" ? "Förhandsgranskar…" : "Förhandsgranska"}
         </button>
@@ -134,21 +134,21 @@ export function CustomersCsvImportWizard() {
       )}
 
       {preview && (
-        <div className="rounded-lg border border-gray-200 bg-white">
+        <div className="adm-card">
           <div className="flex items-center justify-between border-b border-gray-200 p-4">
             <div className="text-sm font-medium text-gray-900">{preview.length} kunder i filen -- {selected.size} markerade för import</div>
             <button
               type="button"
               onClick={runCommit}
               disabled={selected.size === 0 || loading !== null}
-              className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+              className="adm-btn-primary"
             >
               {loading === "commit" ? "Importerar…" : `Importera ${selected.size} markerade`}
             </button>
           </div>
-          <table className="w-full text-sm">
+          <table className="adm-table">
             <thead>
-              <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
+              <tr className="border-b border-gray-200 text-left adm-card-title">
                 <th className="p-3"></th>
                 <th className="p-3">E-post</th>
                 <th className="p-3">Namn</th>
@@ -181,13 +181,13 @@ export function CustomersCsvImportWizard() {
       )}
 
       {results && (
-        <div className="rounded-lg border border-gray-200 bg-white">
+        <div className="adm-card">
           <div className="border-b border-gray-200 p-4 text-sm font-medium text-gray-900">
             Import klar -- {results.filter((r) => r.ok).length} av {results.length} lyckades
           </div>
-          <table className="w-full text-sm">
+          <table className="adm-table">
             <thead>
-              <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
+              <tr className="border-b border-gray-200 text-left adm-card-title">
                 <th className="p-3">E-post</th>
                 <th className="p-3">Resultat</th>
                 <th className="p-3">Åtgärd</th>
@@ -195,7 +195,7 @@ export function CustomersCsvImportWizard() {
             </thead>
             <tbody>
               {results.map((r) => (
-                <tr key={r.rowNumber} className="border-b border-gray-100">
+                <tr key={r.rowNumber} className="">
                   <td className="p-3 font-mono text-xs text-gray-600">
                     {r.customerId ? (
                       <Link href={`/admin/customers/${r.customerId}`} className="underline">

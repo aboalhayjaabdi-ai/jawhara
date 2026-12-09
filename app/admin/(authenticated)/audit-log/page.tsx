@@ -27,20 +27,20 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Aktivitetslogg</h1>
-        <Link href="/admin/settings" className="text-xs text-gray-500 underline hover:text-gray-900">
+        <h1 className="adm-page-title">Aktivitetslogg</h1>
+        <Link href="/admin/settings" className="adm-link text-xs">
           ← Inställningar
         </Link>
       </div>
       <p className="mb-6 text-xs text-gray-500">Varje administratörsåtgärd i Jawhara Admin, oavsett modul -- källan är audit_log, skriven av varje muterande åtgärd.</p>
 
-      <div className="mb-3 text-xs uppercase tracking-wide text-gray-500">{total} händelser totalt</div>
+      <div className="mb-3 adm-card-title">{total} händelser totalt</div>
       <AuditLogFilterBar />
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-hidden adm-card">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
               <th className="px-4 py-3">Datum</th>
               <th className="px-4 py-3">Administratör</th>
               <th className="px-4 py-3">Åtgärd</th>
@@ -50,7 +50,7 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-b border-gray-100 last:border-0">
+              <tr key={r.id} className="">
                 <td className="whitespace-nowrap px-4 py-3 text-gray-500">{formatDate(r.createdAt)}</td>
                 <td className="px-4 py-3 text-gray-700">{r.actorEmail ?? "—"}</td>
                 <td className="px-4 py-3 font-mono text-xs text-gray-900">{r.action}</td>
@@ -62,11 +62,11 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
             ))}
           </tbody>
         </table>
-        {rows.length === 0 && <p className="py-10 text-center text-sm text-gray-400">Inga händelser hittades.</p>}
+        {rows.length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Inga händelser hittades.</p>}
       </div>
 
       {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold uppercase tracking-wide">
+        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
           {page > 1 && (
             <Link href={`/admin/audit-log?${new URLSearchParams({ ...Object.fromEntries(exportParams), page: String(page - 1) }).toString()}`} className="text-gray-500 hover:text-gray-900">
               Föregående

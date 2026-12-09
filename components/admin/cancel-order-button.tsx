@@ -1,14 +1,25 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { cancelOrder } from "@/app/admin/(authenticated)/orders/[id]/actions/cancellation";
+import { Dialog } from "./dialog";
+import { toast } from "./confirm-dialog";
 
-export function CancelOrderButton({ orderId }: { orderId: string }) {
+export function CancelOrderButton({ orderId, className = "adm-btn text-[#c70a24]" }: { orderId: string; className?: string }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function close() {
+    if (isPending) return;
+    setOpen(false);
+    setError(null);
+    setNeedsConfirmation(false);
+  }
 
   function submit(force: boolean) {
     setError(null);
@@ -16,6 +27,8 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
       const result = await cancelOrder(orderId, reason, force);
       if (result.ok) {
         setOpen(false);
+        toast("Ordern är avbruten");
+        router.refresh();
       } else if (result.needsConfirmation) {
         setNeedsConfirmation(true);
         setError(result.error);
@@ -25,48 +38,37 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
     });
   }
 
-  if (!open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-rose-600 underline hover:text-rose-700">
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={className}>
         Avbryt order
       </button>
-    );
-  }
-
-  return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Avbryt order</div>
-      <input
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder="Anledning (valfritt)"
-        className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
-      />
-      {error && <div className="mt-2 text-sm text-rose-600">{error}</div>}
-      <div className="mt-3 flex gap-2">
-        {!needsConfirmation ? (
-          <button
-            type="button"
-            onClick={() => submit(false)}
-            disabled={isPending}
-            className="rounded-md bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
-          >
-            {isPending ? "Avbryter…" : "Avbryt order"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => submit(true)}
-            disabled={isPending}
-            className="rounded-md bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
-          >
-            {isPending ? "Avbryter…" : "Avbryt trots leverans"}
-          </button>
+      <Dialog
+        open={open}
+        onClose={close}
+        title="Avbryt order"
+        footer={
+          <>
+            <button type="button" onClick={close} disabled={isPending} className="adm-btn">
+              Behåll ordern
+            </button>
+            <button type="button" onClick={() => submit(needsConfirmation)} disabled={isPending} className="adm-btn-critical">
+              {isPending ? "Avbryter…" : needsConfirmation ? "Avbryt trots leverans" : "Avbryt order"}
+            </button>
+          </>
+        }
+      >
+        <p className="mb-3">Ordern markeras som avbruten. Återbetalning görs separat.</p>
+        <label className="adm-label" htmlFor={`cancel-reason-${orderId}`}>
+          Anledning (valfritt)
+        </label>
+        <input id={`cancel-reason-${orderId}`} value={reason} onChange={(e) => setReason(e.target.value)} className="adm-input w-full" />
+        {error && (
+          <div role="alert" className="mt-3 rounded-lg bg-[#fee9e8] px-3 py-2 text-[13px] text-[#8e0b21]">
+            {error}
+          </div>
         )}
-        <button type="button" onClick={() => setOpen(false)} className="rounded-md px-4 py-2 text-sm text-gray-500 hover:text-gray-900">
-          Stäng
-        </button>
-      </div>
-    </div>
+      </Dialog>
+    </>
   );
 }

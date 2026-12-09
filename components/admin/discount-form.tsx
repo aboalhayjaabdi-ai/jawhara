@@ -125,23 +125,23 @@ export function DiscountForm({ discountId, initial, allCollections }: { discount
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-5">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Grundinformation</div>
+      <div className="space-y-3 adm-card p-4 sm:p-5">
+        <div className="adm-card-title">Grundinformation</div>
         <div>
-          <label className="text-xs text-gray-500">Titel</label>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+          <label className="adm-label">Titel</label>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input mt-1 w-full" />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs text-gray-500">Typ</label>
-            <select value={kind} onChange={(e) => setKind(e.target.value as "automatic" | "code")} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm">
+            <label className="adm-label">Typ</label>
+            <select value={kind} onChange={(e) => setKind(e.target.value as "automatic" | "code")} className="adm-input mt-1 w-full">
               <option value="automatic">Automatisk</option>
               <option value="code">Kod</option>
             </select>
           </div>
           <div>
-            <label className="text-xs text-gray-500">Status</label>
-            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm">
+            <label className="adm-label">Status</label>
+            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="adm-input mt-1 w-full">
               <option value="draft">Utkast</option>
               <option value="scheduled">Schemalagd</option>
               <option value="active">Aktiv</option>
@@ -151,14 +151,14 @@ export function DiscountForm({ discountId, initial, allCollections }: { discount
         </div>
         {kind === "code" && (
           <div>
-            <label className="text-xs text-gray-500">Kod</label>
-            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm font-mono" />
+            <label className="adm-label">Kod</label>
+            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="adm-input mt-1 w-full font-mono" />
           </div>
         )}
       </div>
 
-      <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-5">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Rabattform</div>
+      <div className="space-y-3 adm-card p-4 sm:p-5">
+        <div className="adm-card-title">Rabattform</div>
         <div className="flex gap-4 text-sm">
           <label className="flex items-center gap-1.5">
             <input type="radio" checked={shape === "order_percentage"} onChange={() => setShape("order_percentage")} />
@@ -172,8 +172,8 @@ export function DiscountForm({ discountId, initial, allCollections }: { discount
 
         {shape === "order_percentage" && (
           <div>
-            <label className="text-xs text-gray-500">Procent av ordersumman</label>
-            <input type="number" min={1} max={100} value={getPercentage} onChange={(e) => setGetPercentage(Number(e.target.value))} className="mt-1 w-24 rounded-md border border-gray-200 px-3 py-2 text-sm" />
+            <label className="adm-label">Procent av ordersumman</label>
+            <input type="number" min={1} max={100} value={getPercentage} onChange={(e) => setGetPercentage(Number(e.target.value))} className="adm-input mt-1 w-24" />
           </div>
         )}
 
@@ -182,9 +182,9 @@ export function DiscountForm({ discountId, initial, allCollections }: { discount
             <div className="rounded-md border border-gray-100 bg-gray-50 p-3">
               <div className="mb-2 text-xs font-semibold text-gray-600">Köp-villkor</div>
               <div className="mb-2 flex items-center gap-3">
-                <label className="text-xs text-gray-500">Antal att köpa</label>
-                <input type="number" min={1} value={buyQuantity} onChange={(e) => setBuyQuantity(Number(e.target.value))} className="w-20 rounded-md border border-gray-200 px-2 py-1 text-sm" />
-                <select value={buyItemType} onChange={(e) => setBuyItemType(e.target.value as typeof buyItemType)} className="rounded-md border border-gray-200 px-2 py-1 text-sm">
+                <label className="adm-label">Antal att köpa</label>
+                <input type="number" min={1} value={buyQuantity} onChange={(e) => setBuyQuantity(Number(e.target.value))} className="adm-input adm-input-sm w-20 px-2" />
+                <select value={buyItemType} onChange={(e) => setBuyItemType(e.target.value as typeof buyItemType)} className="adm-input adm-input-sm px-2">
                   <option value="all">Alla produkter</option>
                   <option value="product">Specifika produkter</option>
                   <option value="collection">Specifika kollektioner</option>
@@ -196,9 +196,9 @@ export function DiscountForm({ discountId, initial, allCollections }: { discount
             <div className="rounded-md border border-gray-100 bg-gray-50 p-3">
               <div className="mb-2 text-xs font-semibold text-gray-600">Få-villkor</div>
               <div className="mb-2 flex items-center gap-3">
-                <label className="text-xs text-gray-500">Antal gratis/rabatterade</label>
-                <input type="number" min={1} value={getQuantity} onChange={(e) => setGetQuantity(Number(e.target.value))} className="w-20 rounded-md border border-gray-200 px-2 py-1 text-sm" />
-                <select value={getItemType} onChange={(e) => setGetItemType(e.target.value as typeof getItemType)} className="rounded-md border border-gray-200 px-2 py-1 text-sm">
+                <label className="adm-label">Antal gratis/rabatterade</label>
+                <input type="number" min={1} value={getQuantity} onChange={(e) => setGetQuantity(Number(e.target.value))} className="adm-input adm-input-sm w-20 px-2" />
+                <select value={getItemType} onChange={(e) => setGetItemType(e.target.value as typeof getItemType)} className="adm-input adm-input-sm px-2">
                   <option value="all">Alla produkter</option>
                   <option value="product">Specifika produkter</option>
                   <option value="collection">Specifika kollektioner</option>
@@ -206,38 +206,38 @@ export function DiscountForm({ discountId, initial, allCollections }: { discount
               </div>
               <DiscountItemPicker itemType={getItemType} selected={getItems} onChange={setGetItems} allCollections={allCollections} />
               <div className="mt-2 flex items-center gap-2">
-                <label className="text-xs text-gray-500">Procent rabatt på dessa</label>
-                <input type="number" min={1} max={100} value={getPercentage} onChange={(e) => setGetPercentage(Number(e.target.value))} className="w-20 rounded-md border border-gray-200 px-2 py-1 text-sm" />
+                <label className="adm-label">Procent rabatt på dessa</label>
+                <input type="number" min={1} max={100} value={getPercentage} onChange={(e) => setGetPercentage(Number(e.target.value))} className="adm-input adm-input-sm w-20 px-2" />
               </div>
             </div>
 
             <div>
-              <label className="text-xs text-gray-500">Max antal tillämpningar per order (lämna tomt för obegränsat)</label>
+              <label className="adm-label">Max antal tillämpningar per order (lämna tomt för obegränsat)</label>
               <input
                 type="number"
                 min={1}
                 value={usesPerOrderLimit}
                 onChange={(e) => setUsesPerOrderLimit(e.target.value)}
-                className="mt-1 w-24 rounded-md border border-gray-200 px-3 py-2 text-sm"
+                className="adm-input mt-1 w-24"
               />
             </div>
           </div>
         )}
       </div>
 
-      <div className="space-y-2 rounded-lg border border-gray-200 bg-white p-5">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Kombinationer</div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={combinesWithOrder} onChange={(e) => setCombinesWithOrder(e.target.checked)} /> Kan kombineras med andra ordernivå-rabatter</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={combinesWithProduct} onChange={(e) => setCombinesWithProduct(e.target.checked)} /> Kan kombineras med andra produktrabatter</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={combinesWithShipping} onChange={(e) => setCombinesWithShipping(e.target.checked)} /> Kan kombineras med fraktrabatter</label>
+      <div className="space-y-2 adm-card p-4 sm:p-5">
+        <div className="adm-card-title">Kombinationer</div>
+        <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900"><input type="checkbox" checked={combinesWithOrder} onChange={(e) => setCombinesWithOrder(e.target.checked)} /> Kan kombineras med andra ordernivå-rabatter</label>
+        <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900"><input type="checkbox" checked={combinesWithProduct} onChange={(e) => setCombinesWithProduct(e.target.checked)} /> Kan kombineras med andra produktrabatter</label>
+        <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-[13px] text-gray-900"><input type="checkbox" checked={combinesWithShipping} onChange={(e) => setCombinesWithShipping(e.target.checked)} /> Kan kombineras med fraktrabatter</label>
       </div>
 
-      <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-5">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Användningsgränser</div>
+      <div className="space-y-3 adm-card p-4 sm:p-5">
+        <div className="adm-card-title">Användningsgränser</div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs text-gray-500">Max totalt antal användningar</label>
-            <input type="number" min={1} value={usageLimit} onChange={(e) => setUsageLimit(e.target.value)} placeholder="Obegränsat" className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+            <label className="adm-label">Max totalt antal användningar</label>
+            <input type="number" min={1} value={usageLimit} onChange={(e) => setUsageLimit(e.target.value)} placeholder="Obegränsat" className="adm-input mt-1 w-full" />
           </div>
           <label className="mt-6 flex items-center gap-2 text-sm">
             <input type="checkbox" checked={appliesOncePerCustomer} onChange={(e) => setAppliesOncePerCustomer(e.target.checked)} /> Endast en gång per kund
@@ -245,39 +245,39 @@ export function DiscountForm({ discountId, initial, allCollections }: { discount
         </div>
       </div>
 
-      <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-5">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Schemaläggning</div>
+      <div className="space-y-3 adm-card p-4 sm:p-5">
+        <div className="adm-card-title">Schemaläggning</div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs text-gray-500">Startar</label>
-            <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+            <label className="adm-label">Startar</label>
+            <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="adm-input mt-1 w-full" />
           </div>
           <div>
-            <label className="text-xs text-gray-500">Slutar (valfritt)</label>
-            <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+            <label className="adm-label">Slutar (valfritt)</label>
+            <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="adm-input mt-1 w-full" />
           </div>
         </div>
         <p className="text-xs text-gray-400">Status sätts automatiskt mellan "Schemalagd" → "Aktiv" → "Utgången" baserat på dessa datum (kontrolleras varje gång rabattlistan laddas).</p>
       </div>
 
-      {message && <div className="text-sm text-emerald-600">{message}</div>}
-      {error && <div className="text-sm text-rose-600">{error}</div>}
+      {message && <div className="text-[13px] text-[#0c5132]">{message}</div>}
+      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <button type="button" onClick={save} disabled={isPending} className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+          <button type="button" onClick={save} disabled={isPending} className="adm-btn-primary">
             {isPending ? "Sparar…" : "Spara"}
           </button>
           <button
             type="button"
             onClick={syncNow}
             disabled={isPending}
-            className="rounded-md border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            className="adm-btn"
           >
             Synka till Shopify nu
           </button>
         </div>
         {!showDelete ? (
-          <button type="button" onClick={() => setShowDelete(true)} className="text-xs font-medium text-rose-700 underline hover:text-rose-900">
+          <button type="button" onClick={() => setShowDelete(true)} className="text-[13px] font-medium text-[#c70a24] hover:underline">
             Radera permanent…
           </button>
         ) : (
@@ -286,7 +286,7 @@ export function DiscountForm({ discountId, initial, allCollections }: { discount
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
               placeholder={`Skriv "${title}" för att bekräfta`}
-              className="rounded-md border border-rose-300 px-3 py-1.5 text-sm"
+              className="adm-input border-rose-300"
             />
             <button type="button" onClick={confirmDelete} disabled={isPending || deleteConfirmText !== title} className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
               Radera permanent

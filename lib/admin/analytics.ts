@@ -1,3 +1,4 @@
+import { applyToFulfillFilter } from "./orders-filters";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 
 export type DashboardRange = "today" | "yesterday" | "7d" | "30d" | "month" | "custom";
@@ -208,12 +209,9 @@ export async function getDashboardTasks(): Promise<DashboardTasks> {
   const LOW_STOCK_THRESHOLD = 5;
 
   const [{ count: unfulfilledCount }, { rows: lowStock, count: lowStockCount }] = await Promise.all([
-    supabase
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .is("cancelled_at", null)
-      .is("hidden_at", null)
-      .or("fulfillment_status.is.null,fulfillment_status.eq.unfulfilled,fulfillment_status.eq.partial"),
+    // Previously matched lowercase "unfulfilled"/"partial", values the data never holds (it is
+    // stored uppercase), so the tile only ever counted Stripe orders with a null status.
+    applyToFulfillFilter(supabase.from("orders").select("id", { count: "exact", head: true })),
     getLowStockVariants(LOW_STOCK_THRESHOLD, 6, 0),
   ]);
 

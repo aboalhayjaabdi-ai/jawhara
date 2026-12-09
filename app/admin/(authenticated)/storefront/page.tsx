@@ -11,7 +11,7 @@ export default async function AdminStorefrontPage() {
     <div className="flex h-[calc(100vh-4rem)] flex-col">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Webbutik — startsida</h1>
+          <h1 className="adm-page-title">Webbutik — startsida</h1>
           <p className="text-xs text-gray-500">
             Redigera, förhandsgranska och publicera startsidans sektioner.{" "}
             <Link href="/admin/storefront/history" className="underline hover:text-gray-900">

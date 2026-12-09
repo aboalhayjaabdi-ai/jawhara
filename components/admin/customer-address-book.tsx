@@ -65,7 +65,7 @@ function AddressForm({ initial, onSave, onCancel, isPending }: { initial: Addres
         Standardadress
       </label>
       <div className="flex gap-2">
-        <button type="button" onClick={() => onSave(form)} disabled={isPending} className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+        <button type="button" onClick={() => onSave(form)} disabled={isPending} className="adm-btn-primary">
           Spara
         </button>
         <button type="button" onClick={onCancel} className="text-xs text-gray-500 hover:text-gray-900">
@@ -125,11 +125,11 @@ export function CustomerAddressBook({ customerId, initialAddresses }: { customer
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
+    <div className="adm-card p-4 sm:p-5">
       <div className="mb-3 flex items-center justify-between">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Adresser</div>
+        <div className="adm-card-title">Adresser</div>
         {!adding && (
-          <button type="button" onClick={() => setAdding(true)} className="text-xs font-medium text-gray-700 underline hover:text-gray-900">
+          <button type="button" onClick={() => setAdding(true)} className="adm-link text-[13px] font-medium">
             + Lägg till adress
           </button>
         )}
@@ -147,7 +147,7 @@ export function CustomerAddressBook({ customerId, initialAddresses }: { customer
                 <div>
                   <div className="font-medium text-gray-900">
                     {[a.firstName, a.lastName].filter(Boolean).join(" ") || "—"}
-                    {a.isDefault && <span className="ml-2 rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-gray-600">Standard</span>}
+                    {a.isDefault && <span className="adm-badge ml-2">Standard</span>}
                   </div>
                   {a.company && <div className="text-gray-500">{a.company}</div>}
                   <div className="text-gray-500">{a.address1}</div>
@@ -161,11 +161,11 @@ export function CustomerAddressBook({ customerId, initialAddresses }: { customer
                   {a.phone && <div className="text-gray-500">{a.phone}</div>}
                 </div>
                 <div className="flex flex-col items-end gap-1 text-xs">
-                  <button type="button" onClick={() => setEditingId(a.id)} className="text-gray-500 underline hover:text-gray-900">
+                  <button type="button" onClick={() => setEditingId(a.id)} className="adm-link">
                     Redigera
                   </button>
                   {!a.isDefault && (
-                    <button type="button" onClick={() => makeDefault(a.id)} className="text-gray-500 underline hover:text-gray-900">
+                    <button type="button" onClick={() => makeDefault(a.id)} className="adm-link">
                       Gör till standard
                     </button>
                   )}

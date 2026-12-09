@@ -87,7 +87,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
     return (
       <div>
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold text-gray-900">{t(locale, "products.title")}</h1>
+          <h1 className="adm-page-title">{t(locale, "products.title")}</h1>
         </div>
 
         <p className="mb-4 text-xs text-gray-400">{t(locale, "common.viewOnlyNotice")}</p>
@@ -98,9 +98,9 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
             name="q"
             defaultValue={filters.q ?? ""}
             placeholder={t(locale, "products.searchPlaceholder")}
-            className="min-w-[220px] flex-1 rounded-md border border-gray-200 px-3 py-2 text-sm"
+            className="adm-input min-w-[220px] flex-1"
           />
-          <button type="submit" className="rounded-md bg-gray-900 px-4 py-2 text-xs font-medium text-white hover:bg-gray-800">
+          <button type="submit" className="adm-btn-primary">
             {t(locale, "common.search")}
           </button>
         </form>
@@ -108,7 +108,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
         <FulfillmentProductsTable products={fulfillmentRows} locale={locale} />
 
         {(page > 1 || hasNextPage) && (
-          <div className="mt-6 flex justify-center gap-6 text-xs font-semibold uppercase tracking-wide">
+          <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
             {page > 1 && (
               <Link href={`/admin/products?${new URLSearchParams({ ...Object.fromEntries(exportParams), page: String(page - 1) }).toString()}`} className="text-gray-500 hover:text-gray-900">
                 ←
@@ -128,30 +128,30 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-gray-900">Produkter</h1>
+        <h1 className="adm-page-title">Produkter</h1>
         <div className="flex items-center gap-3">
           <a
             href={`/api/admin/products/export?${exportParams.toString()}`}
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            className="adm-btn"
           >
             Exportera CSV
           </a>
-          <Link href="/admin/products/import" className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+          <Link href="/admin/products/import" className="adm-btn">
             Importera CSV
           </Link>
-          <Link href="/admin/products/new" className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800">
+          <Link href="/admin/products/new" className="adm-btn-primary">
             Ny produkt
           </Link>
         </div>
       </div>
 
-      <div className="mb-3 text-xs uppercase tracking-wide text-gray-500">{total} produkter totalt</div>
+      <div className="mb-3 adm-card-title">{total} produkter totalt</div>
 
       <ProductsFilterBar collections={collections ?? []} />
       <ProductsTable products={rows} collections={collections ?? []} />
 
       {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold uppercase tracking-wide">
+        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
           {page > 1 && (
             <Link href={`/admin/products?${new URLSearchParams({ ...Object.fromEntries(exportParams), page: String(page - 1) }).toString()}`} className="text-gray-500 hover:text-gray-900">
               Föregående

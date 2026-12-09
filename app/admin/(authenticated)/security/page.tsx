@@ -89,15 +89,15 @@ export default function AdminSecurityPage() {
 
   return (
     <div className="max-w-xl">
-      <h1 className="mb-1 text-2xl font-semibold text-gray-900">Säkerhet</h1>
+      <h1 className="mb-1 adm-page-title">Säkerhet</h1>
       <p className="mb-6 text-xs text-gray-500">Hantera tvåfaktorsautentisering (TOTP) för ditt eget konto.</p>
 
       {loading ? (
         <p className="text-sm text-gray-400">Laddar…</p>
       ) : (
         <div className="space-y-4">
-          <div className="rounded-lg border border-gray-200 bg-white p-5">
-            <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Tvåfaktorsautentisering</div>
+          <div className="adm-card p-4 sm:p-5">
+            <div className="mb-3 adm-card-title">Tvåfaktorsautentisering</div>
 
             {factors.filter((f) => f.status === "verified").map((f) => (
               <div key={f.id} className="mb-2 flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm">
@@ -114,7 +114,7 @@ export default function AdminSecurityPage() {
                   Lägg till ett extra säkerhetslager: efter ditt lösenord krävs även en 6-siffrig kod från en autentiseringsapp
                   (t.ex. Google Authenticator, 1Password eller Authy) för att logga in.
                 </p>
-                <button type="button" onClick={startEnroll} className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800">
+                <button type="button" onClick={startEnroll} className="adm-btn-primary">
                   Aktivera tvåfaktorsautentisering
                 </button>
               </>
@@ -128,18 +128,18 @@ export default function AdminSecurityPage() {
                   <div className="rounded-md bg-gray-50 p-2 text-center font-mono text-xs text-gray-600 select-all">{secret}</div>
                 )}
                 <div>
-                  <label className="text-xs text-gray-500">Ange den 6-siffriga koden från appen för att bekräfta</label>
+                  <label className="adm-label">Ange den 6-siffriga koden från appen för att bekräfta</label>
                   <input
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     maxLength={6}
                     inputMode="numeric"
-                    className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+                    className="adm-input mt-1 w-full"
                     placeholder="123456"
                   />
                 </div>
                 <div className="flex gap-2">
-                  <button type="button" onClick={confirmEnroll} disabled={code.length !== 6} className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+                  <button type="button" onClick={confirmEnroll} disabled={code.length !== 6} className="adm-btn-primary">
                     Bekräfta
                   </button>
                   <button type="button" onClick={cancelEnroll} className="text-xs text-gray-500">

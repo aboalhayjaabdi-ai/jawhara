@@ -21,11 +21,11 @@ function SortableItemRow({ item, onEdit, onDelete }: { item: MenuItem; onEdit: (
         <div className="text-sm text-gray-900">{item.title}</div>
         <div className="truncate text-xs text-gray-400">{item.href}</div>
       </div>
-      <button type="button" onClick={onEdit} className="text-xs font-medium text-gray-700 underline hover:text-gray-900">
+      <button type="button" onClick={onEdit} className="adm-link text-[13px] font-medium">
         Redigera
       </button>
       {!confirmDelete ? (
-        <button type="button" onClick={() => setConfirmDelete(true)} className="text-xs text-rose-600">
+        <button type="button" onClick={() => setConfirmDelete(true)} className="text-xs text-[#c70a24]">
           Ta bort
         </button>
       ) : (
@@ -121,10 +121,10 @@ export function MenuItemList({ menu }: { menu: Menu }) {
             {items.map((item) =>
               editingId === item.id ? (
                 <div key={item.id} className="rounded-md border border-gray-300 bg-white p-2">
-                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Titel" className="mb-1 w-full rounded-md border border-gray-200 px-2 py-1 text-sm" />
-                  <input value={editHref} onChange={(e) => setEditHref(e.target.value)} placeholder="Länk" className="mb-1 w-full rounded-md border border-gray-200 px-2 py-1 text-sm" />
+                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Titel" className="adm-input adm-input-sm mb-1 w-full px-2" />
+                  <input value={editHref} onChange={(e) => setEditHref(e.target.value)} placeholder="Länk" className="adm-input adm-input-sm mb-1 w-full px-2" />
                   <div className="flex gap-2">
-                    <button type="button" onClick={saveEdit} className="rounded-md bg-gray-900 px-2 py-1 text-xs text-white">
+                    <button type="button" onClick={saveEdit} className="adm-btn-primary adm-btn-sm">
                       Spara
                     </button>
                     <button type="button" onClick={() => setEditingId(null)} className="text-xs text-gray-500">
@@ -144,10 +144,10 @@ export function MenuItemList({ menu }: { menu: Menu }) {
 
       {adding ? (
         <div className="mt-2 rounded-md border border-gray-300 bg-white p-2">
-          <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Titel" className="mb-1 w-full rounded-md border border-gray-200 px-2 py-1 text-sm" />
-          <input value={newHref} onChange={(e) => setNewHref(e.target.value)} placeholder="Länk (t.ex. /collections/armband)" className="mb-1 w-full rounded-md border border-gray-200 px-2 py-1 text-sm" />
+          <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Titel" className="adm-input adm-input-sm mb-1 w-full px-2" />
+          <input value={newHref} onChange={(e) => setNewHref(e.target.value)} placeholder="Länk (t.ex. /collections/armband)" className="adm-input adm-input-sm mb-1 w-full px-2" />
           <div className="flex gap-2">
-            <button type="button" onClick={handleAdd} className="rounded-md bg-gray-900 px-2 py-1 text-xs text-white">
+            <button type="button" onClick={handleAdd} className="adm-btn-primary adm-btn-sm">
               Lägg till
             </button>
             <button type="button" onClick={() => setAdding(false)} className="text-xs text-gray-500">

@@ -9,10 +9,10 @@ export default async function StorefrontMenusPage() {
 
   return (
     <div className="max-w-3xl">
-      <Link href="/admin/storefront" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+      <Link href="/admin/storefront" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
         ← Webbutik
       </Link>
-      <h1 className="mt-2 mb-1 text-2xl font-semibold text-gray-900">Menyer</h1>
+      <h1 className="mt-1 mb-1 adm-page-title">Menyer</h1>
       <p className="mb-6 text-xs text-gray-500">
         Huvudmenyn (desktop/mobil-navigering) och de fyra fotlänkskolumnerna. Ändringar sparas och blir synliga direkt -- de har
         inget separat utkast/publicera-steg som startsidans sektioner.

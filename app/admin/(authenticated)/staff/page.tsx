@@ -10,7 +10,7 @@ export default async function AdminStaffPage() {
   if (admin.role !== "admin") {
     return (
       <div className="max-w-xl">
-        <h1 className="mb-2 text-2xl font-semibold text-gray-900">Personal</h1>
+        <h1 className="mb-2 adm-page-title">Personal</h1>
         <p className="text-sm text-gray-500">
           Den här sidan är endast tillgänglig för administratörer. Kontakta en administratör om du behöver hantera
           personalkonton.
@@ -23,7 +23,7 @@ export default async function AdminStaffPage() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="mb-1 text-2xl font-semibold text-gray-900">Personal</h1>
+      <h1 className="mb-1 adm-page-title">Personal</h1>
       <p className="mb-6 text-xs text-gray-500">Bjud in medarbetare, hantera roller och inaktivera åtkomst.</p>
       <StaffList initial={staff} selfAdminId={admin.adminId} />
     </div>

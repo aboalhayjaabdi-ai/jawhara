@@ -6,9 +6,9 @@ import { updateMarketingSettings, updateMetaCapiToken, clearMetaCapiToken } from
 
 function StatusBadge({ active }: { active: boolean }) {
   return active ? (
-    <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Aktiv</span>
+    <span className="adm-badge adm-badge-success">Aktiv</span>
   ) : (
-    <span className="rounded-md bg-gray-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Inaktiv</span>
+    <span className="adm-badge">Inaktiv</span>
   );
 }
 
@@ -78,35 +78,35 @@ export function MarketingSettingsForm({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4 rounded-lg border border-gray-200 bg-white p-5">
+      <div className="space-y-4 adm-card p-4 sm:p-5">
         <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Meta Pixel</div>
+          <div className="adm-card-title">Meta Pixel</div>
           <StatusBadge active={!!pixelId.trim()} />
         </div>
         <div>
-          <label className="text-xs text-gray-500">Pixel-ID</label>
-          <input value={pixelId} onChange={(e) => setPixelId(e.target.value)} placeholder="t.ex. 123456789012345" className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+          <label className="adm-label">Pixel-ID</label>
+          <input value={pixelId} onChange={(e) => setPixelId(e.target.value)} placeholder="t.ex. 123456789012345" className="adm-input mt-1 w-full" />
         </div>
 
         <div className="flex items-center justify-between pt-2">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Google Analytics 4</div>
+          <div className="adm-card-title">Google Analytics 4</div>
           <StatusBadge active={!!ga4Id.trim()} />
         </div>
         <div>
-          <label className="text-xs text-gray-500">Measurement-ID</label>
-          <input value={ga4Id} onChange={(e) => setGa4Id(e.target.value)} placeholder="t.ex. G-XXXXXXXXXX" className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+          <label className="adm-label">Measurement-ID</label>
+          <input value={ga4Id} onChange={(e) => setGa4Id(e.target.value)} placeholder="t.ex. G-XXXXXXXXXX" className="adm-input mt-1 w-full" />
         </div>
 
-        {error && <div className="text-sm text-rose-600">{error}</div>}
-        {message && <div className="text-sm text-emerald-600">{message}</div>}
-        <button type="button" onClick={saveIds} disabled={isPending} className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+        {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
+        {message && <div className="text-[13px] text-[#0c5132]">{message}</div>}
+        <button type="button" onClick={saveIds} disabled={isPending} className="adm-btn-primary">
           {isPending ? "Sparar…" : "Spara"}
         </button>
       </div>
 
-      <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-5">
+      <div className="space-y-3 adm-card p-4 sm:p-5">
         <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Meta Conversions API (server-side)</div>
+          <div className="adm-card-title">Meta Conversions API (server-side)</div>
           <StatusBadge active={tokenConfigured} />
         </div>
         <p className="text-xs text-gray-500">
@@ -114,17 +114,17 @@ export function MarketingSettingsForm({
           endast om den är konfigurerad eller inte.
         </p>
         <div>
-          <label className="text-xs text-gray-500">{tokenConfigured ? "Ersätt access-token" : "Access-token"}</label>
+          <label className="adm-label">{tokenConfigured ? "Ersätt access-token" : "Access-token"}</label>
           <input
             type="password"
             value={capiToken}
             onChange={(e) => setCapiToken(e.target.value)}
             placeholder={tokenConfigured ? "•••••••••••••••• (konfigurerad)" : "Klistra in token från Meta Events Manager"}
-            className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+            className="adm-input mt-1 w-full"
           />
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={saveToken} disabled={isPending || !capiToken.trim()} className="rounded-md bg-gray-900 px-4 py-2 text-xs font-medium text-white disabled:opacity-50">
+          <button type="button" onClick={saveToken} disabled={isPending || !capiToken.trim()} className="adm-btn-primary">
             Spara token
           </button>
           {tokenConfigured && (

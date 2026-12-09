@@ -17,9 +17,9 @@ export function ReviewRequestEmailsToggle({ initialEnabled }: { initialEnabled: 
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3">
+    <div className="flex items-center gap-3 adm-card px-4 py-3">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Automatiska recensionsmejl</div>
+        <div className="adm-card-title">Automatiska recensionsmejl</div>
         <div className="text-xs text-gray-400">14 dagar efter att en order markerats som skickad</div>
       </div>
       <button

@@ -69,7 +69,7 @@ export default function ResetPasswordPage() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <p className="text-sm text-muted">Välj ett nytt lösenord för ditt administratörskonto.</p>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="text-xs uppercase tracking-wide text-muted">
+            <label htmlFor="password" className="text-xs font-medium text-gray-500">
               Nytt lösenord
             </label>
             <input
@@ -84,7 +84,7 @@ export default function ResetPasswordPage() {
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="confirm" className="text-xs uppercase tracking-wide text-muted">
+            <label htmlFor="confirm" className="text-xs font-medium text-gray-500">
               Bekräfta lösenord
             </label>
             <input
@@ -102,7 +102,7 @@ export default function ResetPasswordPage() {
           <button
             type="submit"
             disabled={status === "submitting"}
-            className="mt-2 flex h-12 w-full items-center justify-center bg-fg text-xs font-semibold uppercase tracking-widest text-bg disabled:opacity-40"
+            className="mt-2 flex h-12 w-full items-center justify-center bg-fg text-xs font-semibold text-bg disabled:opacity-40"
           >
             {status === "submitting" ? "Sparar…" : "Spara lösenord"}
           </button>

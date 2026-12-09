@@ -11,13 +11,13 @@ export default async function AdminContentPage() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="mb-1 text-2xl font-semibold text-gray-900">Innehåll</h1>
+      <h1 className="mb-1 adm-page-title">Innehåll</h1>
       <p className="mb-6 text-xs text-gray-500">Redigera texten på de riktiga info- och policysidorna (/pages/handle).</p>
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-hidden adm-card">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
               <th className="px-5 py-3">Sida</th>
               <th className="px-5 py-3">Typ</th>
               <th className="px-5 py-3">URL</th>
@@ -26,7 +26,7 @@ export default async function AdminContentPage() {
           </thead>
           <tbody>
             {(pages ?? []).map((p) => (
-              <tr key={p.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
+              <tr key={p.id} className="">
                 <td className="px-5 py-3">
                   <Link href={`/admin/content/${p.id}`} className="font-medium text-gray-900 hover:underline">
                     {p.title}
@@ -39,7 +39,7 @@ export default async function AdminContentPage() {
             ))}
           </tbody>
         </table>
-        {(pages ?? []).length === 0 && <p className="py-10 text-center text-sm text-gray-400">Inga sidor hittades.</p>}
+        {(pages ?? []).length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Inga sidor hittades.</p>}
       </div>
     </div>
   );

@@ -102,7 +102,7 @@ export function EmailTemplateEditor({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="space-y-4">
-        <div className="rounded-lg border border-gray-200 bg-white p-4 text-xs text-gray-500">
+        <div className="adm-card p-4 text-xs text-gray-500">
           {hasUnpublishedChanges ? (
             <span className="text-amber-700">Det finns opublicerade ändringar.</span>
           ) : (
@@ -112,23 +112,23 @@ export function EmailTemplateEditor({
         </div>
 
         <div>
-          <label className="text-xs text-gray-500">Ämnesrad</label>
-          <input value={subject} onChange={(e) => setSubject(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+          <label className="adm-label">Ämnesrad</label>
+          <input value={subject} onChange={(e) => setSubject(e.target.value)} className="adm-input mt-1 w-full" />
           <p className="mt-1 text-xs text-gray-400">Måste innehålla platshållaren {"{{orderNumber}}"}, som ersätts med det riktiga ordernumret.</p>
         </div>
 
         <div>
-          <label className="text-xs text-gray-500">Rubrik i mejlet</label>
-          <input value={heading} onChange={(e) => setHeading(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+          <label className="adm-label">Rubrik i mejlet</label>
+          <input value={heading} onChange={(e) => setHeading(e.target.value)} className="adm-input mt-1 w-full" />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs text-gray-500">Inledningstext</label>
+          <label className="adm-label mb-1">Inledningstext</label>
           <RichTextEditor value={introHtml} onChange={setIntroHtml} />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs text-gray-500">Avslutningstext (valfri)</label>
+          <label className="adm-label mb-1">Avslutningstext (valfri)</label>
           <RichTextEditor value={outroHtml} onChange={setOutroHtml} />
         </div>
 
@@ -137,11 +137,11 @@ export function EmailTemplateEditor({
           och redigeras inte här.
         </p>
 
-        {error && <div className="text-sm text-rose-600">{error}</div>}
-        {notice && <div className="text-sm text-emerald-600">{notice}</div>}
+        {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
+        {notice && <div className="text-[13px] text-[#0c5132]">{notice}</div>}
 
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={handleSaveDraft} disabled={isPending} className="rounded-md bg-gray-900 px-4 py-2 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+          <button type="button" onClick={handleSaveDraft} disabled={isPending} className="adm-btn-primary">
             Spara utkast
           </button>
           <button
@@ -152,10 +152,10 @@ export function EmailTemplateEditor({
           >
             Publicera
           </button>
-          <button type="button" onClick={handleDiscard} disabled={isPending} className="rounded-md border border-gray-200 px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50">
+          <button type="button" onClick={handleDiscard} disabled={isPending} className="adm-btn">
             Återställ utkast
           </button>
-          <button type="button" onClick={handleSendTest} disabled={isPending} className="rounded-md border border-gray-200 px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50">
+          <button type="button" onClick={handleSendTest} disabled={isPending} className="adm-btn">
             {isPending ? "Skickar…" : "Skicka testmejl till mig"}
           </button>
         </div>
@@ -163,7 +163,7 @@ export function EmailTemplateEditor({
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Förhandsgranskning (exempeldata)</span>
+          <span className="adm-card-title">Förhandsgranskning (exempeldata)</span>
           <div className="flex gap-1 text-xs">
             <button
               type="button"
@@ -184,7 +184,7 @@ export function EmailTemplateEditor({
         <iframe
           key={`${previewVersion}-${previewKey}`}
           src={`/api/admin/email-templates/${id}/preview?version=${previewVersion}`}
-          className="h-[600px] w-full rounded-lg border border-gray-200 bg-white"
+          className="h-[600px] w-full adm-card"
           title="Förhandsgranskning av e-postmall"
         />
       </div>

@@ -19,30 +19,30 @@ export default async function InventoryLowStockPage({ searchParams }: { searchPa
     <div className="max-w-4xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link href="/admin/products" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+          <Link href="/admin/products" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
             ← Produkter
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-gray-900">Lågt lager</h1>
+          <h1 className="mt-1 adm-page-title">Lågt lager</h1>
         </div>
-        <Link href="/admin/products/inventory/history" className="text-xs font-medium text-gray-600 underline hover:text-gray-900">
+        <Link href="/admin/products/inventory/history" className="adm-link text-[13px] font-medium">
           Lagerhistorik (hela butiken)
         </Link>
       </div>
 
       <form className="mb-4 flex items-center gap-2 text-sm">
-        <label className="text-xs text-gray-500">Gräns</label>
-        <input type="number" name="threshold" defaultValue={threshold} className="w-20 rounded-md border border-gray-200 px-2 py-1 text-sm" />
-        <button type="submit" className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+        <label className="adm-label">Gräns</label>
+        <input type="number" name="threshold" defaultValue={threshold} className="adm-input adm-input-sm w-20 px-2" />
+        <button type="submit" className="adm-btn">
           Uppdatera
         </button>
       </form>
 
-      <div className="mb-3 text-xs uppercase tracking-wide text-gray-500">{count} varianter med {threshold} eller färre i lager</div>
+      <div className="mb-3 adm-card-title">{count} varianter med {threshold} eller färre i lager</div>
 
-      <div className="rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="adm-card">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-gray-200 text-left adm-card-title">
               <th className="p-3">Produkt</th>
               <th className="p-3">Alternativ</th>
               <th className="p-3">Lagerantal</th>
@@ -51,12 +51,12 @@ export default async function InventoryLowStockPage({ searchParams }: { searchPa
           </thead>
           <tbody>
             {rows.map((v) => (
-              <tr key={v.variantId} className="border-b border-gray-100">
+              <tr key={v.variantId} className="">
                 <td className="p-3 font-medium text-gray-900">{v.title}</td>
                 <td className="p-3 text-gray-500">{v.option ?? "—"}</td>
                 <td className={`p-3 font-medium ${v.quantity <= 0 ? "text-rose-600" : "text-amber-600"}`}>{v.quantity}</td>
                 <td className="p-3">
-                  <a href={`/products/${v.productHandle}`} target="_blank" rel="noreferrer" className="text-xs text-gray-500 underline hover:text-gray-900">
+                  <a href={`/products/${v.productHandle}`} target="_blank" rel="noreferrer" className="adm-link text-xs">
                     Visa i butiken
                   </a>
                 </td>
@@ -74,7 +74,7 @@ export default async function InventoryLowStockPage({ searchParams }: { searchPa
       </div>
 
       {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold uppercase tracking-wide">
+        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
           {page > 1 && (
             <Link href={`/admin/products/inventory?threshold=${threshold}&page=${page - 1}`} className="text-gray-500 hover:text-gray-900">
               Föregående

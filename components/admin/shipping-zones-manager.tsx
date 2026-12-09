@@ -49,8 +49,8 @@ function RateRow({ rate }: { rate: ShippingZone["rates"][number] }) {
   if (editing) {
     return (
       <div className="flex flex-wrap items-end gap-2 rounded-md border border-gray-200 bg-gray-50 p-2">
-        <input value={name} onChange={(e) => setName(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" placeholder="Namn" />
-        <input type="number" min={0} step="1" value={price} onChange={(e) => setPrice(Number(e.target.value))} className="w-20 rounded-md border border-gray-200 px-2 py-1 text-sm" />
+        <input value={name} onChange={(e) => setName(e.target.value)} className="adm-input adm-input-sm px-2" placeholder="Namn" />
+        <input type="number" min={0} step="1" value={price} onChange={(e) => setPrice(Number(e.target.value))} className="adm-input adm-input-sm w-20 px-2" />
         <input
           type="number"
           min={0}
@@ -58,10 +58,10 @@ function RateRow({ rate }: { rate: ShippingZone["rates"][number] }) {
           value={minOrderValue}
           onChange={(e) => setMinOrderValue(e.target.value)}
           placeholder="Min. ordervärde"
-          className="w-28 rounded-md border border-gray-200 px-2 py-1 text-sm"
+          className="adm-input adm-input-sm w-28 px-2"
         />
-        {error && <span className="text-xs text-rose-600">{error}</span>}
-        <button type="button" onClick={save} disabled={isPending} className="rounded-md bg-gray-900 px-2 py-1 text-xs text-white disabled:opacity-50">
+        {error && <span className="text-xs text-[#c70a24]">{error}</span>}
+        <button type="button" onClick={save} disabled={isPending} className="adm-btn-primary adm-btn-sm">
           Spara
         </button>
         <button type="button" onClick={() => setEditing(false)} className="text-xs text-gray-500">
@@ -115,8 +115,8 @@ function AddRateForm({ zoneId }: { zoneId: string }) {
 
   return (
     <div className="flex flex-wrap items-end gap-2 pt-1">
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Namn, t.ex. Standardfrakt" className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-      <input type="number" min={0} step="1" value={price} onChange={(e) => setPrice(Number(e.target.value))} className="w-20 rounded-md border border-gray-200 px-2 py-1 text-sm" />
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Namn, t.ex. Standardfrakt" className="adm-input adm-input-sm px-2" />
+      <input type="number" min={0} step="1" value={price} onChange={(e) => setPrice(Number(e.target.value))} className="adm-input adm-input-sm w-20 px-2" />
       <input
         type="number"
         min={0}
@@ -124,9 +124,9 @@ function AddRateForm({ zoneId }: { zoneId: string }) {
         value={minOrderValue}
         onChange={(e) => setMinOrderValue(e.target.value)}
         placeholder="Min. ordervärde (valfritt)"
-        className="w-36 rounded-md border border-gray-200 px-2 py-1 text-sm"
+        className="adm-input adm-input-sm w-36 px-2"
       />
-      {error && <span className="text-xs text-rose-600">{error}</span>}
+      {error && <span className="text-xs text-[#c70a24]">{error}</span>}
       <button type="button" onClick={add} disabled={isPending || !name.trim()} className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-50">
         + Lägg till fraktalternativ
       </button>
@@ -165,14 +165,14 @@ function ZoneCard({ zone }: { zone: ShippingZone }) {
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
+    <div className="adm-card p-4">
       <div className="mb-3 flex items-center justify-between">
         {editing ? (
           <div className="flex flex-wrap items-end gap-2">
-            <input value={name} onChange={(e) => setName(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-            <input value={countriesText} onChange={(e) => setCountriesText(e.target.value)} placeholder="SE, DK, NO" className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-            {error && <span className="text-xs text-rose-600">{error}</span>}
-            <button type="button" onClick={save} disabled={isPending} className="rounded-md bg-gray-900 px-2 py-1 text-xs text-white disabled:opacity-50">
+            <input value={name} onChange={(e) => setName(e.target.value)} className="adm-input adm-input-sm px-2" />
+            <input value={countriesText} onChange={(e) => setCountriesText(e.target.value)} placeholder="SE, DK, NO" className="adm-input adm-input-sm px-2" />
+            {error && <span className="text-xs text-[#c70a24]">{error}</span>}
+            <button type="button" onClick={save} disabled={isPending} className="adm-btn-primary adm-btn-sm">
               Spara
             </button>
             <button type="button" onClick={() => setEditing(false)} className="text-xs text-gray-500">
@@ -232,12 +232,12 @@ function AddZoneForm() {
 
   return (
     <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-4">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Ny zon</div>
+      <div className="mb-2 adm-card-title">Ny zon</div>
       <div className="flex flex-wrap items-end gap-2">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Namn, t.ex. Norden" className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
-        <input value={countriesText} onChange={(e) => setCountriesText(e.target.value)} placeholder="Länder, t.ex. DK, NO, FI" className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
-        {error && <span className="text-xs text-rose-600">{error}</span>}
-        <button type="button" onClick={add} disabled={isPending || !name.trim()} className="rounded-md bg-gray-900 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Namn, t.ex. Norden" className="adm-input" />
+        <input value={countriesText} onChange={(e) => setCountriesText(e.target.value)} placeholder="Länder, t.ex. DK, NO, FI" className="adm-input" />
+        {error && <span className="text-xs text-[#c70a24]">{error}</span>}
+        <button type="button" onClick={add} disabled={isPending || !name.trim()} className="adm-btn-primary">
           Lägg till zon
         </button>
       </div>

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { editFulfillmentTracking, cancelFulfillment } from "@/app/admin/(authenticated)/orders/[id]/actions/fulfillment-edit";
+import { confirmAction, toast } from "./confirm-dialog";
 
 export function FulfillmentEditControls({
   fulfillmentId,
@@ -29,44 +30,57 @@ export function FulfillmentEditControls({
         return;
       }
       setMode("idle");
+      toast("Spårningen är sparad");
     });
   }
 
-  function submitCancel() {
-    if (!confirm("Avbryta den här leveransen? Artiklarna blir markerade som ej levererade igen.")) return;
+  async function submitCancel() {
+    const ok = await confirmAction({
+      title: "Avbryt leveransen?",
+      message: "Artiklarna markeras som ej levererade igen.",
+      confirmLabel: "Avbryt leverans",
+      cancelLabel: "Behåll",
+      destructive: true,
+    });
+    if (!ok) return;
     setError(null);
     startTransition(async () => {
       const result = await cancelFulfillment(fulfillmentId, orderId);
       if (!result.ok) setError(result.error);
+      else toast("Leveransen är avbruten");
     });
   }
 
   if (mode === "editing") {
     return (
-      <div className="mt-2 space-y-1.5">
+      <div className="mt-3 space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
         <input
           value={trackingNumber}
           onChange={(e) => setTrackingNumber(e.target.value)}
           placeholder="Spårningsnummer"
-          className="w-full rounded-md border border-gray-200 px-2 py-1 text-xs"
+          aria-label="Spårningsnummer"
+          autoFocus
+          className="adm-input w-full"
         />
         <input
           value={trackingUrl}
           onChange={(e) => setTrackingUrl(e.target.value)}
           placeholder="Spårningslänk (valfritt)"
-          className="w-full rounded-md border border-gray-200 px-2 py-1 text-xs"
+          aria-label="Spårningslänk"
+          inputMode="url"
+          className="adm-input w-full"
         />
-        {error && <div className="text-xs text-rose-600">{error}</div>}
+        {error && <div className="text-xs text-[#c70a24]">{error}</div>}
         <div className="flex gap-2">
           <button
             type="button"
             onClick={submitEdit}
             disabled={isPending || !trackingNumber.trim()}
-            className="rounded-md bg-gray-900 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-50"
+            className="adm-btn-primary adm-btn-sm"
           >
             {isPending ? "Sparar..." : "Spara"}
           </button>
-          <button type="button" onClick={() => setMode("idle")} className="rounded-md border border-gray-200 px-2.5 py-1 text-xs text-gray-600">
+          <button type="button" onClick={() => setMode("idle")} className="adm-btn adm-btn-sm">
             Avbryt
           </button>
         </div>
@@ -75,14 +89,14 @@ export function FulfillmentEditControls({
   }
 
   return (
-    <div className="mt-2 flex gap-3">
-      <button type="button" onClick={() => setMode("editing")} className="text-xs text-gray-500 underline">
-        Redigera spårning
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <button type="button" onClick={() => setMode("editing")} className="adm-btn adm-btn-sm">
+        {currentTrackingNumber ? "Redigera spårning" : "Lägg till spårning"}
       </button>
-      <button type="button" onClick={submitCancel} disabled={isPending} className="text-xs text-rose-600 underline disabled:opacity-50">
-        {isPending ? "Avbryter..." : "Avbryt leverans"}
+      <button type="button" onClick={submitCancel} disabled={isPending} className="adm-btn-plain px-1 text-xs text-[#c70a24]">
+        {isPending ? "Avbryter…" : "Avbryt leverans"}
       </button>
-      {error && <div className="text-xs text-rose-600">{error}</div>}
+      {error && <div role="alert" className="w-full text-xs text-[#c70a24]">{error}</div>}
     </div>
   );
 }

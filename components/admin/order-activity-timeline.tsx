@@ -34,16 +34,17 @@ export async function OrderActivityTimeline({ orderId }: { orderId: string }) {
   if (!entries || entries.length === 0) return null;
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Aktivitet</div>
-      <ol className="space-y-3">
+    <section className="adm-card adm-card-pad">
+      <h2 className="adm-card-title mb-3">Tidslinje</h2>
+      <ol className="relative ml-1.5 border-l border-gray-200">
         {entries.map((entry) => (
-          <li key={entry.id} className="border-l-2 border-gray-200 pl-3 text-sm">
-            <div className="font-medium text-gray-900">{ACTION_LABELS[entry.action] ?? entry.action}</div>
-            <div className="text-xs text-gray-400">{formatDate(entry.created_at)}</div>
+          <li key={entry.id} className="relative pb-3 pl-4 last:pb-0">
+            <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-gray-400" aria-hidden />
+            <div className="text-[13px] font-medium text-gray-900">{ACTION_LABELS[entry.action] ?? entry.action}</div>
+            <div className="text-xs text-gray-500">{formatDate(entry.created_at)}</div>
           </li>
         ))}
       </ol>
-    </div>
+    </section>
   );
 }

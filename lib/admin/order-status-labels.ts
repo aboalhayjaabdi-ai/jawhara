@@ -14,7 +14,9 @@ export function financialStatusLabel(status: string | null, cancelledAt?: string
   if (cancelledAt) return { label: "Avbruten", tone: "danger" };
   switch ((status ?? "").toLowerCase()) {
     case "paid":
-      return { label: "Betald", tone: "success" };
+      // Shopify's convention: the normal, nothing-to-do states are neutral grey; color is reserved
+      // for states that need attention (unpaid, unfulfilled) or went wrong (cancelled).
+      return { label: "Betald", tone: "neutral" };
     case "partially_paid":
       return { label: "Delvis betald", tone: "warning" };
     case "pending":
@@ -37,8 +39,9 @@ export function financialStatusLabel(status: string | null, cancelledAt?: string
 export function fulfillmentStatusLabel(status: string | null): { label: string; tone: StatusTone } {
   switch ((status ?? "").toUpperCase()) {
     case "FULFILLED":
-      return { label: "Levererad", tone: "success" };
+      return { label: "Levererad", tone: "neutral" };
     case "PARTIALLY_FULFILLED":
+      return { label: "Delvis levererad", tone: "warning" };
     case "IN_PROGRESS":
       return { label: "Pågående", tone: "warning" };
     case "UNFULFILLED":
@@ -49,9 +52,48 @@ export function fulfillmentStatusLabel(status: string | null): { label: string; 
   }
 }
 
+/** Full badge class (app/admin/admin.css `.adm-badge` + tone) for a status pill. */
 export const STATUS_TONE_CLASSES: Record<StatusTone, string> = {
-  success: "bg-emerald-100 text-emerald-700",
-  warning: "bg-amber-100 text-amber-700",
-  neutral: "bg-gray-100 text-gray-600",
-  danger: "bg-rose-100 text-rose-700",
+  success: "adm-badge adm-badge-dot adm-badge-success",
+  warning: "adm-badge adm-badge-dot adm-badge-warning",
+  neutral: "adm-badge adm-badge-dot",
+  danger: "adm-badge adm-badge-dot adm-badge-critical",
 };
+
+/** A single fulfillment (shipment) row's status. */
+export function shipmentStatusLabel(status: string | null): { label: string; tone: StatusTone } {
+  switch ((status ?? "").toUpperCase()) {
+    case "SUCCESS":
+    case "FULFILLED":
+      return { label: "Skickad", tone: "neutral" };
+    case "CANCELLED":
+      return { label: "Avbruten", tone: "danger" };
+    case "OPEN":
+    case "PENDING":
+      return { label: "Pågående", tone: "warning" };
+    case "FAILURE":
+    case "ERROR":
+      return { label: "Misslyckades", tone: "danger" };
+    default:
+      return { label: status || "—", tone: "neutral" };
+  }
+}
+
+/** Payment transaction labels (kind/status/gateway are stored in mixed case by Shopify vs Stripe). */
+export function paymentLabels(kind: string | null, status: string | null, gateway: string | null) {
+  const k = (kind ?? "").toLowerCase();
+  const st = (status ?? "").toLowerCase();
+  const g = (gateway ?? "").toLowerCase();
+  return {
+    kind: k === "refund" ? "Återbetalning" : k === "sale" || k === "capture" ? "Betalning" : k === "authorization" ? "Reservation" : kind || "Transaktion",
+    status:
+      st === "success" || st === "succeeded"
+        ? { label: "Lyckades", tone: "neutral" as StatusTone }
+        : st === "pending"
+          ? { label: "Väntar", tone: "warning" as StatusTone }
+          : st === "failure" || st === "failed" || st === "error"
+            ? { label: "Misslyckades", tone: "danger" as StatusTone }
+            : { label: status || "—", tone: "neutral" as StatusTone },
+    gateway: g === "shopify_payments" ? "Shopify Payments" : g === "stripe" ? "Stripe" : g === "bogus" ? "Testbetalning" : g === "manual" ? "Manuell" : gateway || null,
+  };
+}

@@ -58,14 +58,14 @@ export default async function AdminDiscountDetailPage({ params }: { params: Prom
 
   return (
     <div className="max-w-3xl">
-      <Link href="/admin/discounts" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+      <Link href="/admin/discounts" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
         ← Rabatter
       </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold text-gray-900">{discount.title}</h1>
+      <h1 className="mt-1 mb-5 adm-page-title">{discount.title}</h1>
 
       <div className="space-y-6">
-        <div className="rounded-lg border border-gray-200 bg-white p-5 text-sm">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Shopify-synk</div>
+        <div className="adm-card p-4 sm:p-5 text-sm">
+          <div className="mb-2 adm-card-title">Shopify-synk</div>
           {discount[ID_COLUMNS[activeStore()].discount] ? (
             <div className="space-y-1">
               <div className="flex items-center gap-2">
@@ -76,7 +76,7 @@ export default async function AdminDiscountDetailPage({ params }: { params: Prom
                 Shopify-id: {discount[ID_COLUMNS[activeStore()].discount]}
                 {discount.shopify_synced_at && ` · ${new Date(discount.shopify_synced_at).toLocaleString("sv-SE")}`}
               </div>
-              {discount.shopify_sync_error && <div className="text-xs text-rose-600">{discount.shopify_sync_error}</div>}
+              {discount.shopify_sync_error && <div className="text-xs text-[#c70a24]">{discount.shopify_sync_error}</div>}
             </div>
           ) : (
             <p className="text-xs text-gray-400">

@@ -9,10 +9,10 @@ export default async function AdminMarketingSettingsPage() {
 
   return (
     <div className="max-w-xl">
-      <Link href="/admin/settings" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+      <Link href="/admin/settings" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
         ← Inställningar
       </Link>
-      <h1 className="mt-2 mb-1 text-2xl font-semibold text-gray-900">Marknadsföring & analys</h1>
+      <h1 className="mt-1 mb-1 adm-page-title">Marknadsföring & analys</h1>
 
       <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
         <strong>Så fungerar det:</strong> Pixel/GA4-skript och köphändelser (Purchase/purchase) är helt inaktiva tills du
@@ -24,8 +24,8 @@ export default async function AdminMarketingSettingsPage() {
 
       <MarketingSettingsForm initialPixelId={settings.metaPixelId ?? ""} initialGa4Id={settings.ga4MeasurementId ?? ""} hasCapiToken={!!settings.metaCapiAccessToken} />
 
-      <div className="mt-6 rounded-lg border border-gray-200 bg-white p-5 text-sm text-gray-600">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Produktflöde</div>
+      <div className="mt-6 adm-card p-4 sm:p-5 text-sm text-gray-600">
+        <div className="mb-2 adm-card-title">Produktflöde</div>
         <p>
           Ett publikt Google Shopping/Meta-kompatibelt produktflöde med alla aktiva produkter finns alltid tillgängligt,
           oavsett ovanstående inställningar, på{" "}

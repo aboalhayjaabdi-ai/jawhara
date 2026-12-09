@@ -85,7 +85,7 @@ export function DiscountsTable({ discounts }: { discounts: DiscountRow[] }) {
         <div className="mb-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-gray-700">{selected.size} valda</span>
-            <select value={action} onChange={(e) => setAction(e.target.value as BulkAction)} className="rounded-md border border-gray-200 px-2 py-1 text-xs">
+            <select value={action} onChange={(e) => setAction(e.target.value as BulkAction)} className="adm-input adm-input-sm px-2 text-xs">
               <option value="">Välj åtgärd…</option>
               <option value="activate">Aktivera</option>
               <option value="draft">Sätt som utkast</option>
@@ -98,7 +98,7 @@ export function DiscountsTable({ discounts }: { discounts: DiscountRow[] }) {
               </label>
             )}
             {action && (
-              <button type="button" onClick={run} disabled={isPending} className="rounded-md bg-gray-900 px-3 py-1 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+              <button type="button" onClick={run} disabled={isPending} className="adm-btn-primary adm-btn-sm">
                 {isPending ? "Bearbetar…" : "Verkställ"}
               </button>
             )}
@@ -107,10 +107,10 @@ export function DiscountsTable({ discounts }: { discounts: DiscountRow[] }) {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-hidden adm-card">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
               <th className="px-4 py-3">
                 <input
                   type="checkbox"
@@ -129,7 +129,7 @@ export function DiscountsTable({ discounts }: { discounts: DiscountRow[] }) {
           </thead>
           <tbody>
             {discounts.map((d) => (
-              <tr key={d.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
+              <tr key={d.id} className="">
                 <td className="px-4 py-3">
                   <input type="checkbox" checked={selected.has(d.id)} onChange={() => toggle(d.id)} className="h-4 w-4 rounded border-gray-300" />
                 </td>
@@ -158,7 +158,7 @@ export function DiscountsTable({ discounts }: { discounts: DiscountRow[] }) {
             ))}
           </tbody>
         </table>
-        {discounts.length === 0 && <p className="py-10 text-center text-sm text-gray-400">Inga rabatter hittades.</p>}
+        {discounts.length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Inga rabatter hittades.</p>}
       </div>
     </div>
   );

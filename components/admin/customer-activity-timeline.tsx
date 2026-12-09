@@ -43,16 +43,16 @@ export async function CustomerActivityTimeline({ customerId, orderIds }: { custo
 
   if (!entries || entries.length === 0) {
     return (
-      <div className="rounded-lg border border-gray-200 bg-white p-5">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Aktivitet</div>
+      <div className="adm-card p-4 sm:p-5">
+        <div className="mb-2 adm-card-title">Aktivitet</div>
         <p className="text-sm text-gray-400">Ingen registrerad aktivitet ännu.</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Aktivitet</div>
+    <div className="adm-card p-4 sm:p-5">
+      <div className="mb-3 adm-card-title">Aktivitet</div>
       <ol className="space-y-3">
         {entries.map((entry) => (
           <li key={entry.id} className="border-l-2 border-gray-200 pl-3 text-sm">

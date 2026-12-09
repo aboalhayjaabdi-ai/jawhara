@@ -59,10 +59,10 @@ export default async function AdminCollectionDetailPage({ params }: { params: Pr
   return (
     <div className="max-w-6xl">
       <div className="mb-6">
-        <Link href="/admin/collections" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
+        <Link href="/admin/collections" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
           ← Kollektioner
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-gray-900">{collection.title}</h1>
+        <h1 className="mt-1 adm-page-title">{collection.title}</h1>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">

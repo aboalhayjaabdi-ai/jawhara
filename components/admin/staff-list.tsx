@@ -95,21 +95,21 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-gray-200 bg-white p-5">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Bjud in medarbetare</div>
+      <div className="adm-card p-4 sm:p-5">
+        <div className="mb-3 adm-card-title">Bjud in medarbetare</div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
           <div>
-            <label className="text-xs text-gray-500">E-post</label>
+            <label className="adm-label">E-post</label>
             <input
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="namn@exempel.se"
               type="email"
-              className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+              className="adm-input mt-1 w-full"
             />
           </div>
           <div>
-            <label className="text-xs text-gray-500">Roll</label>
+            <label className="adm-label">Roll</label>
             <select
               value={role}
               onChange={(e) => {
@@ -127,14 +127,14 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
             </select>
           </div>
           <div>
-            <label className="text-xs text-gray-500">Språk</label>
-            <select value={locale} onChange={(e) => setLocale(e.target.value as AdminLocale)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm sm:w-auto">
+            <label className="adm-label">Språk</label>
+            <select value={locale} onChange={(e) => setLocale(e.target.value as AdminLocale)} className="adm-input mt-1 w-full sm:w-auto">
               <option value="sv">{LOCALE_LABEL.sv}</option>
               <option value="zh">{LOCALE_LABEL.zh}</option>
             </select>
           </div>
           <div className="flex items-end">
-            <button type="button" onClick={handleInvite} disabled={isPending} className="w-full rounded-md bg-gray-900 px-4 py-2 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50 sm:w-auto">
+            <button type="button" onClick={handleInvite} disabled={isPending} className="adm-btn-primary w-full sm:w-auto">
               {isPending ? "Skickar…" : "Skicka inbjudan"}
             </button>
           </div>
@@ -150,10 +150,10 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
         {notice && <div className="mt-2 text-sm text-emerald-600">{notice}</div>}
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-hidden adm-card">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
               <th className="px-4 py-3">E-post</th>
               <th className="px-4 py-3">Roll</th>
               <th className="px-4 py-3">Språk</th>
@@ -167,7 +167,7 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
             {rows.map((r) => {
               const isSelf = r.id === selfAdminId;
               return (
-                <tr key={r.id} className="border-b border-gray-100 last:border-0">
+                <tr key={r.id} className="">
                   <td className="px-4 py-3 text-gray-900">
                     {r.email} {isSelf && <span className="text-xs text-gray-400">(du)</span>}
                   </td>
@@ -176,7 +176,7 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
                       value={r.role}
                       disabled={isSelf || isPending}
                       onChange={(e) => handleRoleChange(r.id, e.target.value as AdminRole)}
-                      className="rounded-md border border-gray-200 px-2 py-1 text-xs disabled:opacity-50"
+                      className="adm-input adm-input-sm px-2 text-xs disabled:opacity-50"
                     >
                       <option value="staff">{ROLE_LABEL.staff}</option>
                       <option value="admin">{ROLE_LABEL.admin}</option>
@@ -188,7 +188,7 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
                       value={r.locale}
                       disabled={isPending}
                       onChange={(e) => handleLocaleChange(r.id, e.target.value as AdminLocale)}
-                      className="rounded-md border border-gray-200 px-2 py-1 text-xs disabled:opacity-50"
+                      className="adm-input adm-input-sm px-2 text-xs disabled:opacity-50"
                     >
                       <option value="sv">{LOCALE_LABEL.sv}</option>
                       <option value="zh">{LOCALE_LABEL.zh}</option>
@@ -196,9 +196,9 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
                   </td>
                   <td className="px-4 py-3">
                     {r.disabled ? (
-                      <span className="rounded-md bg-gray-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">Inaktiverad</span>
+                      <span className="adm-badge">Inaktiverad</span>
                     ) : (
-                      <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Aktiv</span>
+                      <span className="adm-badge adm-badge-success">Aktiv</span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-gray-400">{formatDate(r.lastSignInAt)}</td>
@@ -220,7 +220,7 @@ export function StaffList({ initial, selfAdminId }: { initial: StaffRow[]; selfA
             })}
           </tbody>
         </table>
-        {rows.length === 0 && <p className="py-10 text-center text-sm text-gray-400">Ingen personal ännu.</p>}
+        {rows.length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Ingen personal ännu.</p>}
       </div>
     </div>
   );

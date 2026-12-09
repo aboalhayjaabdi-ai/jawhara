@@ -23,22 +23,22 @@ export default async function AdminCollectionsPage({ searchParams }: { searchPar
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-gray-900">Kollektioner</h1>
-        <Link href="/admin/collections/new" className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800">
+        <h1 className="adm-page-title">Kollektioner</h1>
+        <Link href="/admin/collections/new" className="adm-btn-primary">
           Ny kollektion
         </Link>
       </div>
 
-      <div className="mb-3 text-xs uppercase tracking-wide text-gray-500">{total} kollektioner totalt</div>
+      <div className="mb-3 adm-card-title">{total} kollektioner totalt</div>
 
       <form className="mb-4" action="/admin/collections" method="get">
-        <input name="q" defaultValue={q ?? ""} placeholder="Sök titel…" className="w-56 rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+        <input name="q" defaultValue={q ?? ""} placeholder="Sök titel…" className="adm-input w-56" />
       </form>
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-hidden adm-card">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
               <th className="px-2 py-3"></th>
               <th className="px-5 py-3">Kollektion</th>
               <th className="px-5 py-3">Handle</th>
@@ -48,7 +48,7 @@ export default async function AdminCollectionsPage({ searchParams }: { searchPar
           </thead>
           <tbody>
             {(collections ?? []).map((c) => (
-              <tr key={c.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
+              <tr key={c.id} className="">
                 <td className="px-2 py-3">
                   <div className="relative h-10 w-10 overflow-hidden rounded bg-gray-100">
                     {c.image_url && <Image src={c.image_url} alt="" fill className="object-cover" sizes="40px" />}
@@ -70,11 +70,11 @@ export default async function AdminCollectionsPage({ searchParams }: { searchPar
             ))}
           </tbody>
         </table>
-        {(collections ?? []).length === 0 && <p className="py-10 text-center text-sm text-gray-400">Inga kollektioner hittades.</p>}
+        {(collections ?? []).length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Inga kollektioner hittades.</p>}
       </div>
 
       {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold uppercase tracking-wide">
+        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
           {page > 1 && (
             <Link href={`/admin/collections?${q ? `q=${q}&` : ""}page=${page - 1}`} className="text-gray-500 hover:text-gray-900">
               Föregående

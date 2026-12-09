@@ -29,29 +29,29 @@ export function CustomerCoreForm({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-5">
-      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Kontaktuppgifter</div>
+    <div className="space-y-3 adm-card p-4 sm:p-5">
+      <div className="adm-card-title">Kontaktuppgifter</div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs text-gray-500">Förnamn</label>
-          <input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+          <label className="adm-label">Förnamn</label>
+          <input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="adm-input mt-1 w-full" />
         </div>
         <div>
-          <label className="text-xs text-gray-500">Efternamn</label>
-          <input value={lastName} onChange={(e) => setLastName(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+          <label className="adm-label">Efternamn</label>
+          <input value={lastName} onChange={(e) => setLastName(e.target.value)} className="adm-input mt-1 w-full" />
         </div>
       </div>
       <div>
-        <label className="text-xs text-gray-500">E-post</label>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+        <label className="adm-label">E-post</label>
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="adm-input mt-1 w-full" />
       </div>
       <div>
-        <label className="text-xs text-gray-500">Telefon</label>
-        <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+        <label className="adm-label">Telefon</label>
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} className="adm-input mt-1 w-full" />
       </div>
-      {message && <div className="text-xs text-emerald-600">{message}</div>}
-      {error && <div className="text-xs text-rose-600">{error}</div>}
-      <button type="button" onClick={save} disabled={isPending} className="rounded-md bg-gray-900 px-3 py-2 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+      {message && <div className="text-xs text-[#0c5132]">{message}</div>}
+      {error && <div className="text-xs text-[#c70a24]">{error}</div>}
+      <button type="button" onClick={save} disabled={isPending} className="adm-btn-primary">
         {isPending ? "Sparar…" : "Spara"}
       </button>
     </div>

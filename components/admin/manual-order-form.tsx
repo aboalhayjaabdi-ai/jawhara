@@ -91,15 +91,15 @@ export function ManualOrderForm() {
 
   if (checkoutUrl) {
     return (
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
+      <div className="adm-card p-4 sm:p-6">
         <div className="text-sm font-medium text-gray-900">Fakturan är skapad i Shopify.</div>
         <p className="mt-2 text-sm text-gray-500">Skicka denna betalningslänk till kunden. Ordern dyker upp i orderlistan när kunden har betalat.</p>
         <div className="mt-3 flex items-center gap-2">
-          <input readOnly value={checkoutUrl} className="flex-1 rounded-md border border-gray-200 px-3 py-2 text-sm text-gray-700" />
+          <input readOnly value={checkoutUrl} className="adm-input flex-1 text-gray-700" />
           <button
             type="button"
             onClick={() => navigator.clipboard.writeText(checkoutUrl)}
-            className="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-800"
+            className="adm-btn-primary"
           >
             Kopiera
           </button>
@@ -110,26 +110,26 @@ export function ManualOrderForm() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Kund</div>
+      <div className="adm-card p-4 sm:p-6">
+        <div className="mb-3 adm-card-title">Kund</div>
         <input
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="E-post"
           type="email"
-          className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+          className="adm-input w-full"
         />
       </div>
 
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Artiklar</div>
+      <div className="adm-card p-4 sm:p-6">
+        <div className="mb-3 adm-card-title">Artiklar</div>
 
         <div className="relative">
           <input
             value={query}
             onChange={(e) => search(e.target.value)}
             placeholder="Sök produkt…"
-            className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+            className="adm-input w-full"
           />
           {searching && <div className="mt-1 text-xs text-gray-400">Söker…</div>}
           {results.length > 0 && (
@@ -191,8 +191,8 @@ export function ManualOrderForm() {
         )}
       </div>
 
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Betalning</div>
+      <div className="adm-card p-4 sm:p-6">
+        <div className="mb-3 adm-card-title">Betalning</div>
         <div className="flex gap-4 text-sm">
           <label className="flex items-center gap-2">
             <input type="radio" checked={paymentMode === "shopify_invoice"} onChange={() => setPaymentMode("shopify_invoice")} />
@@ -210,7 +210,7 @@ export function ManualOrderForm() {
             onChange={(e) => setNote(e.target.value)}
             rows={2}
             placeholder="Anteckning (valfritt)"
-            className="w-full resize-none rounded-md border border-gray-200 px-3 py-2 text-sm"
+            className="adm-input w-full resize-none"
           />
         </div>
 
@@ -220,7 +220,7 @@ export function ManualOrderForm() {
           type="button"
           onClick={submit}
           disabled={isPending}
-          className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+          className="adm-btn-primary mt-4"
         >
           {isPending ? "Skapar…" : "Skapa order"}
         </button>

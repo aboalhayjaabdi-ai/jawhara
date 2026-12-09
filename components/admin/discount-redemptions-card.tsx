@@ -9,8 +9,8 @@ function formatDate(iso: string) {
 
 export function DiscountRedemptionsCard({ stats }: { stats: DiscountStats }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Användning &amp; rapport</div>
+    <div className="adm-card p-4 sm:p-5">
+      <div className="mb-3 adm-card-title">Användning &amp; rapport</div>
       <div className="mb-4 grid grid-cols-2 gap-4">
         <div>
           <div className="text-xs text-gray-500">Antal användningar</div>
@@ -28,9 +28,9 @@ export function DiscountRedemptionsCard({ stats }: { stats: DiscountStats }) {
         </p>
       )}
       {stats.redemptions.length > 0 ? (
-        <table className="w-full text-sm">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400">
+            <tr className="border-b border-gray-100 text-left text-xs font-medium text-gray-500">
               <th className="py-2">Order</th>
               <th className="py-2">Kund</th>
               <th className="py-2">Datum</th>

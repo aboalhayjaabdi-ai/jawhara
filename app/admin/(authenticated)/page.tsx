@@ -67,16 +67,16 @@ export default async function AdminDashboardPage({
   return (
     <div className="max-w-6xl">
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Översikt</h1>
+        <h1 className="adm-page-title">Översikt</h1>
         <DateRangePicker current={range} from={from} to={to} />
       </div>
 
       <div className="-mx-5 mb-8 flex gap-4 overflow-x-auto px-5 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
         {headlineTiles.map((t) => (
-          <div key={t.label} className="min-w-[160px] flex-shrink-0 rounded-lg border border-gray-200 bg-white p-5 lg:min-w-0">
-            <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{t.label}</div>
+          <div key={t.label} className="min-w-[160px] flex-shrink-0 adm-card p-4 sm:p-5 lg:min-w-0">
+            <div className="text-[13px] font-medium text-gray-600">{t.label}</div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-semibold text-gray-900">{t.value}</span>
+              <span className="adm-page-title">{t.value}</span>
               {t.change && (
                 <span className={`text-xs font-medium ${t.change.startsWith("+") ? "text-emerald-600" : "text-rose-600"}`}>{t.change}</span>
               )}
@@ -85,7 +85,7 @@ export default async function AdminDashboardPage({
         ))}
       </div>
 
-      <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6">
+      <div className="mb-8 adm-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-gray-900">
           {greeting()} {firstName && <span className="text-gray-400">({firstName})</span>}
         </h2>
@@ -95,26 +95,26 @@ export default async function AdminDashboardPage({
       <div className="mb-8 grid gap-4 sm:grid-cols-2">
         <Link
           href="/admin/orders"
-          className="rounded-lg border border-gray-200 bg-white p-5 transition-colors hover:border-gray-300"
+          className="adm-card p-4 sm:p-5 transition-colors hover:border-gray-300"
         >
           <div className="text-sm text-gray-500">Att leverera</div>
-          <div className="mt-1 text-2xl font-semibold text-gray-900">{tasks.unfulfilledCount}</div>
+          <div className="mt-1 adm-page-title">{tasks.unfulfilledCount}</div>
           <div className="mt-1 text-xs text-gray-400">ordrar väntar på leverans</div>
         </Link>
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
+        <div className="adm-card p-4 sm:p-5">
           <div className="text-sm text-gray-500">Lågt lager</div>
-          <div className="mt-1 text-2xl font-semibold text-gray-900">{tasks.lowStockCount}</div>
+          <div className="mt-1 adm-page-title">{tasks.lowStockCount}</div>
           <div className="mt-1 text-xs text-gray-400">varianter med 5 eller färre i lager</div>
         </div>
       </div>
 
-      <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Försäljningstrend</h2>
+      <div className="mb-8 adm-card p-4 sm:p-6">
+        <h2 className="mb-4 adm-card-title">Försäljningstrend</h2>
         <SalesTrendChart data={metrics.trend} />
       </div>
 
-      <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Försäljningsöversikt</h2>
+      <div className="mb-8 adm-card p-4 sm:p-6">
+        <h2 className="mb-4 adm-card-title">Försäljningsöversikt</h2>
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
           {breakdownTiles.map((t) => (
             <div key={t.label}>
@@ -130,10 +130,10 @@ export default async function AdminDashboardPage({
       </div>
 
       {tasks.lowStock.length > 0 && (
-        <div className="rounded-xl border border-gray-200 bg-white p-6">
+        <div className="adm-card p-4 sm:p-6">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Produkter med lågt lager</h2>
-            <Link href="/admin/products/inventory" className="text-xs font-medium text-gray-600 underline hover:text-gray-900">
+            <h2 className="adm-card-title">Produkter med lågt lager</h2>
+            <Link href="/admin/products/inventory" className="adm-link text-[13px] font-medium">
               Visa alla ({tasks.lowStockCount})
             </Link>
           </div>

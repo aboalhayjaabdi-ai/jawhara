@@ -89,7 +89,7 @@ export function ReviewsTable({ reviews }: { reviews: ReviewRow[] }) {
         <div className="mb-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-gray-700">{selected.size} valda</span>
-            <select value={action} onChange={(e) => setAction(e.target.value as BulkAction)} className="rounded-md border border-gray-200 px-2 py-1 text-xs">
+            <select value={action} onChange={(e) => setAction(e.target.value as BulkAction)} className="adm-input adm-input-sm px-2 text-xs">
               <option value="">Välj åtgärd…</option>
               <option value="approve">Godkänn</option>
               <option value="reject">Avvisa</option>
@@ -103,7 +103,7 @@ export function ReviewsTable({ reviews }: { reviews: ReviewRow[] }) {
               </label>
             )}
             {action && (
-              <button type="button" onClick={run} disabled={isPending} className="rounded-md bg-gray-900 px-3 py-1 text-xs font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+              <button type="button" onClick={run} disabled={isPending} className="adm-btn-primary adm-btn-sm">
                 {isPending ? "Bearbetar…" : "Verkställ"}
               </button>
             )}
@@ -112,10 +112,10 @@ export function ReviewsTable({ reviews }: { reviews: ReviewRow[] }) {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-hidden adm-card">
+        <table className="adm-table">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+            <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
               <th className="px-4 py-3">
                 <input
                   type="checkbox"
@@ -135,7 +135,7 @@ export function ReviewsTable({ reviews }: { reviews: ReviewRow[] }) {
           </thead>
           <tbody>
             {reviews.map((r) => (
-              <tr key={r.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
+              <tr key={r.id} className="">
                 <td className="px-4 py-3">
                   <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="h-4 w-4 rounded border-gray-300" />
                 </td>
@@ -151,7 +151,7 @@ export function ReviewsTable({ reviews }: { reviews: ReviewRow[] }) {
                 </td>
                 <td className="px-5 py-3 text-gray-500">
                   {r.authorName ?? "Anonym"}
-                  {r.verifiedBuyer && <div className="text-xs text-emerald-600">Verifierat köp</div>}
+                  {r.verifiedBuyer && <div className="text-xs text-[#0c5132]">Verifierat köp</div>}
                 </td>
                 <td className="px-5 py-3">
                   <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${STATUS_COLOR[r.status]}`}>{STATUS_LABEL[r.status]}</span>
@@ -162,7 +162,7 @@ export function ReviewsTable({ reviews }: { reviews: ReviewRow[] }) {
             ))}
           </tbody>
         </table>
-        {reviews.length === 0 && <p className="py-10 text-center text-sm text-gray-400">Inga recensioner hittades.</p>}
+        {reviews.length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Inga recensioner hittades.</p>}
       </div>
     </div>
   );

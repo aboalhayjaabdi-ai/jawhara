@@ -38,11 +38,11 @@ export function CustomerMarketingConsent({
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Marknadsföringssamtycke</div>
+    <div className="adm-card p-4 sm:p-5">
+      <div className="mb-2 adm-card-title">Marknadsföringssamtycke</div>
       <div className="flex items-center justify-between">
         <span className={`text-sm font-medium ${accepts ? "text-emerald-600" : "text-gray-500"}`}>{accepts ? "Godkänner marknadsföring" : "Godkänner inte"}</span>
-        <button type="button" onClick={toggle} disabled={isPending} className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+        <button type="button" onClick={toggle} disabled={isPending} className="adm-btn">
           {accepts ? "Dra tillbaka samtycke" : "Markera som godkänt"}
         </button>
       </div>

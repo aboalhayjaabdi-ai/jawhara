@@ -109,8 +109,8 @@ export function CustomerSavedViewsBar({ savedViews }: { savedViews: SavedView[] 
         </button>
       ) : (
         <span className="ml-auto flex items-center gap-1.5">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Vynamn" className="rounded-md border border-gray-200 px-2 py-1" />
-          <button type="button" onClick={saveCurrent} disabled={isPending} className="rounded-md bg-gray-900 px-2 py-1 text-white">
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Vynamn" className="adm-input adm-input-sm px-2" />
+          <button type="button" onClick={saveCurrent} disabled={isPending} className="adm-btn-primary adm-btn-sm">
             Spara
           </button>
           <button type="button" onClick={() => setSaving(false)} className="text-gray-400">
