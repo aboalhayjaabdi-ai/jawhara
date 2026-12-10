@@ -9,6 +9,8 @@ export const SYSTEM_REASONS = {
   unverified_fact: "Svaret nämner uppgifter som inte finns i underlaget",
   unverified_link: "Svaret innehåller en länk som inte är verifierad",
   attachments: "Kunden har skickat bilagor som AI:n inte har läst",
+  mode_manual: "Manuellt läge för den här ärendetypen",
+  empty_reply: "Svaret är tomt",
 } as const;
 export type SystemReason = keyof typeof SYSTEM_REASONS;
 

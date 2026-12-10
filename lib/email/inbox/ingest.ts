@@ -28,6 +28,13 @@ export type InboundEmail = {
   providerId?: string | null;
   source?: "email" | "contact_form";
   phone?: string | null;
+  /**
+   * Set when the receiving mailbox already checked the sender (Gmail: the mail is in the inbox, not
+   * spam, and has no Reply-To pointing elsewhere). Otherwise SPF/DKIM headers decide.
+   */
+  trustedSender?: boolean;
+  /** Put the message in this conversation (Gmail thread already mirrored in admin). */
+  conversationId?: string | null;
 };
 
 export type IngestResult = { status: "stored" | "duplicate" | "ignored"; conversationId?: string; messageId?: string; reason?: string; isAutoReply?: boolean };
@@ -236,7 +243,7 @@ export async function ingestInbound(email: InboundEmail): Promise<IngestResult> 
   // Customer and order. Identity is verified only when the order is registered to this address
   // and the receiving server did not report the sender as forged (SPF/DKIM/DMARC). Replies always
   // go to the sender's own address, so order details only ever reach the order's real e-mail box.
-  const senderTrusted = senderAuthenticated(email.headers ?? {});
+  const senderTrusted = email.trustedSender ?? senderAuthenticated(email.headers ?? {});
   const { data: customer } = await supabaseService.from("customers").select("id, first_name, last_name").ilike("email", from).limit(1).maybeSingle();
   let orderId: string | null = null;
   let identityVerified = false;
@@ -256,7 +263,7 @@ export async function ingestInbound(email: InboundEmail): Promise<IngestResult> 
   }
 
   const name = email.fromName?.replace(/["<>]/g, "").trim() || (customer ? [customer.first_name, customer.last_name].filter(Boolean).join(" ") : null) || null;
-  let conversationId = await findConversation(email, from, orderNumber, settings.inbound.plusAddressing);
+  let conversationId = email.conversationId || (await findConversation(email, from, orderNumber, settings.inbound.plusAddressing));
   const now = email.receivedAt ?? new Date().toISOString();
   const snippet = stripTags(fresh, 180);
 

@@ -1,7 +1,6 @@
 import { PageHeader, Card, Badge, Banner } from "@/components/admin/ui";
 import { SwitchesForm, GeneralForm, AiForm, DeliveryForm, CartForm, InboundForm, NotificationsForm, SuppressionManager, KnowledgeBase } from "@/components/admin/email/settings-forms";
-import { getEmailSettings, AI_CATEGORIES, APPROVAL_RULES, AI_MODELS, NOTIFICATION_KINDS } from "@/lib/email/system/settings";
-import { aiSpend, aiConfigured } from "@/lib/email/ai/client";
+import { getEmailSettings, AI_CATEGORIES, APPROVAL_RULES, NOTIFICATION_KINDS } from "@/lib/email/system/settings";
 import { checkEmailDns } from "@/lib/email/admin/dns";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { siteUrl } from "@/lib/email/system/design";
@@ -9,16 +8,15 @@ import { siteUrl } from "@/lib/email/system/design";
 export const metadata = { title: "E-postinställningar" };
 
 export default async function EmailSettingsPage() {
-  const [settings, spend, { data: suppressions }, { data: kb }, dns] = await Promise.all([
+  const [settings, { data: suppressions }, { data: kb }, dns] = await Promise.all([
     getEmailSettings({ fresh: true }),
-    aiSpend(),
     supabaseService.from("email_suppressions").select("email, scope, reason, source, created_at").order("created_at", { ascending: false }).limit(100),
     supabaseService.from("knowledge_base_entries").select("id, kind, title, content, active, position").order("position").order("title"),
     checkEmailDns("jawhara.se", process.env.INBOUND_EMAIL_DOMAIN ?? null),
   ]);
   const webhookUrl = `${siteUrl()}/api/webhooks/resend`;
   const env = {
-    anthropic: aiConfigured(),
+    claude: !!process.env.CLAUDE_MCP_SECRET,
     webhook: !!process.env.RESEND_WEBHOOK_SECRET,
     receiving: !!(process.env.RESEND_RECEIVING_API_KEY || process.env.RESEND_FULL_API_KEY),
     inbound: !!process.env.INBOUND_EMAIL_SECRET,
@@ -38,17 +36,17 @@ export default async function EmailSettingsPage() {
         </Card>
 
         <section id="ai">
-          <Card title="AI-kundservice">
-            {!env.anthropic && (
+          <Card title="Claude-kundservice (Gmail)">
+            {!env.claude && (
               <Banner tone="warning" className="mb-4">
-                ANTHROPIC_API_KEY saknas i Vercel. Lägg till nyckeln under Project → Settings → Environment Variables och gör en ny deploy.
+                Jawhara-kopplingen för Claude är inte aktiverad: CLAUDE_MCP_SECRET saknas i Vercel. Se Claude-kundservice i menyn för instruktioner.
               </Banner>
             )}
-            <AiForm ai={settings.ai} categories={AI_CATEGORIES} rules={APPROVAL_RULES} models={AI_MODELS.map((m) => ({ id: m.id, label: `${m.label} – $${m.inputPerMTok}/$${m.outputPerMTok} per miljon tokens` }))} spend={spend} />
+            <AiForm ai={settings.ai} categories={AI_CATEGORIES} rules={APPROVAL_RULES} />
           </Card>
         </section>
 
-        <Card title="Kunskapsbas för AI">
+        <Card title="Kunskapsbas och kundserviceregler för Claude">
           <KnowledgeBase entries={(kb ?? []) as any} />
         </Card>
 
