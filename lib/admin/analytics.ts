@@ -1,5 +1,6 @@
 import { applyToFulfillFilter } from "./orders-filters";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
+import { addDays, stockholmDate, stockholmDayStart } from "@/lib/stockholm-time";
 
 export type DashboardRange = "today" | "yesterday" | "7d" | "30d" | "month" | "custom";
 
@@ -24,35 +25,30 @@ export type DashboardMetrics = {
   trend: { date: string; total: number }[];
 };
 
-function startOfUtcDay(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-}
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Resolves a DashboardRange (+ optional custom from/to) into [start, end) UTC-day boundaries. */
+/** Resolves a DashboardRange (+ optional custom from/to) into [start, end) boundaries of
+ * Stockholm calendar days, so "Idag"/"Igår" match the Swedish day (not UTC midnight). */
 export function resolveRange(range: DashboardRange, from?: string, to?: string): { start: Date; end: Date } {
-  const now = new Date();
-  const todayStart = startOfUtcDay(now);
-  const tomorrowStart = new Date(todayStart.getTime() + 86400_000);
+  const today = stockholmDate();
+  const tomorrowStart = stockholmDayStart(addDays(today, 1));
 
   switch (range) {
     case "today":
-      return { start: todayStart, end: tomorrowStart };
-    case "yesterday": {
-      const start = new Date(todayStart.getTime() - 86400_000);
-      return { start, end: todayStart };
-    }
+      return { start: stockholmDayStart(today), end: tomorrowStart };
+    case "yesterday":
+      return { start: stockholmDayStart(addDays(today, -1)), end: stockholmDayStart(today) };
     case "7d":
-      return { start: new Date(todayStart.getTime() - 7 * 86400_000), end: tomorrowStart };
+      return { start: stockholmDayStart(addDays(today, -6)), end: tomorrowStart };
     case "30d":
-      return { start: new Date(todayStart.getTime() - 30 * 86400_000), end: tomorrowStart };
-    case "month": {
-      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-      return { start, end: tomorrowStart };
-    }
+      return { start: stockholmDayStart(addDays(today, -29)), end: tomorrowStart };
+    case "month":
+      return { start: stockholmDayStart(`${today.slice(0, 8)}01`), end: tomorrowStart };
     case "custom": {
-      const start = from ? startOfUtcDay(new Date(from)) : new Date(todayStart.getTime() - 30 * 86400_000);
-      const end = to ? new Date(startOfUtcDay(new Date(to)).getTime() + 86400_000) : tomorrowStart;
-      return { start, end };
+      const fromDate = from && DATE_RE.test(from) ? from : addDays(today, -29);
+      const toDate = to && DATE_RE.test(to) ? to : today;
+      const [lo, hi] = fromDate <= toDate ? [fromDate, toDate] : [toDate, fromDate];
+      return { start: stockholmDayStart(lo), end: stockholmDayStart(addDays(hi, 1)) };
     }
   }
 }
@@ -76,12 +72,14 @@ export async function getDashboardMetrics(range: DashboardRange, from?: string, 
       .from("orders")
       .select("id, customer_id, total_price, total_discounts, total_shipping, total_tax, created_at, cancelled_at")
       .is("hidden_at", null)
+      .not("is_test_order", "is", true)
       .gte("created_at", start.toISOString())
       .lt("created_at", end.toISOString()),
     supabase
       .from("orders")
       .select("total_price, cancelled_at")
       .is("hidden_at", null)
+      .not("is_test_order", "is", true)
       .gte("created_at", prevStart.toISOString())
       .lt("created_at", prevEnd.toISOString()),
     supabase.from("orders").select("customer_id").is("hidden_at", null).lt("created_at", start.toISOString()).not("customer_id", "is", null),
@@ -125,13 +123,9 @@ export async function getDashboardMetrics(range: DashboardRange, from?: string, 
   const bucketDays = spanDays > 45 ? 7 : 1;
   const buckets = new Map<string, number>();
   for (const o of activeOrders) {
-    const d = new Date(o.created_at);
-    const bucketStart = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-    if (bucketDays === 7) {
-      const dayOfWeek = bucketStart.getUTCDay();
-      bucketStart.setUTCDate(bucketStart.getUTCDate() - dayOfWeek);
-    }
-    const key = bucketStart.toISOString().slice(0, 10);
+    // Stockholm calendar day of the order (weeks start on Sunday, as before).
+    let key = stockholmDate(new Date(o.created_at));
+    if (bucketDays === 7) key = addDays(key, -new Date(`${key}T12:00:00Z`).getUTCDay());
     buckets.set(key, (buckets.get(key) ?? 0) + (o.total_price ?? 0));
   }
   const trend = Array.from(buckets.entries())

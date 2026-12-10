@@ -51,8 +51,12 @@ export default async function WebAnalyticsPage({
   const headlineTiles = [
     { label: "Besök", value: formatCount(metrics.visits), sub: `${formatCount(metrics.uniqueVisitors)} unika besökare` },
     { label: "Produktvisningar", value: formatCount(metrics.productViews), sub: null },
-    { label: "Genomförda köp", value: formatCount(metrics.purchases), sub: null },
-    { label: "Konverteringsgrad", value: `${metrics.conversionRate.toFixed(1)}%`, sub: null },
+    { label: "Genomförda köp", value: formatCount(metrics.purchases), sub: "Betalda ordrar från webbutiken" },
+    {
+      label: "Konverteringsgrad",
+      value: `${metrics.conversionRate.toLocaleString("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`,
+      sub: "Köp per besök",
+    },
   ];
 
   const secondaryTiles = [
@@ -98,6 +102,10 @@ export default async function WebAnalyticsPage({
       <div className="mb-4 adm-card adm-card-pad">
         <h2 className="mb-4 adm-card-title">Konverteringstratt</h2>
         <ConversionFunnel stages={funnelStages} />
+        <p className="adm-help mt-4">
+          Besök, visningar, varukorg och kassa räknas bara för besökare som har godkänt cookies. Köp räknas från alla betalda ordrar i webbutiken, så andelen köp kan bli något
+          högre än den verkliga.
+        </p>
       </div>
 
       <div className="mb-4 adm-card adm-card-pad">
