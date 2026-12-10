@@ -52,7 +52,7 @@ export function SectionEditPanel({
   }
 
   return (
-    <div className="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-4">
+    <div className="space-y-3">
       {section.type === "hero" && (
         <>
           <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
@@ -107,7 +107,7 @@ export function SectionEditPanel({
           </div>
           <div>
             <label className="adm-label">Bildanpassning</label>
-            <select value={config.fit ?? "cover"} onChange={(e) => set("fit", e.target.value)} className="adm-input w-full">
+            <select value={config.fit ?? "cover"} onChange={(e) => set("fit", e.target.value)} className="adm-select w-full">
               <option value="cover">Fyll bannern (kan beskära kanter)</option>
               <option value="contain">Visa hela bilden (aldrig beskuren)</option>
             </select>
@@ -135,7 +135,7 @@ export function SectionEditPanel({
           </div>
           <div>
             <label className="adm-label">Kollektion</label>
-            <select value={config.collectionHandle ?? ""} onChange={(e) => set("collectionHandle", e.target.value)} className="adm-input w-full">
+            <select value={config.collectionHandle ?? ""} onChange={(e) => set("collectionHandle", e.target.value)} className="adm-select w-full">
               <option value="">Välj kollektion…</option>
               <option value="all">Alla produkter</option>
               {allCollections.map((c) => (
@@ -152,7 +152,7 @@ export function SectionEditPanel({
             </div>
             <div>
               <label className="adm-label">Layout</label>
-              <select value={config.layout ?? "grid"} onChange={(e) => set("layout", e.target.value)} className="adm-input w-full">
+              <select value={config.layout ?? "grid"} onChange={(e) => set("layout", e.target.value)} className="adm-select w-full">
                 <option value="grid">Rutnät</option>
                 <option value="carousel">Karusell</option>
               </select>
@@ -171,14 +171,14 @@ export function SectionEditPanel({
           <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div>
               <label className="adm-label">Sortering</label>
-              <select value={config.sort ?? "manual"} onChange={(e) => set("sort", e.target.value)} className="adm-input w-full">
+              <select value={config.sort ?? "manual"} onChange={(e) => set("sort", e.target.value)} className="adm-select w-full">
                 <option value="manual">Kollektionens ordning</option>
                 <option value="best-selling">Mest sålda (verklig försäljning, 90 dagar)</option>
               </select>
             </div>
             <div>
               <label className="adm-label">Stil</label>
-              <select value={config.style ?? "default"} onChange={(e) => set("style", e.target.value)} className="adm-input w-full">
+              <select value={config.style ?? "default"} onChange={(e) => set("style", e.target.value)} className="adm-select w-full">
                 <option value="default">Standard</option>
                 <option value="campaign">Kampanj (centrerad rubrik, knapp under)</option>
               </select>

@@ -182,7 +182,7 @@ export function ProductTemplateForm({ id, initial }: { id?: string; initial: Pro
           </div>
           <div>
             <label className="adm-label">Galleri-layout</label>
-            <select value={galleryLayout} onChange={(e) => setGalleryLayout(e.target.value as any)} className="adm-input w-full">
+            <select value={galleryLayout} onChange={(e) => setGalleryLayout(e.target.value as any)} className="adm-select w-full">
               <option value="grid">Rutnät</option>
               <option value="carousel">Karusell</option>
             </select>

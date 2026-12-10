@@ -101,7 +101,7 @@ export function NewReviewForm() {
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
         <div>
           <label className="adm-label">Betyg</label>
-          <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="adm-input w-full">
+          <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="adm-select w-full">
             {[5, 4, 3, 2, 1].map((n) => (
               <option key={n} value={n}>
                 {n} stjärn{n === 1 ? "a" : "or"}
@@ -111,7 +111,7 @@ export function NewReviewForm() {
         </div>
         <div>
           <label className="adm-label">Status</label>
-          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="adm-input w-full">
+          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="adm-select w-full">
             <option value="approved">Godkänd (publiceras direkt)</option>
             <option value="pending">Väntar på granskning</option>
             <option value="rejected">Avvisad</option>

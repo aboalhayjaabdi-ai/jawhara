@@ -37,7 +37,7 @@ export function NewProductForm() {
       </div>
       <div>
         <label className="adm-label">Status</label>
-        <select value={status} onChange={(e) => setStatus(e.target.value as any)} className="adm-input w-full">
+        <select value={status} onChange={(e) => setStatus(e.target.value as any)} className="adm-select w-full">
           <option value="draft">Utkast</option>
           <option value="active">Aktiv</option>
           <option value="archived">Arkiverad</option>

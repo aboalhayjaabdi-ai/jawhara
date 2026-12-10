@@ -61,56 +61,78 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
-      <h1 className="mb-8 text-center font-serif text-xl">Jawhara Admin</h1>
-      {!ready && !error && <p className="text-center text-sm text-muted">Verifierar länk…</p>}
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#f1f1f1] px-4 py-10">
+      <div className="w-full max-w-[360px]">
+        <div className="mb-6 flex flex-col items-center gap-2">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1a1a1a] font-[family-name:var(--font-newsreader)] text-xl text-white">
+            J
+          </span>
+          <h1 className="text-[15px] font-semibold text-gray-900">Jawhara Admin</h1>
+        </div>
+        <div className="adm-card adm-card-pad">
+          {!ready && !error && (
+            <p className="flex items-center justify-center gap-2 text-[13px] text-gray-600">
+              <span className="adm-spinner" aria-hidden="true" />
+              Verifierar länk…
+            </p>
+          )}
 
-      {ready && status !== "done" && (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <p className="text-sm text-muted">Välj ett nytt lösenord för ditt administratörskonto.</p>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="text-xs font-medium text-gray-500">
-              Nytt lösenord
-            </label>
-            <input
-              id="password"
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="h-11 border border-line px-3 text-sm"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="confirm" className="text-xs font-medium text-gray-500">
-              Bekräfta lösenord
-            </label>
-            <input
-              id="confirm"
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              className="h-11 border border-line px-3 text-sm"
-            />
-          </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <button
-            type="submit"
-            disabled={status === "submitting"}
-            className="mt-2 flex h-12 w-full items-center justify-center bg-fg text-xs font-semibold text-bg disabled:opacity-40"
-          >
-            {status === "submitting" ? "Sparar…" : "Spara lösenord"}
-          </button>
-        </form>
-      )}
+          {ready && status !== "done" && (
+            <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+              <p className="text-[13px] text-gray-600">Välj ett nytt lösenord för ditt administratörskonto.</p>
+              <div>
+                <label htmlFor="password" className="adm-label">
+                  Nytt lösenord
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="adm-input w-full"
+                />
+              </div>
+              <div>
+                <label htmlFor="confirm" className="adm-label">
+                  Bekräfta lösenord
+                </label>
+                <input
+                  id="confirm"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  className="adm-input w-full"
+                />
+              </div>
+              {error && (
+                <p role="alert" className="adm-banner adm-banner-critical">
+                  {error}
+                </p>
+              )}
+              <button type="submit" disabled={status === "submitting"} className="adm-btn-primary mt-1 w-full">
+                {status === "submitting" ? "Sparar…" : "Spara lösenord"}
+              </button>
+            </form>
+          )}
 
-      {status === "done" && <p className="text-center text-sm text-[#0c5132]">Lösenordet är sparat. Skickar dig till inloggningen…</p>}
-      {!ready && error && <p className="text-center text-sm text-red-600">{error}</p>}
+          {status === "done" && (
+            <p role="status" className="adm-banner adm-banner-success">
+              Lösenordet är sparat. Skickar dig till inloggningen…
+            </p>
+          )}
+          {!ready && error && (
+            <p role="alert" className="adm-banner adm-banner-critical">
+              {error}
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -205,7 +205,7 @@ export function ProductVariantsTable({ productId, productStatus, initialVariants
                     </div>
                   </td>
                   <td className="px-2 py-2 text-center">
-                    <span className={available ? "text-emerald-600" : "text-rose-600"}>{available ? "Ja" : "Nej"}</span>
+                    <span className={available ? "adm-badge adm-badge-success" : "adm-badge adm-badge-critical"}>{available ? "Ja" : "Nej"}</span>
                   </td>
                   <td className="px-2 py-2">
                     <button type="button" onClick={() => removeRow(row)} className="text-xs text-[#c70a24] hover:text-[#8e0b21]">

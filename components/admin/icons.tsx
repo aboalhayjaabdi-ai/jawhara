@@ -314,3 +314,25 @@ export const IconCopy = (p: IconProps) => (
     <path d="M13 4.5V4a.5.5 0 0 0-.5-.5h-8A.5.5 0 0 0 4 4v8.5a.5.5 0 0 0 .5.5H5" />
   </Svg>
 );
+export const IconDrag = (p: IconProps) => (
+  <Svg {...p}>
+    {[6, 10, 14].map((y) => (
+      <g key={y}>
+        <circle cx="7.5" cy={y} r="1" fill="currentColor" stroke="none" />
+        <circle cx="12.5" cy={y} r="1" fill="currentColor" stroke="none" />
+      </g>
+    ))}
+  </Svg>
+);
+export const IconEye = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2.75 10s2.6-5 7.25-5 7.25 5 7.25 5-2.6 5-7.25 5-7.25-5-7.25-5z" />
+    <circle cx="10" cy="10" r="2.25" />
+  </Svg>
+);
+export const IconEyeOff = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M8.2 5.2A7 7 0 0 1 10 5c4.65 0 7.25 5 7.25 5a12.6 12.6 0 0 1-1.9 2.5M12.1 12.2A2.25 2.25 0 0 1 7.8 9.9M5.6 6.6A12.4 12.4 0 0 0 2.75 10s2.6 5 7.25 5a6.9 6.9 0 0 0 3.4-.9" />
+    <path d="M3.5 3.5l13 13" />
+  </Svg>
+);

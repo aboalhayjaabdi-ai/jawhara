@@ -97,7 +97,7 @@ export function FulfillmentProductDetail({
                 ref={(el) => {
                   rowRefs.current[v.id] = el;
                 }}
-                className={`border-b border-gray-50 last:border-0 ${v.id === highlightVariantId ? "bg-amber-50" : ""}`}
+                className={`border-b border-gray-50 last:border-0 ${v.id === highlightVariantId ? "bg-[#fff8db]" : ""}`}
               >
                 <td className="px-5 py-3 text-gray-900">{variantLabel(v)}</td>
                 <td className="px-5 py-3 text-gray-500">{v.sku || "—"}</td>

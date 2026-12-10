@@ -193,16 +193,26 @@ export function ManualOrderForm() {
 
       <div className="adm-card adm-card-pad">
         <div className="mb-3 adm-card-title">Betalning</div>
-        <div className="flex gap-4 text-sm">
-          <label className="flex items-center gap-2">
-            <input type="radio" checked={paymentMode === "shopify_invoice"} onChange={() => setPaymentMode("shopify_invoice")} />
-            Skicka betalningslänk (Shopify)
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="radio" checked={paymentMode === "mark_paid"} onChange={() => setPaymentMode("mark_paid")} />
-            Redan betald (markera manuellt)
-          </label>
-        </div>
+        <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <legend className="sr-only">Betalningssätt</legend>
+          {(
+            [
+              ["shopify_invoice", "Betalningslänk (Shopify)", "Skapar ett utkast i Shopify och ger en länk som kunden betalar via. Ordern skapas när kunden betalat."],
+              ["mark_paid", "Redan betald", "För betalningar utanför systemet (t.ex. kontant eller banköverföring). Lagret dras direkt."],
+            ] as const
+          ).map(([mode, title, help]) => (
+            <label
+              key={mode}
+              className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 ${paymentMode === mode ? "border-gray-900 bg-gray-50" : "border-gray-200 hover:border-gray-300"}`}
+            >
+              <input type="radio" name="payment-mode" checked={paymentMode === mode} onChange={() => setPaymentMode(mode)} className="mt-0.5 h-4 w-4" />
+              <span>
+                <span className="block text-[13px] font-medium text-gray-900">{title}</span>
+                <span className="block text-xs text-gray-500">{help}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
 
         <div className="mt-4">
           <textarea
@@ -210,11 +220,12 @@ export function ManualOrderForm() {
             onChange={(e) => setNote(e.target.value)}
             rows={2}
             placeholder="Anteckning (valfritt)"
-            className="adm-input w-full resize-none"
+            aria-label="Anteckning"
+            className="adm-textarea w-full resize-y"
           />
         </div>
 
-        {error && <div className="mt-3 text-sm text-[#c70a24]">{error}</div>}
+        {error && <div role="alert" className="adm-banner adm-banner-critical mt-3">{error}</div>}
 
         <button
           type="button"

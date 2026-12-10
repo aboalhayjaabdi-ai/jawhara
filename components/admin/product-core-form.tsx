@@ -77,7 +77,7 @@ export function ProductCoreForm({
         </div>
         <div>
           <label className="adm-label">Produktmall</label>
-          <select value={templateSuffix} onChange={(e) => setTemplateSuffix(e.target.value)} className="adm-input w-full">
+          <select value={templateSuffix} onChange={(e) => setTemplateSuffix(e.target.value)} className="adm-select w-full">
             <option value="">Ingen mall</option>
             {templateOptions.map((t) => (
               <option key={t.key} value={t.key}>

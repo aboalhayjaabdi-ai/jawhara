@@ -1,37 +1,41 @@
 import Link from "next/link";
 import { getDraftSections, getLayoutMeta } from "@/lib/admin/storefront-layout";
 import { StorefrontEditor } from "@/components/admin/storefront-editor";
+import { PageHeader } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Webbutik" };
 
 export default async function AdminStorefrontPage() {
   const [sections, meta] = await Promise.all([getDraftSections("home"), getLayoutMeta("home")]);
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="adm-page-title">Webbutik — startsida</h1>
-          <p className="text-xs text-gray-500">
-            Redigera, förhandsgranska och publicera startsidans sektioner.{" "}
-            <Link href="/admin/storefront/history" className="underline hover:text-gray-900">
-              Versionshistorik
-            </Link>{" "}
-            ·{" "}
-            <Link href="/admin/storefront/menus" className="underline hover:text-gray-900">
-              Menyer
-            </Link>{" "}
-            ·{" "}
-            <Link href="/admin/product-templates" className="underline hover:text-gray-900">
-              Produktmallar
-            </Link>{" "}
-            ·{" "}
-            <Link href="/admin/collections" className="underline hover:text-gray-900">
-              Kollektioner (bilder/underkategorier hanteras där)
+    <div className="mx-auto w-full max-w-[110rem]">
+      <PageHeader
+        title="Webbutik"
+        subtitle={
+          <>
+            Startsidans sektioner. Bilder och underkategorier för kollektioner hanteras under{" "}
+            <Link href="/admin/collections" className="adm-link">
+              Kollektioner
             </Link>
-          </p>
-        </div>
-      </div>
+            .
+          </>
+        }
+        actions={
+          <>
+            <Link href="/admin/storefront/menus" className="adm-btn">
+              Menyer
+            </Link>
+            <Link href="/admin/storefront/history" className="adm-btn">
+              Versioner
+            </Link>
+            <a href="/" target="_blank" rel="noreferrer" className="adm-btn hidden sm:inline-flex">
+              Visa butiken
+            </a>
+          </>
+        }
+      />
       <StorefrontEditor initialSections={sections} meta={meta} />
     </div>
   );

@@ -40,7 +40,7 @@ function SortableImage({
       <select
         value={item.variantId ?? ""}
         onChange={(e) => onAssign(item.id, e.target.value || null)}
-        className="adm-input adm-input-sm mb-1 w-full"
+        className="adm-select adm-input-sm mb-1 w-full"
       >
         <option value="">Ingen variant</option>
         {variants.map((v) => (

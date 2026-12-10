@@ -29,7 +29,7 @@ export function NewDiscountForm() {
       </div>
       <div>
         <label className="adm-label">Typ</label>
-        <select value={kind} onChange={(e) => setKind(e.target.value as "automatic" | "code")} className="adm-input w-full">
+        <select value={kind} onChange={(e) => setKind(e.target.value as "automatic" | "code")} className="adm-select w-full">
           <option value="automatic">Automatisk (gäller utan kod)</option>
           <option value="code">Rabattkod (kunden anger en kod)</option>
         </select>

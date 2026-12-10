@@ -62,7 +62,7 @@ export function RedirectsList({ initial }: { initial: RedirectRow[] }) {
       </div>
 
       <div className="overflow-hidden adm-card">
-        <table className="adm-table">
+        <div className="adm-scroll-x"><table className="adm-table">
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50 text-left adm-card-title">
               <th className="px-4 py-3">Från</th>
@@ -85,7 +85,7 @@ export function RedirectsList({ initial }: { initial: RedirectRow[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {rows.length === 0 && <p className="py-12 text-center text-[13px] text-gray-500">Inga omdirigeringar ännu.</p>}
       </div>
     </div>

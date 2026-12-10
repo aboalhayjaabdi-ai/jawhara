@@ -107,7 +107,7 @@ export function CustomersCsvImportWizard() {
             const file = e.target.files?.[0];
             if (file) onFileChosen(file);
           }}
-          className="block text-sm"
+          className="block w-full max-w-full text-[13px] text-gray-700 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-gray-300 file:bg-white file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-gray-900 hover:file:bg-gray-50"
         />
         {fileName && <div className="mt-2 text-xs text-gray-500">Vald fil: {fileName}</div>}
         <button
@@ -146,7 +146,7 @@ export function CustomersCsvImportWizard() {
               {loading === "commit" ? "Importerar…" : `Importera ${selected.size} markerade`}
             </button>
           </div>
-          <table className="adm-table">
+          <div className="adm-scroll-x"><table className="adm-table">
             <thead>
               <tr className="border-b border-gray-200 text-left adm-card-title">
                 <th className="p-3"></th>
@@ -158,7 +158,7 @@ export function CustomersCsvImportWizard() {
             </thead>
             <tbody>
               {preview.map((r) => (
-                <tr key={r.rowNumber} className={`border-b border-gray-100 ${r.errors.length > 0 ? "bg-rose-50" : ""}`}>
+                <tr key={r.rowNumber} className={`border-b border-gray-100 ${r.errors.length > 0 ? "bg-[#fff4f4]" : ""}`}>
                   <td className="p-3">
                     <input type="checkbox" checked={selected.has(r.rowNumber)} disabled={r.errors.length > 0} onChange={() => toggle(r.rowNumber)} />
                   </td>
@@ -176,7 +176,7 @@ export function CustomersCsvImportWizard() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
 
@@ -185,7 +185,7 @@ export function CustomersCsvImportWizard() {
           <div className="border-b border-gray-200 p-4 text-sm font-medium text-gray-900">
             Import klar – {results.filter((r) => r.ok).length} av {results.length} lyckades
           </div>
-          <table className="adm-table">
+          <div className="adm-scroll-x"><table className="adm-table">
             <thead>
               <tr className="border-b border-gray-200 text-left adm-card-title">
                 <th className="p-3">E-post</th>
@@ -205,12 +205,12 @@ export function CustomersCsvImportWizard() {
                       r.email ?? "(ingen e-post)"
                     )}
                   </td>
-                  <td className={`p-3 text-xs ${r.ok ? "text-emerald-700" : "text-rose-600"}`}>{r.ok ? "OK" : r.error}</td>
+                  <td className="p-3 text-xs">{r.ok ? <span className="adm-badge adm-badge-success">OK</span> : <span className="text-[#8e0b21]">{r.error}</span>}</td>
                   <td className="p-3 text-xs text-gray-600">{r.action === "create" ? "Skapad" : "Uppdaterad"}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
     </div>
