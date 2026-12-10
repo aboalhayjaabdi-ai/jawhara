@@ -133,7 +133,7 @@ export function NewReviewForm() {
         <label className="adm-label">Kundens e-post (valfritt)</label>
         <input value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="namn@exempel.se" className="adm-input w-full" />
         <p className="mt-1 text-xs text-gray-400">
-          Om angiven kontrolleras automatiskt mot riktig orderhistorik om kunden faktiskt köpt produkten – "Verifierat köp" sätts
+          Om angiven kontrolleras automatiskt mot riktig orderhistorik om kunden faktiskt köpt produkten – ”Verifierat köp” sätts
           endast när det stämmer, aldrig manuellt.
         </p>
       </div>

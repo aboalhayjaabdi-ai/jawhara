@@ -160,7 +160,7 @@ export function SectionEditPanel({
           </div>
           <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div>
-              <label className="adm-label">Knapptext (valfri, standard "Visa alla")</label>
+              <label className="adm-label">Knapptext (valfri, standard ”Visa alla”)</label>
               <input value={config.buttonText ?? ""} onChange={(e) => set("buttonText", e.target.value)} className="adm-input w-full" />
             </div>
             <div>

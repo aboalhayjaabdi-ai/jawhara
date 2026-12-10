@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { PageHeader, Pagination, pageHref } from "@/components/admin/ui";
 import { INVENTORY_REASON_LABEL, InventoryMovementList } from "@/components/admin/inventory-movement-list";
@@ -85,9 +86,9 @@ export default async function InventoryHistoryPage({ searchParams }: { searchPar
         <div className="adm-card-header">
           <h2 className="adm-card-title">{total.toLocaleString("sv-SE")} händelser</h2>
           {filtered && (
-            <a href="/admin/products/inventory/history" className="adm-link text-xs">
+            <Link href="/admin/products/inventory/history" className="adm-link text-xs">
               Rensa filter
-            </a>
+            </Link>
           )}
         </div>
         <InventoryMovementList items={items} empty={filtered ? "Inga händelser matchar filtren." : "Inga händelser ännu."} />
