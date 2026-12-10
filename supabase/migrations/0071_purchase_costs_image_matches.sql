@@ -1,4 +1,4 @@
--- 0070: Inköpspriser för sålda produkter som saknade pris, matchade 2026-12-10 genom att jämföra
+-- 0071: Inköpspriser för sålda produkter som saknade pris, matchade 2026-12-10 genom att jämföra
 -- butikens produktbilder med 1688-bilderna i docs/inkopsberakning.md (ägarens uppdrag: "matcha
 -- noga; samma modell = samma pris"). Status 'uncertain' tills ägaren bekräftar i admin → Kostnader.
 --
