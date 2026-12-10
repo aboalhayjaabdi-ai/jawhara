@@ -105,6 +105,7 @@ export function OrderProfitCard({ orderId, p }: { orderId: string; p: OrderProfi
                 <span className={`flex-shrink-0 tabular-nums ${l.status === "uncertain" ? "text-[#8a6116]" : "text-gray-900"}`}>
                   {sekAuto(l.totalSek ?? 0)}
                   {l.status === "uncertain" && " · osäker"}
+                  {l.from === "model" && " · samma modell"}
                 </span>
               )}
             </li>

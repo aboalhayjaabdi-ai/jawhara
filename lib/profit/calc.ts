@@ -43,38 +43,64 @@ export type AdSchedule = {
 
 /* ------------------------------------------------------------------ purchase prices */
 
-export type CostIndex = Map<string, CostRow[]>;
-
-export function buildCostIndex(rows: CostRow[]): CostIndex {
-  const index: CostIndex = new Map();
-  for (const r of rows) index.set(r.productId, [...(index.get(r.productId) ?? []), r]);
-  for (const list of index.values()) {
-    // Oldest first. Same day: product-wide before variant-specific, older before newer entry, so
-    // the most specific and most recent entry of a day wins.
-    list.sort((a, b) => a.validFrom.localeCompare(b.validFrom) || Number(a.variantId !== null) - Number(b.variantId !== null) || a.createdAt.localeCompare(b.createdAt));
-  }
-  return index;
+/** What a product is for pricing: its name. Colours and sizes of one model are separate products
+ * with the same name ("H armband"), and the owner's rule is that they cost the same. */
+export function modelKey(title: string): string {
+  return title.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-export type UnitCost = { status: "missing" } | { status: CostStatus; unitCostSek: number; row: CostRow; otherVariant: boolean };
+export type CostIndex = {
+  byProduct: Map<string, CostRow[]>;
+  byModel: Map<string, CostRow[]>;
+  modelOf: Map<string, string>; // productId -> modelKey
+};
+
+/** Oldest first. Same day: product-wide before variant-specific, older before newer entry, so the
+ * most specific and most recent entry of a day wins. */
+function sortRows(list: CostRow[]) {
+  list.sort((a, b) => a.validFrom.localeCompare(b.validFrom) || Number(a.variantId !== null) - Number(b.variantId !== null) || a.createdAt.localeCompare(b.createdAt));
+}
+
+/** `titles` (productId -> product name) enables the same-model rule; without it only a product's
+ * own prices count. */
+export function buildCostIndex(rows: CostRow[], titles: Map<string, string> = new Map()): CostIndex {
+  const byProduct = new Map<string, CostRow[]>();
+  const byModel = new Map<string, CostRow[]>();
+  const modelOf = new Map<string, string>();
+  for (const [id, title] of titles) modelOf.set(id, modelKey(title));
+  for (const r of rows) {
+    byProduct.set(r.productId, [...(byProduct.get(r.productId) ?? []), r]);
+    const m = modelOf.get(r.productId);
+    if (m) byModel.set(m, [...(byModel.get(m) ?? []), { ...r, variantId: null }]); // a size price of one colour counts for the whole model
+  }
+  for (const list of byProduct.values()) sortRows(list);
+  for (const list of byModel.values()) sortRows(list);
+  return { byProduct, byModel, modelOf };
+}
+
+/** Where a price came from: the product itself, another size of it, or another product of the
+ * same model (another colour). */
+export type CostFrom = "own" | "size" | "model";
+
+export type UnitCost = { status: "missing" } | { status: CostStatus; unitCostSek: number; row: CostRow; from: CostFrom };
 
 /**
  * The price that applied to this product on `day`: the latest price valid on or before that day
  * (a price never reaches back before its own date, so later changes leave older orders alone).
  * An order placed before the first known purchase uses that first purchase.
- * Prices of this exact variant and product-wide prices count; only if there are none, a price of
- * another size of the same product is used -- and then always marked uncertain.
+ * Order of preference: this variant or the whole product; another size of the product; another
+ * product with the same name (same model, other colour) -- the owner's rule.
  */
 export function unitCostFor(index: CostIndex, productId: string | null, variantId: string | null, day: string): UnitCost {
   if (!productId) return { status: "missing" };
-  const rows = index.get(productId) ?? [];
+  const rows = index.byProduct.get(productId) ?? [];
   const own = rows.filter((r) => r.variantId === null || r.variantId === variantId);
-  const otherVariant = own.length === 0;
-  const pool = otherVariant ? rows : own;
+  const model = index.modelOf.get(productId);
+  const [pool, from]: [CostRow[], CostFrom] = own.length ? [own, "own"] : rows.length ? [rows, "size"] : [(model && index.byModel.get(model)) || [], "model"];
   if (pool.length === 0) return { status: "missing" };
   let chosen = pool[0];
   for (const r of pool) if (r.validFrom <= day) chosen = r;
-  return { status: otherVariant ? "uncertain" : chosen.status, unitCostSek: chosen.unitCostSek, row: chosen, otherVariant };
+  return { status: chosen.status, unitCostSek: chosen.unitCostSek, row: chosen, from };
 }
 
 /* ------------------------------------------------------------------ ad costs */
@@ -152,7 +178,7 @@ export type LineCost = {
   unitCostSek: number | null;
   totalSek: number | null;
   status: CostStatus | "missing";
-  otherVariant: boolean;
+  from: CostFrom | null;
 };
 
 export type OrderProfit = {
@@ -178,7 +204,7 @@ export function orderProfit(o: OrderInput, index: CostIndex, freightCalculated: 
     .filter((i) => i.quantity > 0)
     .map((i) => {
       const c = unitCostFor(index, i.productId, i.variantId, o.day);
-      if (c.status === "missing") return { itemId: i.id, title: i.title, quantity: i.quantity, unitCostSek: null, totalSek: null, status: "missing", otherVariant: false };
+      if (c.status === "missing") return { itemId: i.id, title: i.title, quantity: i.quantity, unitCostSek: null, totalSek: null, status: "missing", from: null };
       return {
         itemId: i.id,
         title: i.title,
@@ -186,7 +212,7 @@ export function orderProfit(o: OrderInput, index: CostIndex, freightCalculated: 
         unitCostSek: c.unitCostSek,
         totalSek: c.unitCostSek * i.quantity,
         status: c.status,
-        otherVariant: c.otherVariant,
+        from: c.from,
       };
     });
 

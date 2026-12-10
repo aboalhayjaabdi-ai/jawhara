@@ -105,12 +105,31 @@ test("purchase: the price that applied on the order day, never a later one", () 
   assert.equal(c("2026-12-01", "V17").status, "verified");
 });
 
-test("purchase: missing is missing, never 0; another size is flagged uncertain", () => {
+test("purchase: missing is missing, never 0; another size of the product counts", () => {
   assert.equal(unitCostFor(index, "X", null, "2026-12-01").status, "missing");
   assert.equal(unitCostFor(index, null, null, "2026-12-01").status, "missing");
   const other = unitCostFor(index, "Q", "Q18", "2026-12-01");
-  assert.equal(other.status, "uncertain");
+  assert.equal(other.status, "verified");
+  assert.equal((other as any).from, "size");
   assert.equal((other as any).unitCostSek, 30);
+});
+
+test("purchase: same name = same model = same price (other colours), own price first", () => {
+  const titles = new Map([
+    ["P", "H armband"],
+    ["P2", "H armband"], // another colour, no price of its own
+    ["S", "H armband smal"], // another model
+    ["Q", "Love ring"],
+  ]);
+  const idx = buildCostIndex(rows, titles);
+  const c = unitCostFor(idx, "P2", "P2-17", "2026-10-15");
+  assert.equal((c as any).unitCostSek, 45);
+  assert.equal((c as any).from, "model");
+  assert.equal((unitCostFor(idx, "P2", null, "2026-09-01") as any).unitCostSek, 40); // still by date
+  assert.equal(unitCostFor(idx, "S", null, "2026-10-15").status, "missing"); // "H armband smal" is not "H armband"
+  assert.equal((unitCostFor(idx, "P", null, "2026-10-15") as any).from, "own");
+  // Any price of the model counts for its other colours, sizes included (the owner's rule).
+  assert.equal((unitCostFor(idx, "P2", null, "2026-12-01") as any).unitCostSek, 50);
 });
 
 test("purchase: a new price leaves older orders alone", () => {

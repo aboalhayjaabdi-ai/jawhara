@@ -88,6 +88,22 @@ async function loadPackageContext(supabase: Client, orders: OrderInput[]): Promi
   return out;
 }
 
+/** Prices plus product names, ready for lookups (the same-model rule needs the names). */
+export async function loadCostIndex(supabase: Client) {
+  const [rows, titles] = await Promise.all([loadCostRows(supabase), loadProductTitles(supabase)]);
+  return buildCostIndex(rows, titles);
+}
+
+async function loadProductTitles(supabase: Client): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from("products").select("id, title").order("id").range(from, from + 999);
+    if (error) throw new Error(`Kunde inte läsa produkter: ${error.message}`);
+    for (const p of data ?? []) out.set(p.id, p.title);
+    if ((data ?? []).length < 1000) return out;
+  }
+}
+
 export async function loadCostRows(supabase: Client): Promise<CostRow[]> {
   const out: CostRow[] = [];
   for (let from = 0; ; from += 1000) {
@@ -126,7 +142,7 @@ export type ProfitRange = { start: Date | null; end: Date };
 /** The report for [start, end) -- whole Stockholm days. start = null means "since the first order". */
 export async function getProfitReport(range: ProfitRange): Promise<ProfitReport & { adsConfigured: boolean }> {
   const supabase = await createAuthServerClient();
-  const [orders, costRows, ads] = await Promise.all([loadPaidOrders(supabase, range.start, range.end), loadCostRows(supabase), loadAdSchedule(supabase)]);
+  const [orders, costIndex, ads] = await Promise.all([loadPaidOrders(supabase, range.start, range.end), loadCostIndex(supabase), loadAdSchedule(supabase)]);
   const context = await loadPackageContext(supabase, orders);
 
   const today = stockholmDate();
@@ -139,7 +155,7 @@ export async function getProfitReport(range: ProfitRange): Promise<ProfitReport 
   }
   if (startDay > endDay) startDay = endDay;
 
-  const report = buildReport(orders, context, buildCostIndex(costRows), ads, startDay, endDay);
+  const report = buildReport(orders, context, costIndex, ads, startDay, endDay);
   return { ...report, adsConfigured: ads.rates.length > 0 || ads.days.size > 0 };
 }
 
@@ -161,8 +177,8 @@ export async function getOrderProfit(orderId: string): Promise<OrderProfitResult
 
   const dayStart = stockholmDayStart(order.day);
   const dayEnd = stockholmDayStart(addDays(order.day, 1));
-  const [costRows, ads, context, { count }] = await Promise.all([
-    loadCostRows(supabase),
+  const [costIndex, ads, context, { count }] = await Promise.all([
+    loadCostIndex(supabase),
     loadAdSchedule(supabase),
     loadPackageContext(supabase, [order]),
     supabase
@@ -180,5 +196,5 @@ export async function getOrderProfit(orderId: string): Promise<OrderProfitResult
   const adDay = adCostForDay(ads, order.day);
   const ordersThatDay = count ?? 0;
   const share = included && ordersThatDay > 0 ? adDay / ordersThatDay : 0;
-  return { ...orderProfit(order, buildCostIndex(costRows), freight, share), included, ordersThatDay, adDay, overrideNote: order.override?.note ?? null };
+  return { ...orderProfit(order, costIndex, freight, share), included, ordersThatDay, adDay, overrideNote: order.override?.note ?? null };
 }

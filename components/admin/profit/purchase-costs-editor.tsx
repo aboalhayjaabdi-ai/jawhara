@@ -23,13 +23,15 @@ export type ProductCosts = {
   active: boolean;
   variants: { id: string; title: string }[];
   costs: CostEntry[];
+  /** No price of its own, but another product with the same name (same model) has one. */
+  modelPrice: number | null;
 };
 
 type Filter = "all" | "missing" | "uncertain" | "verified";
-type Status = "missing" | "uncertain" | "verified";
+type Status = "missing" | "model" | "uncertain" | "verified";
 
 function productStatus(p: ProductCosts): Status {
-  if (p.costs.length === 0) return "missing";
+  if (p.costs.length === 0) return p.modelPrice === null ? "missing" : "model";
   return p.costs.some((c) => c.status === "uncertain") ? "uncertain" : "verified";
 }
 
@@ -48,6 +50,7 @@ function currentPrices(p: ProductCosts, today: string): number[] {
 
 const STATUS_BADGE: Record<Status, { cls: string; label: string }> = {
   missing: { cls: "adm-badge adm-badge-critical", label: "Saknar pris" },
+  model: { cls: "adm-badge adm-badge-info", label: "Samma modell" },
   uncertain: { cls: "adm-badge adm-badge-warning", label: "Osäker" },
   verified: { cls: "adm-badge adm-badge-success", label: "Bekräftad" },
 };
@@ -63,22 +66,22 @@ export function PurchaseCostsEditor({ products, today, initialFilter }: { produc
     for (const { p, status } of withStatus) {
       if (!p.active && status === "missing") continue; // archived products without a price are not a gap
       c.all++;
-      c[status]++;
+      c[status === "model" ? "verified" : status]++; // same-model prices count as priced
     }
     return c;
   }, [withStatus]);
 
   const q = query.trim().toLowerCase();
-  const order: Record<Status, number> = { missing: 0, uncertain: 1, verified: 2 };
+  const order: Record<Status, number> = { missing: 0, uncertain: 1, model: 2, verified: 3 };
   const list = withStatus
-    .filter(({ p, status }) => (p.active || status !== "missing") && (filter === "all" || status === filter) && (!q || p.title.toLowerCase().includes(q)))
+    .filter(({ p, status }) => (p.active || status !== "missing") && (filter === "all" || status === filter || (filter === "verified" && status === "model")) && (!q || p.title.toLowerCase().includes(q)))
     .sort((a, b) => order[a.status] - order[b.status] || a.p.title.localeCompare(b.p.title, "sv"));
 
   const tabs: { key: Filter; label: string }[] = [
     { key: "all", label: "Alla" },
     { key: "missing", label: "Saknar pris" },
     { key: "uncertain", label: "Osäkra" },
-    { key: "verified", label: "Bekräftade" },
+    { key: "verified", label: "Har pris" },
   ];
 
   return (
@@ -111,10 +114,11 @@ export function PurchaseCostsEditor({ products, today, initialFilter }: { produc
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium text-gray-900">{p.title}</span>
                     <span className="block text-xs text-gray-500">
-                      {p.costs.length === 0 ? "Inget inköpspris" : `${p.costs.length} ${p.costs.length === 1 ? "pris" : "priser"}`}
+                      {p.costs.length === 0 ? (p.modelPrice !== null ? "Pris från samma modell (annan färg)" : "Inget inköpspris") : `${p.costs.length} ${p.costs.length === 1 ? "pris" : "priser"}`}
                       {!p.active && " · arkiverad"}
                     </span>
                   </span>
+                  {p.costs.length === 0 && p.modelPrice !== null && <span className="text-[13px] font-semibold tabular-nums text-gray-500">{sekAuto(p.modelPrice)}</span>}
                   {prices.length > 0 && p.costs.length > 0 && <span className="text-[13px] font-semibold tabular-nums text-gray-900">{lo === hi ? sekAuto(lo) : `${sek(lo)}–${sek(hi)}`}</span>}
                   <span className={STATUS_BADGE[status].cls}>{STATUS_BADGE[status].label}</span>
                   {isOpen ? <IconChevronDown size={16} className="text-gray-400" /> : <IconChevronRight size={16} className="text-gray-400" />}
