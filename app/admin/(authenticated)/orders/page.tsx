@@ -158,7 +158,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         <div className="adm-card overflow-hidden">
           <Tabs tabs={staffTabs} sp={sp} />
           <OrdersFilterBar mode="fulfillment" locale={locale} />
-          <OrdersTable orders={rows} total={total} mode="fulfillment" locale={locale} returnQuery={returnQuery} emptyState={emptyState} />
+          <OrdersTable orders={rows} total={total} mode="fulfillment" locale={locale} returnQuery={returnQuery} emptyState={emptyState} groupByDate={filters.sort !== "total_price"} />
         </div>
         {pagination}
       </div>
@@ -184,7 +184,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
       <div className="adm-card overflow-hidden">
         <Tabs tabs={FULL_TABS} sp={sp} />
         <OrdersFilterBar carriers={carriers} />
-        <OrdersTable orders={rows} total={total} viewingHidden={filters.view === "hidden"} returnQuery={returnQuery} emptyState={emptyState} />
+        <OrdersTable orders={rows} total={total} viewingHidden={filters.view === "hidden"} returnQuery={returnQuery} emptyState={emptyState} groupByDate={filters.sort !== "total_price"} />
       </div>
       {pagination}
     </div>

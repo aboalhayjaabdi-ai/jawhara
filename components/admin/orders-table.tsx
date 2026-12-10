@@ -50,6 +50,40 @@ function formatWhen(iso: string) {
   return d.toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric", timeZone: tz });
 }
 
+const TZ = "Europe/Stockholm";
+const dayKey = (iso: string | Date) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: TZ }); // YYYY-MM-DD
+
+/** Day heading for the grouped list: "Måndag 7/12" (with the year when it is not this year). */
+function dayHeading(key: string, locale: AdminLocale) {
+  const d = new Date(`${key}T12:00:00Z`);
+  const weekday = d.toLocaleDateString(locale === "zh" ? "zh-CN" : "sv-SE", { weekday: "long", timeZone: "UTC" });
+  const [y, m, day] = key.split("-").map(Number);
+  const thisYear = Number(dayKey(new Date()).slice(0, 4));
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${day}/${m}${y !== thisYear ? ` ${y}` : ""}`;
+}
+
+/** "Idag" / "Igår" next to the heading of today's and yesterday's groups. */
+function relativeDay(key: string, locale: AdminLocale) {
+  const diff = Math.round((Date.parse(dayKey(new Date())) - Date.parse(key)) / 86400000);
+  if (diff === 0) return locale === "zh" ? "今天" : "Idag";
+  if (diff === 1) return locale === "zh" ? "昨天" : "Igår";
+  return null;
+}
+
+const formatTime = (iso: string) => new Date(iso).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+
+/** Consecutive orders of the same (Stockholm) day, in list order. */
+function groupByDay(orders: OrderRow[]) {
+  const groups: { key: string; orders: OrderRow[] }[] = [];
+  for (const o of orders) {
+    const key = dayKey(o.created_at);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.orders.push(o);
+    else groups.push({ key, orders: [o] });
+  }
+  return groups;
+}
+
 function StatusBadge({ tone, label }: { tone: keyof typeof STATUS_TONE_CLASSES; label: string }) {
   return <span className={STATUS_TONE_CLASSES[tone]}>{label}</span>;
 }
@@ -60,7 +94,12 @@ function fulfillmentLabel(status: string | null, mode: "full" | "fulfillment", l
   // No i18n key for "not required" (cancelled/digital orders): show the plain label rather than
   // "Unfulfilled", which would invite staff to ship it.
   if (mode === "full" || status === "FULFILLMENT_NOT_REQUIRED") return base;
-  const key = status === "FULFILLED" ? "orders.status.FULFILLED" : status === "PARTIALLY_FULFILLED" || status === "IN_PROGRESS" ? "orders.status.PARTIALLY_FULFILLED" : "orders.status.UNFULFILLED";
+  const key =
+    status === "FULFILLED"
+      ? "orders.status.FULFILLED"
+      : status === "PARTIALLY_FULFILLED" || status === "IN_PROGRESS"
+        ? "orders.status.PARTIALLY_FULFILLED"
+        : "orders.status.UNFULFILLED";
   return { ...base, label: t(locale, key) };
 }
 
@@ -85,6 +124,7 @@ export function OrdersTable({
   viewingHidden = false,
   returnQuery = "",
   emptyState,
+  groupByDate = false,
 }: {
   orders: OrderRow[];
   /** Matching orders across all pages (the list itself holds one page). */
@@ -94,12 +134,18 @@ export function OrdersTable({
   viewingHidden?: boolean;
   returnQuery?: string;
   emptyState?: React.ReactNode;
+  /** List is in date order: put the orders under a heading per day ("Måndag 7/12"). */
+  groupByDate?: boolean;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
   const [isPending, startTransition] = useTransition();
   const full = mode === "full";
+  const groups = useMemo(() => (groupByDate ? groupByDay(orders) : [{ key: "", orders }]), [groupByDate, orders]);
+  // Inside a day group the date is in the heading, so a row only needs the time.
+  const when = (iso: string) => (groupByDate ? formatTime(iso) : formatWhen(iso));
+  const columnCount = full ? 10 : 6;
 
   // Drop selections that left the list (page change, filter change, rows hidden by an action).
   const idsKey = useMemo(() => orders.map((o) => o.id).join(","), [orders]);
@@ -144,7 +190,9 @@ export function OrdersTable({
         toast(result.error, { error: true });
         return;
       }
-      toast(`${result.fulfilled} ${t(locale, "orders.fulfilledToast")}${result.skipped.length ? `, ${result.skipped.length} ${t(locale, "orders.skipped")}` : ""}`);
+      toast(
+        `${result.fulfilled} ${t(locale, "orders.fulfilledToast")}${result.skipped.length ? `, ${result.skipped.length} ${t(locale, "orders.skipped")}` : ""}`,
+      );
       clearSelection();
       router.refresh();
     });
@@ -212,53 +260,60 @@ export function OrdersTable({
             {selectMode ? t(locale, "common.done") : t(locale, "common.select")}
           </button>
         </div>
-        <ul className="divide-y divide-gray-100">
-          {orders.map((o) => {
-            const financial = financialStatusLabel(o.financial_status, o.cancelled_at);
-            const fulfillment = fulfillmentLabel(o.fulfillment_status, mode, locale);
-            const checked = selected.has(o.id);
-            const body = (
-              <>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="flex min-w-0 items-center gap-1.5 font-semibold text-gray-900">
-                    <span className="truncate">{o.order_number}</span>
-                    {o.isTestOrder && <span className="adm-badge adm-badge-warning">Test</span>}
-                  </span>
-                  {full ? (
-                    <span className="flex-shrink-0 font-semibold tabular-nums text-gray-900">{formatMoney(o.total_price, o.currency_code)}</span>
-                  ) : (
-                    <span className="flex-shrink-0 text-xs text-gray-500">{formatWhen(o.created_at)}</span>
-                  )}
-                </div>
-                <div className="mt-0.5 truncate text-[13px] text-gray-600">
-                  {[o.customerName || (full ? o.email : null) || "—", o.itemCount != null ? `${o.itemCount} ${t(locale, "orders.items")}` : null].filter(Boolean).join(" · ")}
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <StatusBadge tone={fulfillment.tone} label={fulfillment.label} />
-                  {full && <StatusBadge tone={financial.tone} label={financial.label} />}
-                  {full && <span className="ml-auto text-xs text-gray-500">{formatWhen(o.created_at)}</span>}
-                </div>
-                {full && (o.carrier || o.source !== "stripe") && (
-                  <div className="mt-1.5 text-xs text-gray-500">{[o.carrier, PROVIDER_LABEL[o.source]].filter(Boolean).join(" · ")}</div>
-                )}
-              </>
-            );
-            return (
-              <li key={o.id} className={checked ? "bg-[#f1f6fe]" : undefined}>
-                {selectMode ? (
-                  <label className="flex cursor-pointer items-start gap-3 px-4 py-3">
-                    <input type="checkbox" checked={checked} onChange={() => toggle(o.id)} className="mt-0.5 h-5 w-5 flex-shrink-0" />
-                    <div className="min-w-0 flex-1">{body}</div>
-                  </label>
-                ) : (
-                  <Link href={href(o.id)} prefetch={false} className="block px-4 py-3 active:bg-gray-50">
-                    {body}
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        {groups.map((g) => (
+          <section key={g.key || "all"} aria-label={g.key ? dayHeading(g.key, locale) : undefined}>
+            {g.key && <DayHeading dayKey={g.key} locale={locale} className="border-b border-gray-200 px-4 py-2" />}
+            <ul className="divide-y divide-gray-100 border-b border-gray-100 last:border-b-0">
+              {g.orders.map((o) => {
+                const financial = financialStatusLabel(o.financial_status, o.cancelled_at);
+                const fulfillment = fulfillmentLabel(o.fulfillment_status, mode, locale);
+                const checked = selected.has(o.id);
+                const body = (
+                  <>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-1.5 font-semibold text-gray-900">
+                        <span className="truncate">{o.order_number}</span>
+                        {o.isTestOrder && <span className="adm-badge adm-badge-warning">Test</span>}
+                      </span>
+                      {full ? (
+                        <span className="flex-shrink-0 font-semibold tabular-nums text-gray-900">{formatMoney(o.total_price, o.currency_code)}</span>
+                      ) : (
+                        <span className="flex-shrink-0 text-xs text-gray-500">{when(o.created_at)}</span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 truncate text-[13px] text-gray-600">
+                      {[o.customerName || (full ? o.email : null) || "—", o.itemCount != null ? `${o.itemCount} ${t(locale, "orders.items")}` : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <StatusBadge tone={fulfillment.tone} label={fulfillment.label} />
+                      {full && <StatusBadge tone={financial.tone} label={financial.label} />}
+                      {full && <span className="ml-auto text-xs text-gray-500">{when(o.created_at)}</span>}
+                    </div>
+                    {full && (o.carrier || o.source !== "stripe") && (
+                      <div className="mt-1.5 text-xs text-gray-500">{[o.carrier, PROVIDER_LABEL[o.source]].filter(Boolean).join(" · ")}</div>
+                    )}
+                  </>
+                );
+                return (
+                  <li key={o.id} className={checked ? "bg-[#f1f6fe]" : undefined}>
+                    {selectMode ? (
+                      <label className="flex cursor-pointer items-start gap-3 px-4 py-3">
+                        <input type="checkbox" checked={checked} onChange={() => toggle(o.id)} className="mt-0.5 h-5 w-5 flex-shrink-0" />
+                        <div className="min-w-0 flex-1">{body}</div>
+                      </label>
+                    ) : (
+                      <Link href={href(o.id)} prefetch={false} className="block px-4 py-3 active:bg-gray-50">
+                        {body}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
       </div>
 
       {/* ---------------------------------------------------------------- tablet/desktop: table */}
@@ -279,7 +334,7 @@ export function OrdersTable({
                 />
               </th>
               <th>{t(locale, "orders.col.order")}</th>
-              <th>{t(locale, "orders.col.date")}</th>
+              <th>{groupByDate ? (locale === "zh" ? "时间" : "Tid") : t(locale, "orders.col.date")}</th>
               <th>{t(locale, "orders.col.customer")}</th>
               {full && <th className="hidden xl:table-cell">Kanal</th>}
               {full && <th className="text-right">Summa</th>}
@@ -290,49 +345,60 @@ export function OrdersTable({
             </tr>
           </thead>
           <tbody>
-            {orders.map((o) => {
-              const financial = financialStatusLabel(o.financial_status, o.cancelled_at);
-              const fulfillment = fulfillmentLabel(o.fulfillment_status, mode, locale);
-              const checked = selected.has(o.id);
-              return (
-                <tr
-                  key={o.id}
-                  aria-selected={checked}
-                  onClick={(e) => {
-                    if (isInteractive(e.target)) return;
-                    if (e.metaKey || e.ctrlKey) window.open(href(o.id), "_blank");
-                    else router.push(href(o.id));
-                  }}
-                  className="cursor-pointer"
-                >
-                  <td>
-                    <input type="checkbox" aria-label={`Välj ${o.order_number}`} checked={checked} onChange={() => toggle(o.id)} className="h-4 w-4" />
+            {groups.map((g) => [
+              g.key && (
+                <tr key={`day-${g.key}`} className="adm-table-group">
+                  <td colSpan={columnCount}>
+                    <DayHeading dayKey={g.key} locale={locale} />
                   </td>
-                  <td className="whitespace-nowrap">
-                    <Link href={href(o.id)} prefetch={false} className="inline-flex items-center gap-1.5 font-semibold text-gray-900 hover:underline">
-                      {o.order_number}
-                      {o.isTestOrder && <span className="adm-badge adm-badge-warning">Test</span>}
-                    </Link>
-                  </td>
-                  <td className="whitespace-nowrap text-gray-600">{formatWhen(o.created_at)}</td>
-                  <td className="max-w-[220px] truncate text-gray-900">{o.customerName || (full ? o.email : null) || <span className="text-gray-400">{full ? "Ingen kund" : "—"}</span>}</td>
-                  {full && <td className="hidden whitespace-nowrap text-gray-600 xl:table-cell">{PROVIDER_LABEL[o.source]}</td>}
-                  {full && <td className="whitespace-nowrap text-right tabular-nums text-gray-900">{formatMoney(o.total_price, o.currency_code)}</td>}
-                  {full && (
-                    <td className="whitespace-nowrap">
-                      <StatusBadge tone={financial.tone} label={financial.label} />
-                    </td>
-                  )}
-                  <td className="whitespace-nowrap">
-                    <StatusBadge tone={fulfillment.tone} label={fulfillment.label} />
-                  </td>
-                  <td className="hidden whitespace-nowrap text-gray-600 lg:table-cell">
-                    {o.itemCount ?? 0} {o.itemCount === 1 ? "artikel" : "artiklar"}
-                  </td>
-                  {full && <td className="hidden whitespace-nowrap text-gray-600 xl:table-cell">{o.carrier ?? "—"}</td>}
                 </tr>
-              );
-            })}
+              ),
+              ...g.orders.map((o) => {
+                const financial = financialStatusLabel(o.financial_status, o.cancelled_at);
+                const fulfillment = fulfillmentLabel(o.fulfillment_status, mode, locale);
+                const checked = selected.has(o.id);
+                return (
+                  <tr
+                    key={o.id}
+                    aria-selected={checked}
+                    onClick={(e) => {
+                      if (isInteractive(e.target)) return;
+                      if (e.metaKey || e.ctrlKey) window.open(href(o.id), "_blank");
+                      else router.push(href(o.id));
+                    }}
+                    className="cursor-pointer"
+                  >
+                    <td>
+                      <input type="checkbox" aria-label={`Välj ${o.order_number}`} checked={checked} onChange={() => toggle(o.id)} className="h-4 w-4" />
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <Link href={href(o.id)} prefetch={false} className="inline-flex items-center gap-1.5 font-semibold text-gray-900 hover:underline">
+                        {o.order_number}
+                        {o.isTestOrder && <span className="adm-badge adm-badge-warning">Test</span>}
+                      </Link>
+                    </td>
+                    <td className="whitespace-nowrap text-gray-600">{when(o.created_at)}</td>
+                    <td className="max-w-[220px] truncate text-gray-900">
+                      {o.customerName || (full ? o.email : null) || <span className="text-gray-400">{full ? "Ingen kund" : "—"}</span>}
+                    </td>
+                    {full && <td className="hidden whitespace-nowrap text-gray-600 xl:table-cell">{PROVIDER_LABEL[o.source]}</td>}
+                    {full && <td className="whitespace-nowrap text-right tabular-nums text-gray-900">{formatMoney(o.total_price, o.currency_code)}</td>}
+                    {full && (
+                      <td className="whitespace-nowrap">
+                        <StatusBadge tone={financial.tone} label={financial.label} />
+                      </td>
+                    )}
+                    <td className="whitespace-nowrap">
+                      <StatusBadge tone={fulfillment.tone} label={fulfillment.label} />
+                    </td>
+                    <td className="hidden whitespace-nowrap text-gray-600 lg:table-cell">
+                      {o.itemCount ?? 0} {o.itemCount === 1 ? "artikel" : "artiklar"}
+                    </td>
+                    {full && <td className="hidden whitespace-nowrap text-gray-600 xl:table-cell">{o.carrier ?? "—"}</td>}
+                  </tr>
+                );
+              }),
+            ])}
           </tbody>
         </table>
       </div>
@@ -340,7 +406,11 @@ export function OrdersTable({
       {/* ---------------------------------------------------------------- bulk action bar */}
       {selected.size > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:pl-[var(--adm-sidebar-w,15rem)]">
-          <div role="toolbar" aria-label="Massåtgärder" className="flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-xl bg-[#1a1a1a] p-2 pl-3 text-[13px] text-white shadow-2xl">
+          <div
+            role="toolbar"
+            aria-label="Massåtgärder"
+            className="flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-xl bg-[#1a1a1a] p-2 pl-3 text-[13px] text-white shadow-2xl"
+          >
             <span className="mr-auto font-medium">
               {selected.size} {t(locale, "orders.selected")}
             </span>
@@ -364,12 +434,28 @@ export function OrdersTable({
                   Ta bort
                 </button>
               ))}
-            <button type="button" onClick={clearSelection} aria-label={t(locale, "common.clearSelection")} title={t(locale, "common.clearSelection")} className="flex h-8 w-8 items-center justify-center rounded-md text-gray-300 hover:bg-white/10 hover:text-white">
+            <button
+              type="button"
+              onClick={clearSelection}
+              aria-label={t(locale, "common.clearSelection")}
+              title={t(locale, "common.clearSelection")}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-gray-300 hover:bg-white/10 hover:text-white"
+            >
               <IconX size={18} />
             </button>
           </div>
         </div>
       )}
     </>
+  );
+}
+
+function DayHeading({ dayKey: key, locale, className = "" }: { dayKey: string; locale: AdminLocale; className?: string }) {
+  const rel = relativeDay(key, locale);
+  return (
+    <h3 className={`flex items-baseline gap-2 bg-[#f7f7f7] text-[13px] font-semibold text-gray-900 ${className}`}>
+      {dayHeading(key, locale)}
+      {rel && <span className="text-xs font-normal text-gray-500">{rel}</span>}
+    </h3>
   );
 }

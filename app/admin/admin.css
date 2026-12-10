@@ -629,3 +629,14 @@
 }
 
 @tailwind utilities;
+
+/* Day heading row inside a table grouped by date (orders list). */
+.adm-table tbody tr.adm-table-group td {
+  background: #f7f7f7;
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--adm-border-subdued);
+}
+.adm-table tbody tr.adm-table-group:hover {
+  background: transparent;
+}
