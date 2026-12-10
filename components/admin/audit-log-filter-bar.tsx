@@ -1,64 +1,50 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { FilterChips, FilterSelect, ListSearchInput, useListParams, type FilterChip } from "./list-controls";
+import { IconFilter } from "./icons";
+import { AUDIT_ENTITY_LABELS } from "@/lib/admin/audit-labels";
 
-const ENTITY_TYPES = [
-  "collection",
-  "content_page",
-  "customer",
-  "customer_saved_view",
-  "discount",
-  "email_template",
-  "marketing_settings",
-  "order",
-  "product",
-  "product_template",
-  "product_variant",
-  "review",
-  "store_settings",
-  "storefront_layout",
-  "storefront_menu",
-  "storefront_menu_item",
-  "url_redirect",
-];
+const ENTITY_OPTIONS = Object.entries(AUDIT_ENTITY_LABELS).sort((a, b) => a[1].localeCompare(b[1], "sv")) as [string, string][];
 
+function DateFilter({ label, param }: { label: string; param: string }) {
+  const { get, navigate } = useListParams();
+  return (
+    <label className="block">
+      <span className="adm-label">{label}</span>
+      <input type="date" value={get(param)} onChange={(e) => navigate({ [param]: e.target.value || null })} className="adm-input w-full" />
+    </label>
+  );
+}
+
+/** Search on the action code, with object type and date range behind a Filter toggle. */
 export function AuditLogFilterBar() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [q, setQ] = useState(searchParams.get("q") ?? "");
+  const { get } = useListParams();
+  const [open, setOpen] = useState(false);
 
-  function update(patch: Record<string, string | null>) {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [key, value] of Object.entries(patch)) {
-      if (value) params.set(key, value);
-      else params.delete(key);
-    }
-    params.delete("page");
-    router.push(`/admin/audit-log?${params.toString()}`);
-  }
+  const chips: FilterChip[] = [];
+  if (get("entityType")) chips.push({ key: "entityType", text: `Typ: ${AUDIT_ENTITY_LABELS[get("entityType")] ?? get("entityType")}`, clear: { entityType: null } });
+  if (get("from")) chips.push({ key: "from", text: `Från ${get("from")}`, clear: { from: null } });
+  if (get("to")) chips.push({ key: "to", text: `Till ${get("to")}`, clear: { to: null } });
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && update({ q })}
-        onBlur={() => update({ q })}
-        placeholder="Sök åtgärd (t.ex. orders.refund)…"
-        className="adm-input w-full sm:w-64"
-      />
-      <select defaultValue={searchParams.get("entityType") ?? ""} onChange={(e) => update({ entityType: e.target.value || null })} className="adm-input">
-        <option value="">Alla typer</option>
-        {ENTITY_TYPES.map((t) => (
-          <option key={t} value={t}>
-            {t}
-          </option>
-        ))}
-      </select>
-      <input type="date" defaultValue={searchParams.get("from") ?? ""} onChange={(e) => update({ from: e.target.value || null })} className="adm-input" />
-      <span className="text-xs text-gray-400">till</span>
-      <input type="date" defaultValue={searchParams.get("to") ?? ""} onChange={(e) => update({ to: e.target.value || null })} className="adm-input" />
+    <div className="border-b border-gray-200">
+      <div className="flex items-center gap-2 px-3 py-2">
+        <ListSearchInput placeholder="Sök åtgärd, t.ex. orders.cancel…" />
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={`adm-btn flex-shrink-0 ${open ? "bg-gray-100" : ""}`}>
+          <IconFilter size={16} />
+          <span className="hidden sm:inline">Filter</span>
+          {chips.length > 0 && <span className="rounded-full bg-[#303030] px-1.5 text-[11px] font-semibold leading-[18px] text-white">{chips.length}</span>}
+        </button>
+      </div>
+      {open && (
+        <div className="grid grid-cols-1 gap-3 border-t border-gray-100 bg-gray-50 px-3 py-3 min-[420px]:grid-cols-2 lg:grid-cols-3">
+          <FilterSelect label="Objekt" param="entityType" options={ENTITY_OPTIONS} allLabel="Alla typer" />
+          <DateFilter label="Från och med" param="from" />
+          <DateFilter label="Till och med" param="to" />
+        </div>
+      )}
+      <FilterChips chips={chips} />
     </div>
   );
 }

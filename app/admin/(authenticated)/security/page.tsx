@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { createAuthBrowserClient } from "@/lib/supabase/browser-auth";
-import { toast } from "@/components/admin/confirm-dialog";
+import { confirmAction, toast } from "@/components/admin/confirm-dialog";
+import { PageHeader } from "@/components/admin/ui";
+import { CopyButton } from "@/components/admin/copy-button";
+import { IconShield } from "@/components/admin/icons";
 
 type Factor = { id: string; friendly_name?: string | null; status: string; factor_type: string };
 
@@ -75,6 +78,8 @@ export default function AdminSecurityPage() {
   }
 
   async function removeFactor(factorId: string) {
+    setError(null);
+    if (!(await confirmAction({ title: "Ta bort tvåfaktorsautentisering?", message: "Ditt konto skyddas då bara av lösenordet tills du aktiverar det igen.", confirmLabel: "Ta bort", destructive: true }))) return;
     const supabase = createAuthBrowserClient();
     const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId });
     if (unenrollError) setError(unenrollError.message);
@@ -84,74 +89,107 @@ export default function AdminSecurityPage() {
     }
   }
 
-  const hasVerifiedFactor = factors.some((f) => f.status === "verified");
+  const verified = factors.filter((f) => f.status === "verified");
+  const hasVerifiedFactor = verified.length > 0;
 
   return (
-    <div className="max-w-xl">
-      <h1 className="mb-1 adm-page-title">Säkerhet</h1>
-      <p className="mb-6 text-xs text-gray-500">Hantera tvåfaktorsautentisering (TOTP) för ditt eget konto.</p>
+    <div className="adm-page-narrow">
+      <PageHeader title="Säkerhet" backHref="/admin/settings" backLabel="Tillbaka till inställningar" subtitle="Tvåfaktorsautentisering (TOTP) för ditt eget konto." />
 
-      {loading ? (
-        <p className="text-sm text-gray-400">Laddar…</p>
-      ) : (
-        <div className="space-y-4">
-          <div className="adm-card adm-card-pad">
-            <div className="mb-3 adm-card-title">Tvåfaktorsautentisering</div>
-
-            {factors.filter((f) => f.status === "verified").map((f) => (
-              <div key={f.id} className="mb-2 flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm">
-                <span className="text-[#0c5132]">✓ {f.friendly_name ?? "Autentiseringsapp"} – aktiv</span>
-                <button type="button" onClick={() => removeFactor(f.id)} className="text-xs text-[#c70a24] underline hover:text-[#8e0b21]">
-                  Ta bort
-                </button>
-              </div>
-            ))}
-
-            {!hasVerifiedFactor && !enrolling && (
-              <>
-                <p className="mb-3 text-sm text-gray-600">
-                  Lägg till ett extra säkerhetslager: efter ditt lösenord krävs även en 6-siffrig kod från en autentiseringsapp
-                  (t.ex. Google Authenticator, 1Password eller Authy) för att logga in.
-                </p>
-                <button type="button" onClick={startEnroll} className="adm-btn-primary">
-                  Aktivera tvåfaktorsautentisering
-                </button>
-              </>
-            )}
-
-            {enrolling && qrCode && (
-              <div className="space-y-3">
-                <p className="text-sm text-gray-600">Skanna QR-koden med din autentiseringsapp, eller ange nyckeln manuellt.</p>
-                <div className="flex justify-center" dangerouslySetInnerHTML={{ __html: qrCode }} />
-                {secret && (
-                  <div className="rounded-md bg-gray-50 p-2 text-center font-mono text-xs text-gray-600 select-all">{secret}</div>
-                )}
-                <div>
-                  <label className="adm-label">Ange den 6-siffriga koden från appen för att bekräfta</label>
-                  <input
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    maxLength={6}
-                    inputMode="numeric"
-                    className="adm-input w-full"
-                    placeholder="123456"
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <button type="button" onClick={confirmEnroll} disabled={code.length !== 6} className="adm-btn-primary">
-                    Bekräfta
-                  </button>
-                  <button type="button" onClick={cancelEnroll} className="text-xs text-gray-500">
-                    Avbryt
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {error && <div className="mt-3 text-sm text-[#c70a24]">{error}</div>}
-          </div>
+      <section className="adm-card">
+        <div className="adm-card-header">
+          <h2 className="adm-card-title">Tvåfaktorsautentisering</h2>
+          {!loading && (hasVerifiedFactor ? <span className="adm-badge adm-badge-dot adm-badge-success">Aktiv</span> : <span className="adm-badge adm-badge-dot adm-badge-warning">Inte aktiverad</span>)}
         </div>
-      )}
+        <div className="adm-card-pad">
+          {loading ? (
+            <div className="flex items-center gap-2 text-[13px] text-gray-500">
+              <span className="adm-spinner" aria-hidden="true" /> Laddar…
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {verified.length > 0 && (
+                <ul className="divide-y divide-gray-100 rounded-md border border-gray-200">
+                  {verified.map((f) => (
+                    <li key={f.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <IconShield className="h-4 w-4 flex-shrink-0 text-gray-500" />
+                        <span className="truncate text-[13px] text-gray-900">{f.friendly_name || "Autentiseringsapp"}</span>
+                      </div>
+                      <button type="button" onClick={() => removeFactor(f.id)} className="adm-btn adm-btn-sm">
+                        Ta bort
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {!hasVerifiedFactor && !enrolling && (
+                <>
+                  <p className="text-[13px] text-gray-600">
+                    Lägg till ett extra säkerhetslager: efter lösenordet krävs även en 6-siffrig kod från en autentiseringsapp (t.ex.
+                    Google Authenticator, 1Password eller Authy) för att logga in.
+                  </p>
+                  <button type="button" onClick={startEnroll} className="adm-btn-primary">
+                    Aktivera tvåfaktorsautentisering
+                  </button>
+                </>
+              )}
+
+              {enrolling && qrCode && (
+                <div className="space-y-3">
+                  <p className="text-[13px] text-gray-600">Skanna QR-koden med din autentiseringsapp, eller ange nyckeln manuellt.</p>
+                  <div className="flex justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={qrImageSrc(qrCode)} alt="QR-kod för autentiseringsappen" width={176} height={176} className="h-44 w-44 rounded-md border border-gray-200 bg-white p-2" />
+                  </div>
+                  {secret && (
+                    <div className="flex items-center justify-center gap-2">
+                      <code className="select-all break-all rounded-md bg-gray-50 px-2 py-1 text-center font-mono text-xs text-gray-700">{secret}</code>
+                      <CopyButton value={secret} label="Kopiera nyckel" />
+                    </div>
+                  )}
+                  <div>
+                    <label htmlFor="mfa-code" className="adm-label">Ange den 6-siffriga koden från appen</label>
+                    <input
+                      id="mfa-code"
+                      value={code}
+                      onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && code.length === 6) confirmEnroll();
+                      }}
+                      maxLength={6}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      className="adm-input w-full font-mono tracking-widest"
+                      placeholder="123456"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={cancelEnroll} className="adm-btn">
+                      Avbryt
+                    </button>
+                    <button type="button" onClick={confirmEnroll} disabled={code.length !== 6} className="adm-btn-primary">
+                      Bekräfta
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {error && <div className="adm-banner adm-banner-critical">{error}</div>}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
+}
+
+/** auth-js returns the QR code as `data:image/svg+xml;utf-8,<svg…>` (raw markup); percent-encode the
+ * markup so it's a valid image URL (a raw `#` would otherwise cut it off). */
+function qrImageSrc(qr: string): string {
+  const prefix = "data:image/svg+xml;utf-8,";
+  const body = qr.startsWith(prefix) ? qr.slice(prefix.length) : qr;
+  if (body.startsWith("%3C") || body.startsWith("%3c")) return prefix + body;
+  return prefix + encodeURIComponent(body);
 }

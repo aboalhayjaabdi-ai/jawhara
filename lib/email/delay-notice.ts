@@ -67,13 +67,22 @@ async function shopifyDeliveryInfo(shopifyIds: string[]): Promise<Map<string, { 
 
 /** Shipped orders whose latest delivery date is tomorrow or has passed, not delivered in Shopify, not yet e-mailed. */
 export async function listDelayCandidates(now: Date = new Date()): Promise<DelayCandidate[]> {
-  const { data, error } = await supabaseService
-    .from("orders")
-    .select("id, order_number, email, created_at, shopify_id, financial_status, cancelled_at, is_test_order, hidden_at, shipping_address_id, fulfillments(tracking_number, status)")
-    .gte("created_at", ORDERS_FROM)
-    .not("shopify_id", "is", null)
-    .order("created_at");
-  if (error) throw new Error(`Could not load orders: ${error.message}`);
+  // Paged: PostgREST returns at most 1000 rows per request, and this list is oldest-first, so
+  // without paging the newest orders would silently fall off once there are more.
+  const data: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error } = await supabaseService
+      .from("orders")
+      .select("id, order_number, email, created_at, shopify_id, financial_status, cancelled_at, is_test_order, hidden_at, shipping_address_id, fulfillments(tracking_number, status)")
+      .gte("created_at", ORDERS_FROM)
+      .not("shopify_id", "is", null)
+      .order("created_at")
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw new Error(`Could not load orders: ${error.message}`);
+    data.push(...(page ?? []));
+    if (!page || page.length < 1000) break;
+  }
   const shipped = (data ?? []).filter(
     (o: any) =>
       !o.cancelled_at && !o.is_test_order && !o.hidden_at &&

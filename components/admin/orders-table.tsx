@@ -39,12 +39,15 @@ function formatMoney(amount: number | null, currency: string) {
 function formatWhen(iso: string) {
   const d = new Date(iso);
   const now = new Date();
-  const time = d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
-  const dayDiff = Math.round((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000);
+  // Always Stockholm time, so the server render (UTC on Vercel) and the browser agree.
+  const tz = "Europe/Stockholm";
+  const dayKey = (x: Date) => x.toLocaleDateString("sv-SE", { timeZone: tz }); // YYYY-MM-DD
+  const time = d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit", timeZone: tz });
+  const dayDiff = Math.round((Date.parse(dayKey(now)) - Date.parse(dayKey(d))) / 86400000);
   if (dayDiff === 0) return `Idag ${time}`;
   if (dayDiff === 1) return `Igår ${time}`;
-  if (d.getFullYear() === now.getFullYear()) return `${d.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })} ${time}`;
-  return d.toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric" });
+  if (dayKey(d).slice(0, 4) === dayKey(now).slice(0, 4)) return `${d.toLocaleDateString("sv-SE", { day: "numeric", month: "short", timeZone: tz })} ${time}`;
+  return d.toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric", timeZone: tz });
 }
 
 function StatusBadge({ tone, label }: { tone: keyof typeof STATUS_TONE_CLASSES; label: string }) {

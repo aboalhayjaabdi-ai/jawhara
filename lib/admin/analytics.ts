@@ -187,6 +187,7 @@ export async function getLowStockVariants(threshold: number, limit: number, offs
     .eq("products.status", "active")
     .lte("inventory_quantity", threshold)
     .order("inventory_quantity", { ascending: true })
+    .order("id", { ascending: true }) // stable paging among equal quantities
     .range(offset, offset + limit - 1);
 
   const rows = ((data ?? []) as any[]).map((v) => ({

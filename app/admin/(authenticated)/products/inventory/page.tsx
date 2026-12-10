@@ -1,92 +1,87 @@
 import Link from "next/link";
 import { getLowStockVariants } from "@/lib/admin/analytics";
+import { PageHeader, Pagination, pageHref } from "@/components/admin/ui";
+import { IconProduct } from "@/components/admin/icons";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Lågt lager" };
 
 const PAGE_SIZE = 50;
+
+function stockBadge(q: number) {
+  if (q < 0) return <span className="adm-badge adm-badge-critical">{q} i lager</span>;
+  if (q === 0) return <span className="adm-badge adm-badge-critical">Slut i lager</span>;
+  return <span className="adm-badge adm-badge-warning">{q} i lager</span>;
+}
 
 export default async function InventoryLowStockPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const threshold = Math.max(0, Number(one(sp.threshold) ?? "5") || 5);
-  const page = Math.max(1, Number(one(sp.page) ?? "1") || 1);
+  // A threshold of 0 ("only sold out") is valid: it used to fall back to 5.
+  const rawThreshold = Number.parseInt(one(sp.threshold) ?? "", 10);
+  const threshold = Number.isFinite(rawThreshold) ? Math.min(Math.max(0, rawThreshold), 100000) : 5;
+  const page = Math.max(1, Number(one(sp.page) || "1") || 1);
   const offset = (page - 1) * PAGE_SIZE;
 
   const { rows, count } = await getLowStockVariants(threshold, PAGE_SIZE, offset);
   const hasNextPage = page * PAGE_SIZE < count;
+  const rangeLabel = count > 0 ? `${offset + 1}–${offset + rows.length} av ${count}` : null;
 
   return (
-    <div className="max-w-4xl">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link href="/admin/products" className="inline-flex items-center gap-1 text-[13px] font-medium text-gray-500 hover:text-gray-900">
-            ← Produkter
+    <div className="adm-page">
+      <PageHeader
+        title="Lågt lager"
+        backHref="/admin/products"
+        backLabel="Tillbaka till produkter"
+        subtitle={`${count} ${count === 1 ? "variant" : "varianter"} med ${threshold} eller färre i lager (aktiva produkter)`}
+        actions={
+          <Link href="/admin/products/inventory/history" className="adm-btn">
+            Lagerhistorik
           </Link>
-          <h1 className="mt-1 adm-page-title">Lågt lager</h1>
-        </div>
-        <Link href="/admin/products/inventory/history" className="adm-link text-[13px] font-medium">
-          Lagerhistorik (hela butiken)
-        </Link>
-      </div>
+        }
+      />
 
-      <form className="mb-4 flex items-center gap-2 text-sm">
-        <label className="adm-label">Gräns</label>
-        <input type="number" name="threshold" defaultValue={threshold} className="adm-input adm-input-sm w-20 px-2" />
-        <button type="submit" className="adm-btn">
-          Uppdatera
-        </button>
-      </form>
+      <section className="adm-card overflow-hidden">
+        <form className="flex flex-wrap items-end gap-2 border-b border-gray-200 px-3 py-2">
+          <label className="block">
+            <span className="adm-label">Visa varianter med högst</span>
+            <span className="flex items-center gap-2">
+              <input type="number" name="threshold" min={0} inputMode="numeric" defaultValue={threshold} className="adm-input w-24" />
+              <span className="text-[13px] text-gray-600">i lager</span>
+            </span>
+          </label>
+          <button type="submit" className="adm-btn">
+            Uppdatera
+          </button>
+        </form>
 
-      <div className="mb-3 adm-card-title">{count} varianter med {threshold} eller färre i lager</div>
-
-      <div className="adm-card">
-        <table className="adm-table">
-          <thead>
-            <tr className="border-b border-gray-200 text-left adm-card-title">
-              <th className="p-3">Produkt</th>
-              <th className="p-3">Alternativ</th>
-              <th className="p-3">Lagerantal</th>
-              <th className="p-3"></th>
-            </tr>
-          </thead>
-          <tbody>
+        {rows.length === 0 ? (
+          <p className="px-4 py-12 text-center text-[13px] text-gray-500">Inga varianter under gränsen.</p>
+        ) : (
+          <ul className="divide-y divide-gray-100">
             {rows.map((v) => (
-              <tr key={v.variantId} className="">
-                <td className="p-3 font-medium text-gray-900">{v.title}</td>
-                <td className="p-3 text-gray-500">{v.option ?? "—"}</td>
-                <td className={`p-3 font-medium ${v.quantity <= 0 ? "text-rose-600" : "text-amber-600"}`}>{v.quantity}</td>
-                <td className="p-3">
-                  <a href={`/products/${v.productHandle}`} target="_blank" rel="noreferrer" className="adm-link text-xs">
+              <li key={v.variantId} className="flex items-center gap-3 px-4 py-2.5">
+                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border border-gray-200 bg-gray-50 text-gray-400">
+                  <IconProduct className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/admin/products/${v.productId}`} prefetch={false} className="block truncate text-[13px] font-medium text-gray-900 hover:underline">
+                    {v.title}
+                  </Link>
+                  <div className="truncate text-xs text-gray-500">{v.option ?? "Standard"}</div>
+                </div>
+                <div className="flex flex-shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+                  {stockBadge(v.quantity)}
+                  <a href={`/products/${v.productHandle}`} target="_blank" rel="noreferrer" className="adm-link hidden text-xs sm:inline">
                     Visa i butiken
                   </a>
-                </td>
-              </tr>
+                </div>
+              </li>
             ))}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={4} className="p-6 text-center text-sm text-gray-400">
-                  Inga varianter under gränsen.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {(page > 1 || hasNextPage) && (
-        <div className="mt-6 flex justify-center gap-6 text-xs font-semibold">
-          {page > 1 && (
-            <Link href={`/admin/products/inventory?threshold=${threshold}&page=${page - 1}`} className="text-gray-500 hover:text-gray-900">
-              Föregående
-            </Link>
-          )}
-          {hasNextPage && (
-            <Link href={`/admin/products/inventory?threshold=${threshold}&page=${page + 1}`} className="text-gray-500 hover:text-gray-900">
-              Nästa
-            </Link>
-          )}
-        </div>
-      )}
+          </ul>
+        )}
+      </section>
+      <Pagination prevHref={page > 1 ? pageHref("/admin/products/inventory", sp, page - 1) : null} nextHref={hasNextPage ? pageHref("/admin/products/inventory", sp, page + 1) : null} label={rangeLabel} />
     </div>
   );
 }

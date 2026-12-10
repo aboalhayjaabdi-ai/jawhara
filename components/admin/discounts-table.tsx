@@ -33,7 +33,7 @@ const SHAPE_LABEL: Record<string, string> = { order_percentage: "Procent på ord
 
 function formatDate(iso: string | null) {
   if (!iso) return null;
-  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric" });
+  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric", timeZone: "Europe/Stockholm" });
 }
 
 function period(d: DiscountRow) {

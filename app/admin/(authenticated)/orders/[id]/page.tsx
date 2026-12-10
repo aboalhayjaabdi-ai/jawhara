@@ -33,7 +33,7 @@ function formatMoney(amount: number | null, currency: string) {
 
 function formatDate(iso: string | null) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" });
 }
 
 const CARD_HEADER = "flex items-center justify-between gap-3 px-4 pt-3.5 md:px-5";

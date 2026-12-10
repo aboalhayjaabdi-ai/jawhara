@@ -1,7 +1,7 @@
 import { supabaseService } from "@/lib/supabase/service-client";
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" });
 }
 
 const ACTION_LABELS: Record<string, string> = {

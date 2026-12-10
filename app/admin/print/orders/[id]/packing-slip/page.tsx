@@ -5,7 +5,7 @@ import { PrintButton } from "@/components/admin/print-button";
 export const dynamic = "force-dynamic";
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "long", day: "numeric" });
+  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "long", day: "numeric", timeZone: "Europe/Stockholm" });
 }
 
 export default async function PackingSlipPage({ params }: { params: Promise<{ id: string }> }) {

@@ -1,20 +1,21 @@
 import { requireAdmin } from "@/lib/admin/auth";
 import { listStaff } from "@/lib/admin/staff";
 import { StaffList } from "@/components/admin/staff-list";
+import { Banner, PageHeader } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Personal" };
 
 export default async function AdminStaffPage() {
   const admin = await requireAdmin();
 
   if (admin.role !== "admin") {
     return (
-      <div className="max-w-xl">
-        <h1 className="mb-2 adm-page-title">Personal</h1>
-        <p className="text-sm text-gray-500">
-          Den här sidan är endast tillgänglig för administratörer. Kontakta en administratör om du behöver hantera
-          personalkonton.
-        </p>
+      <div className="adm-page-narrow">
+        <PageHeader title="Personal" backHref="/admin/settings" backLabel="Tillbaka till inställningar" />
+        <Banner tone="info">
+          Den här sidan är endast tillgänglig för administratörer. Kontakta en administratör om du behöver hantera personalkonton.
+        </Banner>
       </div>
     );
   }
@@ -22,9 +23,8 @@ export default async function AdminStaffPage() {
   const staff = await listStaff();
 
   return (
-    <div className="max-w-3xl">
-      <h1 className="mb-1 adm-page-title">Personal</h1>
-      <p className="mb-6 text-xs text-gray-500">Bjud in medarbetare, hantera roller och inaktivera åtkomst.</p>
+    <div className="adm-page-narrow">
+      <PageHeader title="Personal" backHref="/admin/settings" backLabel="Tillbaka till inställningar" subtitle="Bjud in medarbetare, hantera roller och inaktivera åtkomst." />
       <StaffList initial={staff} selfAdminId={admin.adminId} />
     </div>
   );

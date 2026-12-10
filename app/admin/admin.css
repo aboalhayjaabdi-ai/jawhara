@@ -241,12 +241,12 @@
 }
 /* Compact variant for inline table inputs (quantities, prices): small on desktop, still a full
    touch target on phones. */
-.adm-input-sm:where(.adm-input) {
+.adm-input-sm:where(.adm-input, .adm-select) {
   min-height: 2rem;
   padding: 0.25rem 0.5rem;
 }
 @media (pointer: coarse) {
-  .adm-input-sm:where(.adm-input) {
+  .adm-input-sm:where(.adm-input, .adm-select) {
     min-height: 2.5rem;
   }
 }

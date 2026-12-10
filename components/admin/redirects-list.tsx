@@ -6,7 +6,7 @@ import { createRedirect, deleteRedirect } from "@/app/admin/(authenticated)/sett
 export type RedirectRow = { id: string; sourcePath: string; destinationPath: string; createdAt: string };
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric" });
+  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric", timeZone: "Europe/Stockholm" });
 }
 
 export function RedirectsList({ initial }: { initial: RedirectRow[] }) {

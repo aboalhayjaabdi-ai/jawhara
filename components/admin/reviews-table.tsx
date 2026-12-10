@@ -31,7 +31,7 @@ const STATUS_CLASS: Record<string, string> = {
 const SOURCE_LABEL: Record<string, string> = { judgeme: "Judge.me", storefront: "Webbutik", manual: "Manuell" };
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric" });
+  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric", timeZone: "Europe/Stockholm" });
 }
 
 function Stars({ rating }: { rating: number }) {

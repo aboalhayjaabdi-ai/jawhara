@@ -20,7 +20,7 @@ export default async function AdminContentPage() {
           href: `/admin/content/${p.id}`,
           title: p.title,
           meta: `/pages/${p.handle} · ${TYPE_LABEL[p.type] ?? p.type}`,
-          aside: <span className="hidden text-xs sm:inline">Ändrad {new Date(p.updated_at).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric" })}</span>,
+          aside: <span className="hidden text-xs sm:inline">Ändrad {new Date(p.updated_at).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric", timeZone: "Europe/Stockholm" })}</span>,
         }))}
         empty={<EmptyState icon={<IconContent />} title="Inga sidor hittades" />}
       />
