@@ -76,8 +76,9 @@ export function redactPersonalData(text: string): string {
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[e-postadress]")
     .replace(/\b(?:19|20)?\d{6}[-+]\d{4}\b/g, "[personnummer]")
     .replace(/\b(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{4}\b/g, "[personnummer]")
-    .replace(/\b(?:\d{4}[ -]){3}\d{1,7}\b/g, "[kortnummer]")
+    // IBAN before card numbers: the card pattern would otherwise swallow the account digits.
     .replace(/\bSE\d{2}(?:\s?\d{4}){5}\b/gi, "[kontonummer]")
+    .replace(/\b(?:\d{4}[ -]){3}\d{1,7}\b/g, "[kortnummer]")
     .replace(/(?:\+46|0046|\b0)\s?7[02369](?:[\s-]?\d){7}\b/g, "[telefonnummer]");
 }
 
@@ -98,9 +99,15 @@ export function guardReply(reply: string, allowedRefs: string[]): Array<"unverif
   const urls = reply.match(/https?:\/\/[^\s)>\]]+/gi) ?? [];
   for (const u of urls) {
     const clean = u.replace(/[.,;:!?]+$/, "").toLowerCase();
-    if (!allowed.some((a) => a.startsWith("http") && (clean === a || clean.startsWith(a)))) out.add("unverified_link");
+    // A prefix only counts at a path boundary, so "https://jawhara.se.evil.example" is not allowed.
+    const underAllowed = (a: string) => {
+      const base = a.replace(/\/+$/, "");
+      return clean === base || clean.startsWith(a.endsWith("/") ? a : `${base}/`) || clean.startsWith(`${base}?`) || clean.startsWith(`${base}#`);
+    };
+    if (!allowed.some((a) => a.startsWith("http") && underAllowed(a))) out.add("unverified_link");
   }
-  const orderRefs = reply.match(/#\d{5,}/g) ?? [];
+  // Shopify order names are "#1001" (four digits today), so three digits and up count.
+  const orderRefs = reply.match(/#\d{3,}\b/g) ?? [];
   for (const r of orderRefs) if (!allowed.includes(r.toLowerCase())) out.add("unverified_fact");
   // Long letter+digit codes look like tracking numbers.
   const codes = reply.match(/\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10,30}\b/g) ?? [];

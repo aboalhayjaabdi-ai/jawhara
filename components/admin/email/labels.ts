@@ -1,4 +1,4 @@
-import { AI_CATEGORIES } from "@/lib/email/system/settings";
+import { AI_CATEGORIES } from "@/lib/email/system/ai-categories";
 
 export const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(AI_CATEGORIES.map(([k, l]) => [k, l]));
 export const STATUS_LABEL: Record<string, string> = { open: "Öppen", pending: "Pågående", closed: "Avslutad" };

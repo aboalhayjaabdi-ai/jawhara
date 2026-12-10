@@ -96,6 +96,8 @@ export function stripQuoted(text: string): string {
   const cut = lines.findIndex(
     (l) =>
       /^(on|den|am|le|el)\s.+(wrote|skrev|schrieb|a écrit|escribió):?\s*$/i.test(l.trim()) ||
+      // Swedish Gmail/Apple Mail put the verb before the sender: "Den 3 dec. 2026 kl. 10:12 skrev Jawhara <support@jawhara.se>:"
+      /\b(skrev|wrote|schrieb)\b.*<[^>\s]+@[^>\s]+>\s*:\s*$/i.test(l.trim()) ||
       /^-{2,}\s*(original message|ursprungligt meddelande|vidarebefordrat meddelande|forwarded message)/i.test(l.trim()) ||
       /^från:\s/i.test(l.trim()) ||
       /^from:\s.+@/i.test(l.trim())

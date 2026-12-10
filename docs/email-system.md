@@ -41,7 +41,7 @@ Principer:
 
 - Schema, kö, worker, loggning, återförsök, idempotens, spärrar, testläge, global paus och
   notifikationer.
-- 42 mallar i ett gemensamt designsystem utan emojis och gradienter, med textversion. Mallredigeraren
+- 41 mallar i ett gemensamt designsystem utan emojis och gradienter, med textversion. Mallredigeraren
   har variabler, förhandsvisning för mobil och dator, testmejl (bara till godkända testadresser) och
   återställning till original.
 - Alla automationer enligt specifikationen. Standardlägen: transaktionella mejl har märket
@@ -65,36 +65,33 @@ Principer:
 
 ## Kvar att göra (i den här ordningen)
 
-1. **Bygg:** kör `npm run build` och rätta eventuella fel. Det har inte körts än.
-2. **Enhetstester:** projektet har inget testramverk. Använd `node:test` via
-   `npx tsx --test tests/email/*.test.ts` och sätt dummy-värden för
-   `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9` och `SUPABASE_SERVICE_ROLE_KEY=test`, eftersom
-   service-klienten skapas vid import. Testa de rena funktionerna:
-   - `renderTemplate` för alla `TEMPLATES` (inga `{{`, inget `undefined`/`null`, ingen `gradient`,
-     inga emojis, `error === null`, och för marknadsföringsmallar en avregistreringslänk). Testa
-     också rendering utan förnamn, så att inget "Hej ," blir kvar.
-   - `fillVariables` och `assertCleanOutput`.
-   - `sanitizeTemplateHtml` (script, `javascript:`-länkar).
-   - `decide` i `lib/email/ai/rules.ts` (testläge ger aldrig auto, läget "manual", varje regel,
-     `auto_limit`).
-   - `redactPersonalData`, `cleanReply` och `guardReply` i `lib/email/ai/prompt.ts`.
-   - `stripQuoted` och `senderAuthenticated` i `lib/email/inbox/ingest.ts`.
-   - `classifyTracking` i `lib/email/automations/tracking-poll.ts`.
-   - `verifySvixSignature` i `lib/email/inbox/resend-inbound.ts`.
-   - `createToken` och `verifyToken` i `lib/email/system/links.ts` (fel syfte, utgången token).
-   - `resolveRange` i `lib/email/admin/range.ts` (svensk tid, sommartid).
+Klart (2026-12-10):
+- **Bygg:** `npm run build` går igenom. Felet var att admins klientkomponenter via
+  `components/admin/email/labels.ts` drog in `lib/email/system/settings.ts` (service-klienten). Kategorierna
+  ligger nu i `lib/email/system/ai-categories.ts`. Lokalt kräver bygget Supabase-variabler (även
+  dummy-värden) eftersom befintliga API-rutter läser dem vid bygget.
+- **Enhetstester:** `npm run test:email` (171 tester, cirka 1 s). `tests/email/env.ts` sätter
+  dummy-värden och ersätter `fetch` så att inget test når nätverket. Testerna hittade och rättade:
+  `guardReply` godkände `https://jawhara.se.evil.example` och missade fyrsiffriga ordernummer,
+  `redactPersonalData` märkte IBAN som kortnummer och `stripQuoted` missade svenska
+  Gmail-/Apple Mail-citat.
+- **Visuell granskning av mallarna:** alla 41 mallar i 375 och 680 px, ljust och simulerat mörkt läge
+  (full invertering som i Gmail-appen och Outlook). Ingen horisontell scroll och inga trasiga bilder.
+- **Befintliga utskick:** `send.ts`, `order-cancellation.ts`, `refund-notification.ts` och
+  `shipping-confirmation.ts` skickar som förut. Testläget påverkar dem inte, och deras automationer
+  är på som standard. Skillnader: Reply-To blir support@, en textversion följer med, adresser som
+  studsat hårt spärras, och den nya designen saknar "Med vänliga hälsningar" och styckepriser i
+  leverans- och återbetalningsmejlet.
 
-   Lägg till skriptet `"test:email"` i package.json.
-3. **Lint:** ESLint är inte konfigurerat (`next lint` frågar interaktivt). Lägg inte till någon
+Kvar:
+1. **Adminsidorna på mobil:** de är granskade i koden (radbrytande meny, inga tabeller eller fasta
+   bredder) men inte med skärmdumpar, eftersom det krävs inloggning och Supabase-nycklar. Gör det
+   på en förhandsversion från Vercel eller lokalt med `.env.local`.
+2. **Lint:** ESLint är inte konfigurerat (`next lint` frågar interaktivt). Lägg inte till någon
    konfiguration utan att fråga ägaren.
-4. **Visuell granskning:** Playwright-skärmdumpar av renderade mallar (375 px och 680 px, ljust och
-   mörkt läge) och av adminsidorna på mobil (ingen horisontell scroll).
-5. **Driftsättning, efter godkännande:** skapa pg_cron-jobbet `email-worker-5min`, som anropar
+3. **Driftsättning, efter godkännande:** skapa pg_cron-jobbet `email-worker-5min`, som anropar
    `https://www.jawhara.se/api/cron/email-worker` var 5:e minut med vault-hemligheten
    `shopify_cron_secret` (samma mönster som de befintliga cron-jobben).
-6. Kontrollera att `lib/email/send.ts`, `order-cancellation.ts`, `refund-notification.ts` och
-   `shipping-confirmation.ts` beter sig som förut för riktiga ordrar. De är omskrivna för att logga
-   via det nya systemet.
 
 ## Vad ägaren behöver göra (nycklar, DNS, inställningar)
 

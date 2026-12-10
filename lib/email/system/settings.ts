@@ -8,16 +8,9 @@ if (typeof window !== "undefined") {
 
 export type AiMode = "auto" | "approval" | "manual";
 
-export const AI_CATEGORIES = [
-  ["delivery", "Leverans och spårning"],
-  ["order", "Order och orderstatus"],
-  ["return", "Returer och byten"],
-  ["complaint", "Reklamationer"],
-  ["payment", "Betalning och faktura"],
-  ["product", "Produktfrågor"],
-  ["other", "Övrigt"],
-] as const;
-export type AiCategory = (typeof AI_CATEGORIES)[number][0];
+// The category list lives in a plain module so admin client components can use it too.
+import { AI_CATEGORIES, type AiCategory } from "./ai-categories";
+export { AI_CATEGORIES, type AiCategory };
 
 /** Situations that always need a human before anything is sent (unless the admin turns a rule off). */
 export const APPROVAL_RULES = [
