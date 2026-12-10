@@ -17,6 +17,7 @@ import { isValidEmail, normalizeEmail } from "@/lib/email/system/format";
 import { sendConversationReply } from "@/lib/email/inbox/reply";
 import { refreshConversation } from "@/lib/email/inbox/ingest";
 import { generateDraft, approveDraft, rejectDraft, rewriteDraft, invalidateKnowledgeCache } from "@/lib/email/ai/pipeline";
+import { cleanReply } from "@/lib/email/ai/prompt";
 import { createSupportCase, setCaseStatus, sendCaseMessage } from "@/lib/email/cases";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
@@ -140,6 +141,25 @@ export async function requestAiDraft(conversationId: string): Promise<ActionResu
 export async function approveAiDraft(draftId: string, text: string): Promise<ActionResult> {
   try {
     const admin = await requireFullAdminSession();
+    const { data: d } = await supabaseService.from("ai_reply_drafts").select("id, channel, status, conversation_id").eq("id", draftId).maybeSingle();
+    if (d?.channel === "gmail") {
+      // Claude's Gmail drafts are sent from Gmail by Claude at its next run, so the customer gets the
+      // answer from the same address and in the same Gmail thread as before.
+      const clean = cleanReply(text);
+      if (clean.length < 2) return { ok: false, error: "Svaret är tomt" };
+      const { data: upd } = await supabaseService
+        .from("ai_reply_drafts")
+        .update({ status: "approved", final_text: clean, decided_by: admin.adminId })
+        .eq("id", draftId)
+        .in("status", ["pending_approval", "manual_only", "failed"])
+        .select("id")
+        .maybeSingle();
+      if (!upd) return { ok: false, error: "Utkastet är redan hanterat" };
+      await supabaseService.from("email_conversations").update({ awaiting_approval: false }).eq("id", d.conversation_id);
+      await logAdminAction(admin.adminId, "email.ai_draft_approved", "ai_reply_draft", draftId, { channel: "gmail" });
+      revalidateEmail(["/admin/email/godkannande", "/admin/email/inkorg", "/admin/email/claude"]);
+      return { ok: true, message: "Godkänt. Claude skickar svaret från Gmail vid nästa körning. Du kan också skicka utkastet direkt i Gmail." };
+    }
     const res = await approveDraft(draftId, text, admin.adminId);
     revalidateEmail(["/admin/email/godkannande", "/admin/email/inkorg"]);
     return res.ok ? { ok: true } : { ok: false, error: res.error };
@@ -496,21 +516,43 @@ export async function setSwitches(input: { test_mode?: boolean; divert_to_test?:
   }
 }
 
+/** Pauses or resumes Claude's customer service. Order and delivery e-mails are not affected. */
+export async function setClaudePaused(paused: boolean): Promise<ActionResult> {
+  try {
+    const admin = await requireFullAdminSession();
+    const current = (await getEmailSettings({ fresh: true })).ai;
+    await updateEmailSettings({ ai: { ...current, paused: paused === true } }, admin.adminId);
+    await logAdminAction(admin.adminId, "email.claude_paused", "email_settings", "1", { paused: paused === true });
+    revalidateEmail(["/admin/email/claude", "/admin/email/installningar"]);
+    return { ok: true, message: paused ? "Claude är pausad. Order- och leveransmejl fortsätter som vanligt." : "Claude är igång igen från nästa körning." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 export async function saveAiSettings(ai: AiSettings): Promise<ActionResult> {
   try {
     const admin = await requireFullAdminSession();
-    if (!AI_MODELS.some((m) => m.id === ai.model)) return { ok: false, error: "Okänd modell" };
     if (!["auto", "approval", "manual"].includes(ai.mode)) return { ok: false, error: "Ogiltigt läge" };
+    const current = (await getEmailSettings({ fresh: true })).ai;
+    const gmailAddress = normalizeEmail(String(ai.gmailAddress ?? ""));
+    if (gmailAddress && !isValidEmail(gmailAddress)) return { ok: false, error: "Ogiltig Gmail-adress" };
     const clean: AiSettings = {
+      ...current,
       ...ai,
+      // The model belonged to the old server AI; Claude via Gmail uses the owner's own Claude.
+      model: AI_MODELS.some((m) => m.id === ai.model) ? ai.model : current.model,
+      gmailAddress,
+      scheduleNote: String(ai.scheduleNote ?? "").trim().slice(0, 80),
+      holdRules: Object.fromEntries(Object.entries({ ...current.holdRules, ...(ai.holdRules ?? {}) }).map(([k, v]) => [k, v === true])) as AiSettings["holdRules"],
       dailyBudgetUsd: Math.max(0, Math.min(1000, Number(ai.dailyBudgetUsd) || 0)),
       monthlyBudgetUsd: Math.max(0, Math.min(10000, Number(ai.monthlyBudgetUsd) || 0)),
       minConfidenceForAuto: Math.max(0, Math.min(1, Number(ai.minConfidenceForAuto) || 0)),
-      maxAutoRepliesPerThread: Math.max(0, Math.min(10, Math.round(Number(ai.maxAutoRepliesPerThread) || 0))),
+      maxAutoRepliesPerThread: Math.max(0, Math.min(50, Math.round(Number(ai.maxAutoRepliesPerThread) || 0))),
     };
     await updateEmailSettings({ ai: clean }, admin.adminId);
-    await logAdminAction(admin.adminId, "email.settings_ai", "email_settings", "1", { mode: clean.mode, model: clean.model, paused: clean.paused });
-    revalidateEmail(["/admin/email/installningar"]);
+    await logAdminAction(admin.adminId, "email.settings_ai", "email_settings", "1", { mode: clean.mode, paused: clean.paused, enabled: clean.enabled });
+    revalidateEmail(["/admin/email/installningar", "/admin/email/claude"]);
     return { ok: true };
   } catch (e) {
     return fail(e);

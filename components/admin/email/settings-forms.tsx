@@ -110,18 +110,15 @@ export function GeneralForm(props: { senderName: string; senderAddress: string; 
 
 const MODE_LABEL: Record<string, string> = { auto: "Helautomatiskt", approval: "Godkännande krävs", manual: "Manuellt" };
 
+/** Claude-kundservicen (ägarens Claude Pro via Gmail). Inga API-nycklar, modeller eller kostnader här. */
 export function AiForm({
   ai,
   categories,
   rules,
-  models,
-  spend,
 }: {
   ai: AiSettings;
   categories: readonly (readonly [string, string])[];
   rules: readonly (readonly [string, string])[];
-  models: Array<{ id: string; label: string }>;
-  spend: { today: number; month: number };
 }) {
   const { pending, save } = useSave();
   const [v, setV] = useState<AiSettings>(ai);
@@ -130,7 +127,7 @@ export function AiForm({
     if (autoSomewhere && !(ai.mode === "auto" || Object.values(ai.categoryModes ?? {}).includes("auto"))) {
       const ok = await confirmAction({
         title: "Aktivera helautomatiska svar?",
-        message: "AI:n får då skicka svar utan granskning när inga godkännanderegler slår till. I testläge skickas ändå inget automatiskt.",
+        message: "Claude skickar då svaren från Gmail utan att du granskar dem. Det gäller inte ärenden där en av dina väntaregler slår till. Så länge testläget är på skickas svar bara till testadresserna. Alla andra får ett utkast i Gmail.",
         confirmLabel: "Aktivera",
         destructive: true,
       });
@@ -143,15 +140,23 @@ export function AiForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" className="h-4 w-4" checked={v.enabled} onChange={(e) => setV({ ...v, enabled: e.target.checked })} />
-          AI-kundservice på
+          Claude-kundservice på
         </label>
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" className="h-4 w-4" checked={v.paused} onChange={(e) => setV({ ...v, paused: e.target.checked })} />
-          Pausa AI (inga anrop, ingen kostnad)
+          Pausa Claude (order- och leveransmejl fortsätter som vanligt)
         </label>
-        <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
-          <input type="checkbox" className="h-4 w-4" checked={v.draftOnInbound} onChange={(e) => setV({ ...v, draftOnInbound: e.target.checked })} />
-          Skapa AI-utkast automatiskt när ett kundmejl kommer in (annars bara när du klickar)
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="adm-label">Gmail-adressen Claude svarar från</span>
+          <input className="adm-input w-full" type="email" placeholder="support@jawhara.se" value={v.gmailAddress} onChange={(e) => setV({ ...v, gmailAddress: e.target.value })} />
+          <span className="adm-help mt-1 block">Samma konto som Gmail-kopplingen i Claude. Används för att känna igen våra egna svar i en tråd.</span>
+        </label>
+        <label className="block">
+          <span className="adm-label">Schemat du har valt i Claude</span>
+          <input className="adm-input w-full" placeholder="Varje timme" value={v.scheduleNote} maxLength={80} onChange={(e) => setV({ ...v, scheduleNote: e.target.value })} />
+          <span className="adm-help mt-1 block">Visas i översikten. Claude rapporterar inte sitt schema, så här skriver du vad du har valt.</span>
         </label>
       </div>
       <label className="block">
@@ -163,6 +168,9 @@ export function AiForm({
             </option>
           ))}
         </select>
+        <span className="adm-help mt-1 block">
+          Helautomatiskt: Claude svarar direkt från Gmail. Godkännande krävs: Claude lämnar ett utkast i Gmail-tråden som du skickar själv eller godkänner här. Manuellt: Claude skriver inget.
+        </span>
       </label>
       <div>
         <span className="adm-label">Läge per ärendetyp</span>
@@ -192,50 +200,32 @@ export function AiForm({
         </div>
       </div>
       <div>
-        <span className="adm-label">Kräver alltid godkännande</span>
+        <span className="adm-label">Vänta på mig i stället för att skicka när ärendet gäller</span>
         <div className="grid gap-1.5 sm:grid-cols-2">
           {rules.map(([k, l]) => (
             <label key={k} className="flex items-center gap-2 text-[13px]">
-              <input type="checkbox" className="h-4 w-4" checked={(v.approvalRules as any)[k] !== false} onChange={(e) => setV({ ...v, approvalRules: { ...v.approvalRules, [k]: e.target.checked } as any })} />
+              <input type="checkbox" className="h-4 w-4" checked={(v.holdRules as any)?.[k] === true} onChange={(e) => setV({ ...v, holdRules: { ...v.holdRules, [k]: e.target.checked } as any })} />
               {l}
             </label>
           ))}
         </div>
-        <p className="adm-help mt-1">Gäller i helautomatiskt läge. AI:n kan aldrig själv återbetala, ändra ordrar, skapa rabatter eller vidta ekonomiska åtgärder.</p>
+        <p className="adm-help mt-1">
+          Ingen ruta ikryssad: Claude svarar på alla ärenden och meddelar dig när något kräver din åtgärd, till exempel en återbetalning. Claude kan aldrig själv återbetala, ändra ordrar, skapa rabatter eller vidta ekonomiska åtgärder. Det får bara lova det som kunskapsbasen uttryckligen tillåter.
+        </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="adm-label">Modell</span>
-          <select className="adm-select w-full" value={v.model} onChange={(e) => setV({ ...v, model: e.target.value })}>
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="adm-label">Lägsta säkerhet för automatiskt svar (0–1)</span>
+          <span className="adm-label">Lägsta säkerhet (0–1, gäller regeln Låg säkerhet)</span>
           <input className="adm-input w-full" inputMode="decimal" value={String(v.minConfidenceForAuto)} onChange={(e) => setV({ ...v, minConfidenceForAuto: Number(e.target.value.replace(",", ".")) as any })} />
         </label>
         <label className="block">
           <span className="adm-label">Max automatiska svar per tråd</span>
           <input className="adm-input w-full" inputMode="numeric" value={String(v.maxAutoRepliesPerThread)} onChange={(e) => setV({ ...v, maxAutoRepliesPerThread: Number(e.target.value) as any })} />
-        </label>
-        <div />
-        <label className="block">
-          <span className="adm-label">Kostnadsgräns per dag (USD)</span>
-          <input className="adm-input w-full" inputMode="decimal" value={String(v.dailyBudgetUsd)} onChange={(e) => setV({ ...v, dailyBudgetUsd: Number(e.target.value.replace(",", ".")) as any })} />
-          <span className="adm-help mt-1 block">Förbrukat idag: ${spend.today.toFixed(2)}</span>
-        </label>
-        <label className="block">
-          <span className="adm-label">Kostnadsgräns per månad (USD)</span>
-          <input className="adm-input w-full" inputMode="decimal" value={String(v.monthlyBudgetUsd)} onChange={(e) => setV({ ...v, monthlyBudgetUsd: Number(e.target.value.replace(",", ".")) as any })} />
-          <span className="adm-help mt-1 block">Förbrukat denna månad: ${spend.month.toFixed(2)}</span>
+          <span className="adm-help mt-1 block">Skydd mot ändlösa mejlväxlingar med andra system. Därefter blir svaret ett utkast åt dig.</span>
         </label>
       </div>
       <button type="button" className="adm-btn-primary" disabled={pending} onClick={submit}>
-        Spara AI-inställningar
+        Spara inställningar för Claude
       </button>
     </div>
   );
@@ -432,7 +422,7 @@ export function KnowledgeBase({ entries }: { entries: KbEntry[] }) {
   return (
     <div className="space-y-3">
       <p className="text-xs text-gray-600">
-        AI:n svarar bara utifrån det här, köpvillkoren, frakt- och retursidan, vanliga frågor och verifierad orderdata. Ändringar gäller direkt, utan ny deploy. Skriv sakligt och exakt (t.ex. leveranstider, returregler, materialfrågor).
+        Claude läser det här vid varje körning, tillsammans med köpvillkoren, frakt- och retursidan, vanliga frågor och verifierad orderdata. Ändringar gäller från nästa körning, utan att du ändrar något i Claude. Skriv både fakta (leveranstider, material) och dina regler för hur ärenden ska hanteras, till exempel: ”Skadad produkt: be om en bild och erbjud ny produkt eller full återbetalning, kunden väljer” eller ”Kompensation: lova aldrig något, säg att jag återkommer”. Claude lovar bara det som uttryckligen står här.
       </p>
       <ul className="space-y-2">
         {entries.map((e) => (
@@ -467,7 +457,7 @@ export function KnowledgeBase({ entries }: { entries: KbEntry[] }) {
             <input className="adm-input w-full" placeholder="Rubrik" value={editing.title ?? ""} onChange={(e) => setEditing({ ...editing, title: e.target.value })} aria-label="Rubrik" />
             <input className="adm-input w-full" placeholder="Typ (t.ex. leverans)" value={editing.kind ?? ""} onChange={(e) => setEditing({ ...editing, kind: e.target.value })} aria-label="Typ" />
           </div>
-          <textarea className="adm-textarea w-full" rows={6} placeholder="Fakta som AI:n får använda" value={editing.content ?? ""} onChange={(e) => setEditing({ ...editing, content: e.target.value })} aria-label="Text" />
+          <textarea className="adm-textarea w-full" rows={6} placeholder="Fakta eller regel som Claude ska följa" value={editing.content ?? ""} onChange={(e) => setEditing({ ...editing, content: e.target.value })} aria-label="Text" />
           <label className="flex items-center gap-2 text-[13px]">
             <input type="checkbox" className="h-4 w-4" checked={editing.active !== false} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} />
             Aktiv

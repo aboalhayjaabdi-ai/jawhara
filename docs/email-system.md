@@ -11,11 +11,12 @@ Den här filen är också **överlämningen** till nästa Claude-session. Läs a
 
 | Del | Var |
 |---|---|
-| Databas | `supabase/migrations/0063`–`0066` (alla applicerade på projekt `jghzjdirxdxtshywezxz`) |
+| Databas | `supabase/migrations/0063`–`0066` (applicerade på projekt `jghzjdirxdxtshywezxz`), `0067` (Claude via Gmail, ska köras av ägaren) |
 | Inställningar, mallkatalog, design, variabler, kö, worker | `lib/email/system/*` |
 | Automationer (order, leverans, returer, varukorg, marknadsföring) | `lib/email/automations/*`, register i `lib/email/system/registry.ts` |
 | Inkommande mejl och trådar | `lib/email/inbox/*`, `app/api/webhooks/resend`, `app/api/email/inbound`, kontaktformuläret (`app/api/contact`) |
-| AI-kundservice | `lib/email/ai/*` (rules.ts är ren och avgör auto eller godkännande; modellen föreslår bara) |
+| Claude-kundservice (Claude Pro via Gmail) | `lib/email/claude/*`, `app/api/mcp`, admin → E-post → Claude. Se [claude-kundservice.md](claude-kundservice.md) |
+| Gamla AI-flödet (API, används inte) | `lib/email/ai/*`; facts.ts, prompt.ts, thread.ts och rules.ts används även av Claude-flödet |
 | Returer och reklamationer | `lib/email/cases.ts` (tabell `support_cases`) |
 | Adminsidor | `app/admin/(authenticated)/email/*`, komponenter i `components/admin/email/*` |
 | Adminfrågor och statistik | `lib/email/admin/*` (RPC:erna `email_overview_stats`, `email_automation_stats`, `email_search_conversations`) |
@@ -89,13 +90,14 @@ Kvar:
    på en förhandsversion från Vercel eller lokalt med `.env.local`.
 2. **Lint:** ESLint är inte konfigurerat (`next lint` frågar interaktivt). Lägg inte till någon
    konfiguration utan att fråga ägaren.
-3. **Driftsättning, efter godkännande:** skapa pg_cron-jobbet `email-worker-5min`, som anropar
+3. **Claude-kundservicen:** följ [claude-kundservice.md](claude-kundservice.md). Ta bort den gamla API-koden först när testet där är godkänt.
+4. **Driftsättning, efter godkännande:** skapa pg_cron-jobbet `email-worker-5min`, som anropar
    `https://www.jawhara.se/api/cron/email-worker` var 5:e minut med vault-hemligheten
    `shopify_cron_secret` (samma mönster som de befintliga cron-jobben).
 
 ## Vad ägaren behöver göra (nycklar, DNS, inställningar)
 
-- `ANTHROPIC_API_KEY` i Vercel. Utan den är AI-utkasten avstängda.
+- AI-kundservicen körs på ägarens Claude Pro via Gmail, utan API-nyckel. Se [claude-kundservice.md](claude-kundservice.md): `CLAUDE_MCP_SECRET` i Vercel, migration 0067, kopplingarna och den schemalagda uppgiften i Claude.
 - I Resend: en webhook till `https://www.jawhara.se/api/webhooks/resend` (händelserna
   `email.received`, `email.delivered`, `email.delivery_delayed`, `email.bounced`,
   `email.complained`, `email.opened` och `email.clicked`). Lägg dess signeringsnyckel i

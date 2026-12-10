@@ -7,6 +7,7 @@ const ITEMS: Array<{ href: string; label: string; badge?: "unread" | "drafts" }>
   { href: "/admin/email", label: "Översikt" },
   { href: "/admin/email/inkorg", label: "Inkorg", badge: "unread" },
   { href: "/admin/email/godkannande", label: "Godkännande", badge: "drafts" },
+  { href: "/admin/email/claude", label: "Claude" },
   { href: "/admin/email/automatiseringar", label: "Automatiseringar" },
   { href: "/admin/email/mallar", label: "Mallar" },
   { href: "/admin/email/varukorgar", label: "Varukorgar" },

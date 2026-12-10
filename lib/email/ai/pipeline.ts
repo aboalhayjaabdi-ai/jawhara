@@ -1,13 +1,12 @@
 import { supabaseService } from "@/lib/supabase/service-client";
 import { getEmailSettings, AI_CATEGORIES, type AiCategory } from "@/lib/email/system/settings";
 import { notify } from "@/lib/email/system/notifications";
-import { stripQuoted } from "@/lib/email/inbox/ingest";
 import { sendConversationReply } from "@/lib/email/inbox/reply";
-import { formatShortDateTime } from "@/lib/email/system/format";
 import { logAdminAction } from "@/lib/admin/auth";
 import { gatherFacts, loadKnowledge } from "./facts";
-import { INSTRUCTIONS, OUTPUT_SCHEMA, cleanReply, guardReply, redactPersonalData, type AiOutput } from "./prompt";
-import { decide, effectiveMode, reasonLabel } from "./rules";
+import { INSTRUCTIONS, OUTPUT_SCHEMA, cleanReply, guardReply, type AiOutput } from "./prompt";
+import { threadText } from "./thread";
+import { decide, reasonLabel } from "./rules";
 import { aiAvailable, callStructured, AI_BLOCK_TEXT } from "./client";
 import { estimateCost } from "./cost";
 
@@ -24,38 +23,6 @@ async function knowledge(): Promise<string> {
 }
 export function invalidateKnowledgeCache() {
   knowledgeCache = null;
-}
-
-function escapeAttr(s: string): string {
-  return s.replace(/[<>"&]/g, " ");
-}
-
-/** The thread as the model sees it: customer text as tagged data, our replies, automated mails as one line. */
-async function threadText(conversationId: string): Promise<{ text: string; latestAttachments: number }> {
-  const { data } = await supabaseService
-    .from("email_messages")
-    .select("direction, sent_by, template_key, subject, text_body, attachments, created_at, is_test, status")
-    .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: false })
-    .limit(10);
-  const rows = (data ?? []).filter((m) => !m.is_test && m.status !== "test_blocked").reverse();
-  const parts: string[] = [];
-  let latestAttachments = 0;
-  for (const m of rows) {
-    const when = formatShortDateTime(m.created_at);
-    if (m.direction === "inbound") {
-      const body = redactPersonalData(stripQuoted(String(m.text_body ?? ""))).slice(0, 3000);
-      const atts = Array.isArray(m.attachments) ? (m.attachments as Array<{ filename?: string; blocked?: boolean }>) : [];
-      latestAttachments = atts.length;
-      const attLine = atts.length ? `\n[Bifogade filer: ${atts.map((a) => escapeAttr(String(a.filename ?? "fil")).slice(0, 80)).join(", ")}. Innehållet har inte lästs.]` : "";
-      parts.push(`<kundmeddelande datum="${when}" ämne="${escapeAttr(String(m.subject ?? "")).slice(0, 150)}">\n${body}${attLine}\n</kundmeddelande>`);
-    } else if (m.template_key === "support_reply" || m.sent_by === "manual" || m.sent_by === "ai") {
-      parts.push(`<vårt_svar datum="${when}">\n${redactPersonalData(String(m.text_body ?? "")).slice(0, 2000)}\n</vårt_svar>`);
-    } else {
-      parts.push(`[${when}: automatiskt mejl skickat till kunden: "${escapeAttr(String(m.subject ?? ""))}"]`);
-    }
-  }
-  return { text: parts.join("\n\n"), latestAttachments };
 }
 
 type ConvRow = {
@@ -76,14 +43,15 @@ async function loadConv(id: string): Promise<ConvRow | null> {
 
 export type DraftResult = { ok: true; draftId: string; status: string } | { ok: false; error: string };
 
-/** Called after a customer e-mail is stored: drafts a reply if the settings say so. */
+/**
+ * Called after a customer e-mail is stored. Retired: customer e-mail is answered by Claude via
+ * Gmail (lib/email/claude), so the server never drafts on its own -- two systems must never answer
+ * the same customer. Kept as a no-op until the old API code is removed (docs/claude-kundservice.md).
+ */
 export async function handleInboundForAi(conversationId: string, inboundMessageId: string): Promise<DraftResult | null> {
-  const settings = await getEmailSettings({ fresh: true });
-  const ai = settings.ai;
-  if (!ai.enabled || ai.paused || !ai.draftOnInbound) return null;
-  // Fully manual everywhere: no AI call at all (saves cost).
-  if (AI_CATEGORIES.every(([k]) => effectiveMode(ai, k) === "manual")) return null;
-  return generateDraft(conversationId, { inboundMessageId, purpose: "inbound" });
+  void conversationId;
+  void inboundMessageId;
+  return null;
 }
 
 /**

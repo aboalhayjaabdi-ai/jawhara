@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decide, type DecisionInput } from "@/lib/email/ai/rules";
 import { redactPersonalData, cleanReply, guardReply } from "@/lib/email/ai/prompt";
-import { DEFAULT_AI, APPROVAL_RULES, AI_CATEGORIES, type AiSettings, type AiMode } from "@/lib/email/system/settings";
+import { DEFAULT_AI, APPROVAL_RULES, AI_CATEGORIES, parseEmailSettings, type AiSettings, type AiMode } from "@/lib/email/system/settings";
 
 const allRulesOff = Object.fromEntries(APPROVAL_RULES.map(([k]) => [k, false])) as AiSettings["approvalRules"];
 
@@ -45,11 +45,13 @@ test("test mode never gives auto, whatever the settings", () => {
   assert.ok(d.reasons.includes("test_mode"));
 });
 
-test("default settings never give auto", () => {
-  const d = decide({ ...input(), ai: DEFAULT_AI });
-  assert.equal(d.mode, "approval");
+test("default settings never give auto: the default mode is automatic, but test mode is on by default", () => {
+  const defaults = parseEmailSettings(null);
+  assert.equal(defaults.ai.mode, "auto");
+  assert.equal(defaults.testMode, true);
+  const d = decide({ ...input(), ai: defaults.ai, testMode: defaults.testMode });
   assert.notEqual(d.send, "auto");
-  assert.ok(d.reasons.includes("mode_approval"));
+  assert.ok(d.reasons.includes("test_mode"));
 });
 
 test("manual mode means no draft is sent at all", () => {

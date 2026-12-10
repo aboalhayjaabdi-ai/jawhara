@@ -5,8 +5,9 @@ import { NotificationList } from "@/components/admin/email/notification-list";
 import { resolveRange } from "@/lib/email/admin/range";
 import { overviewStats, listNotifications } from "@/lib/email/admin/queries";
 import { getEmailSettings } from "@/lib/email/system/settings";
-import { aiConfigured } from "@/lib/email/ai/client";
+import { claudeOverview } from "@/lib/email/admin/claude";
 import { formatSek } from "@/lib/email/system/format";
+import { formatDateTime } from "@/components/admin/email/labels";
 
 export const metadata = { title: "E-post" };
 
@@ -38,7 +39,8 @@ function Tile({ label, value, hint, href }: { label: string; value: React.ReactN
 export default async function EmailOverviewPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const range = resolveRange(one(sp.range), one(sp.from), one(sp.to));
-  const [s, notifications, settings] = await Promise.all([overviewStats(range.from, range.to), listNotifications(15), getEmailSettings({ fresh: true })]);
+  const [s, notifications, settings, claude] = await Promise.all([overviewStats(range.from, range.to), listNotifications(15), getEmailSettings({ fresh: true }), claudeOverview()]);
+  const lastClaude = claude.ready ? claude.lastWorkRun : null;
   const inboundConfigured = !!process.env.RESEND_WEBHOOK_SECRET || !!process.env.INBOUND_EMAIL_SECRET;
 
   return (
@@ -56,8 +58,12 @@ export default async function EmailOverviewPage({ searchParams }: { searchParams
             Nya automatiska mejl skapas och loggas men når ingen kund{settings.divertToTest ? ` (de skickas i stället till ${settings.testRecipients.join(", ")})` : ""}. Befintliga mejl (skickat, avbokning, recensioner m.fl.) fungerar som förut. Stäng av testläget när du har granskat systemet.
           </Banner>
         )}
-        {!aiConfigured() && <Banner tone="info" title="AI-kundservice är inte ansluten">ANTHROPIC_API_KEY saknas i Vercel. Inkorgen fungerar, men inga AI-utkast skapas.</Banner>}
-        {!inboundConfigured && <Banner tone="info" title="Inkommande mejl är inte anslutet än">Kundmejl kommer in i inkorgen när Resend-webhooken (eller vidarebefordran) är uppsatt. Kontaktformuläret hamnar redan här.</Banner>}
+        {(!process.env.CLAUDE_MCP_SECRET || !lastClaude) && (
+          <Banner tone="info" title="Claude-kundservicen är inte igång än">
+            Claude läser och besvarar kundmejlen i Gmail med ditt Claude-abonnemang. <Link href="/admin/email/claude" className="adm-link">Så kopplar du Claude</Link>
+          </Banner>
+        )}
+        {!inboundConfigured && !lastClaude && <Banner tone="info" title="Inkommande mejl">Kundmejl kommer in i inkorgen när Claude har kopplats till Gmail (eller via Resend-webhooken). Kontaktformuläret hamnar redan här.</Banner>}
       </div>
 
       <h2 className="mb-2 text-[13px] font-semibold text-gray-900">Kundservice</h2>
@@ -67,9 +73,14 @@ export default async function EmailOverviewPage({ searchParams }: { searchParams
         <Tile label="Inkomna kundmejl" value={s.inbound} hint={`${s.conversations_new} nya ärenden`} />
         <Tile label="Svarstid (median)" value={s.median_first_response_minutes == null ? "–" : s.median_first_response_minutes < 120 ? `${Math.round(s.median_first_response_minutes)} min` : `${Math.round(s.median_first_response_minutes / 60)} h`} hint="till första svaret" />
         <Tile label="Manuella svar" value={s.replies_manual} />
-        <Tile label="AI-svar godkända" value={s.replies_ai_approved} hint={`${s.drafts_rejected} avvisade`} />
-        <Tile label="AI-svar automatiskt" value={s.replies_ai_auto} />
-        <Tile label="AI-kostnad" value={`$${s.ai_cost.toFixed(2)}`} hint={`uppskattat $${s.ai_estimated.toFixed(2)} · ${s.ai_calls} anrop`} />
+        <Tile label="Claude-svar godkända av dig" value={s.replies_ai_approved} hint={`${s.drafts_rejected} avvisade`} />
+        <Tile label="Claude-svar automatiskt" value={s.replies_ai_auto} />
+        <Tile
+          label="Claude senast i Gmail"
+          value={lastClaude ? formatDateTime(lastClaude.started_at) : "–"}
+          hint={!settings.ai.enabled ? "avstängd" : settings.ai.paused ? "pausad" : lastClaude ? `${lastClaude.replied} besvarade i den körningen` : "ingen körning än"}
+          href="/admin/email/claude"
+        />
       </div>
 
       <h2 className="mb-2 text-[13px] font-semibold text-gray-900">Utskick</h2>
@@ -99,7 +110,7 @@ export default async function EmailOverviewPage({ searchParams }: { searchParams
             <li>Bara riktiga händelser räknas. Testmejl och mejl som stoppats av testläget räknas inte som skickade.</li>
             <li>Öppningar mäts med en pixel som Apple Mail och många andra blockerar eller laddar automatiskt. Använd dem bara som en grov indikation.</li>
             <li>Återvunnen omsättning räknas bara när kunden klickade i påminnelsen och sedan köpte inom attributionsfönstret, så samma köp räknas aldrig två gånger.</li>
-            <li>AI-kostnaden visas både som uppskattning före anropet och som faktisk kostnad enligt leverantörens förbrukning.</li>
+            <li>Claude-kundservicen körs på ditt Claude-abonnemang. Det finns ingen kostnad per svar att visa.</li>
           </ul>
         </Card>
       </div>
