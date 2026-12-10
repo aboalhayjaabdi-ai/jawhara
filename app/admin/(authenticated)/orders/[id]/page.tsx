@@ -21,6 +21,7 @@ import { Popover } from "@/components/admin/popover";
 import { CopyButton } from "@/components/admin/copy-button";
 import { Banner } from "@/components/admin/ui";
 import { IconChevronLeft, IconChevronUp, IconChevronDown, IconPrint, IconDots, IconEmail, IconPhone, IconExternal } from "@/components/admin/icons";
+import { escapeLike } from "@/lib/like";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Order" };
@@ -112,9 +113,7 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
   let linkedCustomerId: string | null = order.customer_id;
   let matchedCustomerName: string | null = null;
   if (!isFulfillmentStaff && !linkedCustomerId && order.email) {
-    // Case-insensitive exact match: escape LIKE wildcards ("_" is common in e-mail addresses).
-    const emailPattern = order.email.replace(/[\\%_]/g, (c: string) => `\\${c}`);
-    const { data: matchedCustomer } = await supabase.from("customers").select("id, first_name, last_name").ilike("email", emailPattern).maybeSingle();
+    const { data: matchedCustomer } = await supabase.from("customers").select("id, first_name, last_name").ilike("email", escapeLike(order.email)).maybeSingle();
     linkedCustomerId = matchedCustomer?.id ?? null;
     matchedCustomerName = matchedCustomer ? [matchedCustomer.first_name, matchedCustomer.last_name].filter(Boolean).join(" ") || null : null;
   }
