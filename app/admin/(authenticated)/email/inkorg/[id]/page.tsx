@@ -39,7 +39,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const { conv, messages, notes, drafts, cases, earlier } = detail;
   if (!conv.is_read) await supabaseService.from("email_conversations").update({ is_read: true }).eq("id", id);
   const order = conv.order_id ? await loadOrderContext(conv.order_id) : null;
-  const pendingDraft = drafts.find((d: any) => ["pending_approval", "manual_only", "failed"].includes(d.status));
+  const pendingDraft = drafts.find((d: any) => ["pending_approval", "manual_only", "failed", "approved"].includes(d.status));
   const history = drafts.filter((d: any) => d !== pendingDraft);
 
   return (
@@ -65,7 +65,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-4">
           {pendingDraft && (
-            <Card title={pendingDraft.status === "manual_only" ? "AI-förslag (manuellt läge)" : pendingDraft.status === "failed" ? "AI-utkastet misslyckades" : "AI-svar väntar på godkännande"}>
+            <Card title={pendingDraft.status === "manual_only" ? "AI-förslag (manuellt läge)" : pendingDraft.status === "failed" ? (pendingDraft.channel === "gmail" ? "Claudes svar kunde inte skickas" : "AI-utkastet misslyckades") : pendingDraft.status === "approved" ? "Godkänt svar, skickas av Claude" : pendingDraft.channel === "gmail" ? "Claudes svar väntar på dig" : "AI-svar väntar på godkännande"}>
               <DraftEditor
                 draft={{
                   id: pendingDraft.id,
@@ -82,6 +82,10 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
                   estimated_cost_usd: pendingDraft.estimated_cost_usd,
                   model: pendingDraft.model,
                   customerEmail: conv.customer_email,
+                  channel: pendingDraft.channel,
+                  owner_action: pendingDraft.owner_action,
+                  rewriteAvailable: aiConfigured() && pendingDraft.channel !== "gmail",
+
                 }}
               />
             </Card>
@@ -143,6 +147,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
                     <div className="mb-1 flex flex-wrap gap-2 text-xs text-gray-600">
                       <span>{formatDateTime(d.created_at)}</span>
                       <Badge>{{ sent: "Godkänt och skickat", auto_sent: "Skickat automatiskt", rejected: "Avvisat", superseded: "Ersatt", sending: "Skickas" }[d.status as string] ?? d.status}</Badge>
+                      {d.channel === "gmail" && <Badge tone="info">Claude via Gmail</Badge>}
                     </div>
                     <p className="whitespace-pre-wrap break-words text-gray-800">{d.final_text || d.reply_text}</p>
                   </li>

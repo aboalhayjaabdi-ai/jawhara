@@ -21,6 +21,11 @@ export type DraftView = {
   estimated_cost_usd: number;
   model: string | null;
   customerEmail: string;
+  /** "gmail": written by Claude in Gmail and sent from Gmail; "api": the old server AI. */
+  channel?: string | null;
+  owner_action?: string | null;
+  /** "Skriv om med AI" needs the old server AI (API key), which is not used. */
+  rewriteAvailable?: boolean;
 };
 
 const QUICK = ["Kortare", "Mer personligt", "Mer formellt", "Svara på engelska"];
@@ -34,16 +39,21 @@ export function DraftEditor({ draft, compact = false }: { draft: DraftView; comp
   const [busy, setBusy] = useState<string | null>(null);
   const failed = draft.status === "failed";
   const editable = ["pending_approval", "manual_only", "failed"].includes(draft.status);
+  const gmail = draft.channel === "gmail";
 
   async function approve() {
-    const ok = await confirmAction({ title: "Skicka svaret?", message: `Svaret skickas till ${draft.customerEmail} från supportadressen och hamnar i kundens tråd.`, confirmLabel: "Skicka" });
+    const ok = await confirmAction(
+      gmail
+        ? { title: "Godkänn svaret?", message: `Claude skickar svaret till ${draft.customerEmail} från Gmail, i samma tråd, vid nästa körning. Vill du skicka direkt kan du i stället skicka utkastet i Gmail.`, confirmLabel: "Godkänn" }
+        : { title: "Skicka svaret?", message: `Svaret skickas till ${draft.customerEmail} från supportadressen och hamnar i kundens tråd.`, confirmLabel: "Skicka" }
+    );
     if (!ok) return;
     setBusy("approve");
     start(async () => {
       const r = await approveAiDraft(draft.id, text);
       setBusy(null);
       if (!r.ok) return void toast(r.error, { error: true });
-      toast("Svaret skickades");
+      toast(r.message ?? "Svaret skickades");
       router.refresh();
     });
   }
@@ -75,16 +85,23 @@ export function DraftEditor({ draft, compact = false }: { draft: DraftView; comp
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="adm-badge adm-badge-info">AI-utkast</span>
+        <span className="adm-badge adm-badge-info">{gmail ? "Claude (Gmail)" : "AI-utkast"}</span>
+        {draft.status === "approved" && <span className="adm-badge adm-badge-success">Godkänt, skickas vid nästa körning</span>}
         {draft.category && <span className="adm-badge">{CATEGORY_LABEL[draft.category] ?? draft.category}</span>}
         {draft.sentiment && <span className={`adm-badge ${draft.sentiment === "very_negative" ? "adm-badge-critical" : draft.sentiment === "negative" ? "adm-badge-warning" : ""}`}>{SENTIMENT_LABEL[draft.sentiment] ?? draft.sentiment}</span>}
         {draft.confidence != null && <span className="adm-badge">Säkerhet {Math.round(Number(draft.confidence) * 100)} %</span>}
         <span className={`adm-badge ${draft.identity_verified ? "adm-badge-success" : "adm-badge-warning"}`}>{draft.identity_verified ? "Identitet verifierad" : "Identitet ej verifierad"}</span>
       </div>
       {draft.internal_summary && <p className="text-[13px] text-gray-700">{draft.internal_summary}</p>}
+      {draft.owner_action && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+          <span className="font-semibold">Åtgärd för dig: </span>
+          {draft.owner_action}
+        </div>
+      )}
       {(visibleReasons.length > 0 || draft.reasons.some((r) => r.key === "mode_approval")) && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <div className="font-semibold">Därför krävs godkännande</div>
+          <div className="font-semibold">{gmail ? "Därför skickades svaret inte automatiskt" : "Därför krävs godkännande"}</div>
           <ul className="mt-1 list-disc pl-4">
             {(visibleReasons.length ? visibleReasons : draft.reasons).map((r) => (
               <li key={r.key}>{r.label}</li>
@@ -108,6 +125,8 @@ export function DraftEditor({ draft, compact = false }: { draft: DraftView; comp
       )}
       {editable && (
         <>
+          {draft.rewriteAvailable && (
+          <>
           <div className="flex flex-wrap gap-1.5">
             {QUICK.map((q) => (
               <button key={q} type="button" className="adm-btn adm-btn-sm" disabled={pending} onClick={() => rewrite(q)}>
@@ -121,18 +140,20 @@ export function DraftEditor({ draft, compact = false }: { draft: DraftView; comp
               {busy === "rewrite" ? "Skriver om…" : "Skriv om med AI"}
             </button>
           </div>
+          </>
+          )}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" className="adm-btn" disabled={pending} onClick={reject}>
               {busy === "reject" ? "Avvisar…" : "Avvisa"}
             </button>
             <button type="button" className="adm-btn-primary" disabled={pending || text.trim().length < 2} onClick={approve}>
-              {busy === "approve" ? "Skickar…" : "Godkänn och skicka"}
+              {busy === "approve" ? "Sparar…" : gmail ? "Godkänn" : "Godkänn och skicka"}
             </button>
           </div>
         </>
       )}
       <div className="text-[11px] text-gray-500">
-        {draft.model ?? "AI"} · faktisk kostnad ${Number(draft.cost_usd ?? 0).toFixed(4)} · uppskattad ${Number(draft.estimated_cost_usd ?? 0).toFixed(4)}
+        {gmail ? "Skrivet av Claude med ditt Claude-abonnemang. Utkastet finns också i Gmail-tråden." : draft.model ?? "AI"}
       </div>
     </div>
   );

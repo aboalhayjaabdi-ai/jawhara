@@ -52,6 +52,15 @@ export type AiSettings = {
   maxAutoRepliesPerThread: number;
   /** Draft replies automatically when a customer e-mail arrives (otherwise only on request). */
   draftOnInbound: boolean;
+  /**
+   * Claude (owner's Claude Pro, scheduled task + Gmail): rules that make Claude leave a Gmail draft
+   * for the owner instead of sending. All off by default: Claude answers and tells the owner what to do.
+   */
+  holdRules: Record<ApprovalRule, boolean>;
+  /** The Gmail address Claude reads and answers from (identifies our own messages in a thread). */
+  gmailAddress: string;
+  /** The schedule the owner set for the Claude task, as the owner wrote it (shown in admin, never guessed). */
+  scheduleNote: string;
 };
 
 // ------------------------------------------------------------------ notifications
@@ -70,6 +79,8 @@ export const NOTIFICATION_KINDS = [
   ["payment_dispute", "Betalningstvist eller juridiskt ärende", "urgent"],
   ["unhappy_customer", "Mycket missnöjd kund", "high"],
   ["ai_budget", "AI-kostnadsgräns nådd", "high"],
+  ["owner_action", "Kundärende kräver din åtgärd", "high"],
+  ["claude_problem", "Problem med Claude-kundservicen", "high"],
   ["cart_recovered", "Övergiven varukorg återvunnen", "low"],
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number][0];
@@ -133,15 +144,20 @@ export type EmailSettings = {
 export const DEFAULT_AI: AiSettings = {
   enabled: true,
   paused: false,
-  mode: "approval",
+  // Helautomatiskt är standard (ägarens val). Testläget gäller ändå: utanför testadresserna blir
+  // svaren Gmail-utkast tills ägaren stänger av testläget.
+  mode: "auto",
   categoryModes: {},
   model: "claude-opus-5-5",
   dailyBudgetUsd: 5,
   monthlyBudgetUsd: 60,
   approvalRules: Object.fromEntries(APPROVAL_RULES.map(([k]) => [k, true])) as Record<ApprovalRule, boolean>,
   minConfidenceForAuto: 0.85,
-  maxAutoRepliesPerThread: 2,
+  maxAutoRepliesPerThread: 8,
   draftOnInbound: true,
+  holdRules: Object.fromEntries(APPROVAL_RULES.map(([k]) => [k, false])) as Record<ApprovalRule, boolean>,
+  gmailAddress: "",
+  scheduleNote: "Varje timme",
 };
 
 export const DEFAULT_DELIVERY: DeliverySettings = { pickupReminderDays: 3, stalledTrackingDays: 7, stalledCustomerEmail: false, pollIntervalHours: 6, pollMaxDays: 60 };
@@ -187,9 +203,12 @@ export function parseEmailSettings(row: Record<string, any> | null): EmailSettin
   const r = row ?? {};
   const ai = merge(DEFAULT_AI as unknown as Record<string, unknown>, r.ai) as unknown as AiSettings;
   ai.approvalRules = { ...DEFAULT_AI.approvalRules, ...(r.ai?.approvalRules ?? {}) };
+  ai.holdRules = { ...DEFAULT_AI.holdRules, ...(r.ai?.holdRules ?? {}) };
+  ai.gmailAddress = String(ai.gmailAddress ?? "").trim().toLowerCase();
+  ai.maxAutoRepliesPerThread = Math.round(num(ai.maxAutoRepliesPerThread, DEFAULT_AI.maxAutoRepliesPerThread, 0, 50));
   ai.minConfidenceForAuto = num(ai.minConfidenceForAuto, 0.85, 0, 1);
   if (!AI_MODELS.some((m) => m.id === ai.model)) ai.model = DEFAULT_AI.model;
-  if (!["auto", "approval", "manual"].includes(ai.mode)) ai.mode = "approval";
+  if (!["auto", "approval", "manual"].includes(ai.mode)) ai.mode = DEFAULT_AI.mode;
   return {
     senderName: r.sender_name ?? "Jawhara",
     senderAddress: r.sender_address ?? "bestallning@jawhara.se",

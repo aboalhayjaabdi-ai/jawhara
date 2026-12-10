@@ -5,6 +5,7 @@ import { listPendingDrafts, latestInboundFor, orderLabels } from "@/lib/email/ad
 import { reasonLabel } from "@/lib/email/ai/rules";
 import { stripQuoted } from "@/lib/email/inbox/ingest";
 import { getEmailSettings } from "@/lib/email/system/settings";
+import { aiConfigured } from "@/lib/email/ai/client";
 import { formatDateTime } from "@/components/admin/email/labels";
 import { IconCheck } from "@/components/admin/icons";
 
@@ -21,15 +22,15 @@ export default async function ApprovalPage({ searchParams }: { searchParams: SP 
 
   return (
     <>
-      <PageHeader title="Väntar på godkännande" subtitle="AI-svar som kräver att en person läser, ändrar och godkänner dem innan de skickas. Äldst först." />
+      <PageHeader title="Väntar på godkännande" subtitle="Svar som Claude inte skickade automatiskt. Läs, ändra och godkänn. Claudes svar skickas från Gmail vid nästa körning, och du kan också skicka utkastet direkt i Gmail. Äldst först." />
       {settings.ai.mode === "approval" && (
         <Banner tone="info" className="mb-4">
-          AI-läget är ”Godkännande krävs”, så alla AI-svar hamnar här. Ändra läget eller reglerna under <Link href="/admin/email/installningar#ai" className="adm-link">Inställningar → AI</Link>.
+          Läget är ”Godkännande krävs”, så alla Claudes svar hamnar här. Ändra läget eller reglerna under <Link href="/admin/email/installningar#ai" className="adm-link">Inställningar → Claude-kundservice</Link>.
         </Banner>
       )}
       {rows.length === 0 ? (
         <section className="adm-card">
-          <EmptyState icon={<IconCheck />} title="Inget väntar" description="Alla AI-svar är hanterade." />
+          <EmptyState icon={<IconCheck />} title="Inget väntar" description="Alla svar är hanterade." />
         </section>
       ) : (
         <div className="space-y-4">
@@ -76,6 +77,10 @@ export default async function ApprovalPage({ searchParams }: { searchParams: SP 
                         estimated_cost_usd: d.estimated_cost_usd,
                         model: d.model,
                         customerEmail: conv?.customer_email ?? "",
+                        channel: d.channel,
+                        owner_action: d.owner_action,
+                        rewriteAvailable: aiConfigured() && d.channel !== "gmail",
+
                       }}
                     />
                   </div>
