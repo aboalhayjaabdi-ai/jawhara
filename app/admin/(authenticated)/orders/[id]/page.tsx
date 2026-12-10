@@ -110,9 +110,13 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
   // can still resolve to a real customer profile by email, read-only, purely for navigation. Not
   // offered to fulfillment_staff (no customer-section access), so skip the extra query for it.
   let linkedCustomerId: string | null = order.customer_id;
+  let matchedCustomerName: string | null = null;
   if (!isFulfillmentStaff && !linkedCustomerId && order.email) {
-    const { data: matchedCustomer } = await supabase.from("customers").select("id").ilike("email", order.email).maybeSingle();
+    // Case-insensitive exact match: escape LIKE wildcards ("_" is common in e-mail addresses).
+    const emailPattern = order.email.replace(/[\\%_]/g, (c: string) => `\\${c}`);
+    const { data: matchedCustomer } = await supabase.from("customers").select("id, first_name, last_name").ilike("email", emailPattern).maybeSingle();
     linkedCustomerId = matchedCustomer?.id ?? null;
+    matchedCustomerName = matchedCustomer ? [matchedCustomer.first_name, matchedCustomer.last_name].filter(Boolean).join(" ") || null : null;
   }
 
   const unfulfilledItems = (items ?? [])
@@ -141,6 +145,9 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
   const staffFulfillmentText = FULFILLMENT_STATUS_LABEL[order.fulfillment_status ?? ""] ? t(locale, FULFILLMENT_STATUS_LABEL[order.fulfillment_status ?? ""]) : fulfillmentLabel.label;
   const phone = customer?.phone ?? order.phone ?? shippingAddress?.phone ?? null;
   const email = customer?.email ?? order.email ?? null;
+  // Who the order is for: the customer account, else the profile matched by e-mail, else the recipient.
+  const recipientName = shippingAddress ? [shippingAddress.first_name, shippingAddress.last_name].filter(Boolean).join(" ") || null : null;
+  const displayName = customerName || matchedCustomerName || recipientName;
   const addressLines = shippingAddress
     ? [
         [shippingAddress.first_name, shippingAddress.last_name].filter(Boolean).join(" "),
@@ -418,7 +425,7 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
             <section className="adm-card order-3 overflow-hidden lg:order-none">
               <div className="px-4 py-3 md:px-5">
                 <h2 className="adm-card-title mb-1">{t(locale, "order.customer")}</h2>
-                <div className="text-[13px] text-gray-900">{customerName || t(locale, "order.guest")}</div>
+                <div className="text-[13px] text-gray-900">{displayName || t(locale, "order.guest")}</div>
                 {phone && (
                   <a href={`tel:${phone}`} className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-gray-700 hover:underline">
                     <IconPhone size={14} /> {phone}
@@ -560,10 +567,13 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
               <h2 className="adm-card-title mb-1.5">Kund</h2>
               {linkedCustomerId ? (
                 <Link href={`/admin/customers/${linkedCustomerId}`} className="adm-link text-[13px] font-medium">
-                  {customerName || "Visa kundprofil"}
+                  {displayName || "Visa kundprofil"}
                 </Link>
               ) : (
-                <div className="text-[13px] text-gray-900">{customerName || "Gäst (inget kundkonto)"}</div>
+                <div className="text-[13px] text-gray-900">
+                  {displayName || "Gäst"}
+                  <span className="block text-xs text-gray-500">Inget kundkonto</span>
+                </div>
               )}
             </div>
             <div className="border-t border-gray-100 px-4 py-3 md:px-5">

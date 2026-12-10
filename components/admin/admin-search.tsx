@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { financialStatusLabel, fulfillmentStatusLabel, STATUS_TONE_CLASSES } from "@/lib/admin/order-status-labels";
 import { IconSearch, IconX, IconOrders, IconProduct, IconClock, IconChevronLeft, IconArrowRight } from "./icons";
@@ -127,7 +127,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
           </mark>
         ) : (
           <span key={i}>{p.t}</span>
-        )
+        ),
       )}
     </>
   );
@@ -321,16 +321,23 @@ function ResultsPanel({
         {title} <span className="font-normal text-gray-400">{total}</span>
       </span>
       {total > shown && (
-        <Link href={href} onClick={(e) => { e.preventDefault(); onNavigate(href); }} className="text-xs font-medium text-[#005bd3] hover:underline">
+        <Link
+          href={href}
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate(href);
+          }}
+          className="text-xs font-medium text-[#005bd3] hover:underline"
+        >
           Visa alla
         </Link>
       )}
     </div>
   );
 
-  return (
-    <div className={`p-1.5 transition-opacity ${loading ? "opacity-60" : ""}`}>
-      {results.orders.length > 0 && (
+  const sections: Record<Group, () => React.ReactNode> = {
+    orders: () =>
+      results.orders.length > 0 && (
         <div role="group" aria-label="Ordrar">
           {groupHeader("Ordrar", results.orders_total, results.orders.length, `/admin/orders?q=${enc}`)}
           {results.orders.map((o) => {
@@ -364,9 +371,9 @@ function ResultsPanel({
             );
           })}
         </div>
-      )}
-
-      {results.customers.length > 0 && (
+      ),
+    customers: () =>
+      results.customers.length > 0 && (
         <div role="group" aria-label="Kunder">
           {groupHeader("Kunder", results.customers_total, results.customers.length, `/admin/customers?q=${enc}`)}
           {results.customers.map((c) => {
@@ -396,9 +403,9 @@ function ResultsPanel({
             );
           })}
         </div>
-      )}
-
-      {results.products.length > 0 && (
+      ),
+    products: () =>
+      results.products.length > 0 && (
         <div role="group" aria-label="Produkter">
           {groupHeader("Produkter", results.products_total, results.products.length, `/admin/products?q=${enc}`)}
           {results.products.map((p) => {
@@ -442,18 +449,39 @@ function ResultsPanel({
             );
           })}
         </div>
-      )}
+      ),
+  };
+
+  return (
+    <div className={`p-1.5 transition-opacity ${loading ? "opacity-60" : ""}`}>
+      {groupOrder(results).map((g) => (
+        <Fragment key={g}>{sections[g]()}</Fragment>
+      ))}
     </div>
   );
 }
 
+type Group = "orders" | "customers" | "products";
+
+// Orders, customers, products – except that orders matched only through a line item or SKU are a
+// side effect of a product search, so the products themselves are listed first then.
+const PRODUCT_FIELDS = new Set(["title", "sku", "barcode", "id", "variant", "handle"]);
+function groupOrder(results: SearchResults | null): Group[] {
+  if (!results) return [];
+  const weakOrders = results.orders.length > 0 && (results.orders[0].field === "item" || results.orders[0].field === "sku");
+  const strongProducts = results.products.length > 0 && PRODUCT_FIELDS.has(results.products[0].field);
+  const order: Group[] = weakOrders && strongProducts ? ["products", "customers", "orders"] : ["orders", "customers", "products"];
+  return order.filter((g) => results[g].length > 0);
+}
+
 function flatItems(results: SearchResults | null): Item[] {
   if (!results) return [];
-  return [
-    ...results.orders.map((o) => ({ key: `o${o.id}`, href: `/admin/orders/${o.id}` })),
-    ...results.customers.map((c) => ({ key: `c${c.id}`, href: `/admin/customers/${c.id}` })),
-    ...results.products.map((p) => ({ key: `p${p.id}`, href: `/admin/products/${p.id}` })),
-  ];
+  const rows: Record<Group, () => Item[]> = {
+    orders: () => results.orders.map((o) => ({ key: `o${o.id}`, href: `/admin/orders/${o.id}` })),
+    customers: () => results.customers.map((c) => ({ key: `c${c.id}`, href: `/admin/customers/${c.id}` })),
+    products: () => results.products.map((p) => ({ key: `p${p.id}`, href: `/admin/products/${p.id}` })),
+  };
+  return groupOrder(results).flatMap((g) => rows[g]());
 }
 
 /* ------------------------------------------------------------------ shared controller */
@@ -477,7 +505,7 @@ function useSearchController(onDone?: () => void) {
       onDone?.();
       router.push(href);
     },
-    [query, router, onDone]
+    [query, router, onDone],
   );
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -578,7 +606,15 @@ export function AdminSearchBar() {
         />
         {s.loading && <span className="adm-spinner h-3.5 w-3.5 flex-shrink-0 text-gray-400" aria-label="Söker" />}
         {s.query ? (
-          <button type="button" onClick={() => { s.setQuery(""); inputRef.current?.focus(); }} aria-label="Rensa sökning" className="flex-shrink-0 rounded p-0.5 text-gray-400 hover:text-gray-700">
+          <button
+            type="button"
+            onClick={() => {
+              s.setQuery("");
+              inputRef.current?.focus();
+            }}
+            aria-label="Rensa sökning"
+            className="flex-shrink-0 rounded p-0.5 text-gray-400 hover:text-gray-700"
+          >
             <IconX size={16} />
           </button>
         ) : (
@@ -678,7 +714,15 @@ export function AdminSearchSheet({ open, onClose }: { open: boolean; onClose: ()
           />
           {s.loading && <span className="adm-spinner h-3.5 w-3.5 flex-shrink-0 text-gray-400" />}
           {s.query && !s.loading && (
-            <button type="button" onClick={() => { s.setQuery(""); inputRef.current?.focus(); }} aria-label="Rensa" className="flex-shrink-0 p-1 text-gray-400">
+            <button
+              type="button"
+              onClick={() => {
+                s.setQuery("");
+                inputRef.current?.focus();
+              }}
+              aria-label="Rensa"
+              className="flex-shrink-0 p-1 text-gray-400"
+            >
               <IconX size={16} />
             </button>
           )}
@@ -700,28 +744,40 @@ export function AdminSearchSheet({ open, onClose }: { open: boolean; onClose: ()
         {s.results && s.items.length > 0 && (
           <div className="grid gap-1 border-t border-gray-100 p-3">
             {s.results.orders_total > s.results.orders.length && (
-              <MobileSeeAll label={`Alla ${s.results.orders_total} ordrar`} onClick={() => s.navigate(`/admin/orders?q=${encodeURIComponent(s.query.trim())}`)} />
+              <MobileSeeAll
+                label={`Alla ${s.results.orders_total} ordrar`}
+                onClick={() => s.navigate(`/admin/orders?q=${encodeURIComponent(s.query.trim())}`)}
+              />
             )}
             {s.results.customers_total > s.results.customers.length && (
-              <MobileSeeAll label={`Alla ${s.results.customers_total} kunder`} onClick={() => s.navigate(`/admin/customers?q=${encodeURIComponent(s.query.trim())}`)} />
+              <MobileSeeAll
+                label={`Alla ${s.results.customers_total} kunder`}
+                onClick={() => s.navigate(`/admin/customers?q=${encodeURIComponent(s.query.trim())}`)}
+              />
             )}
             {s.results.products_total > s.results.products.length && (
-              <MobileSeeAll label={`Alla ${s.results.products_total} produkter`} onClick={() => s.navigate(`/admin/products?q=${encodeURIComponent(s.query.trim())}`)} />
+              <MobileSeeAll
+                label={`Alla ${s.results.products_total} produkter`}
+                onClick={() => s.navigate(`/admin/products?q=${encodeURIComponent(s.query.trim())}`)}
+              />
             )}
           </div>
         )}
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }
 
 function MobileSeeAll({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex h-11 items-center justify-between rounded-lg px-3 text-[14px] font-medium text-gray-900 active:bg-gray-100">
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-11 items-center justify-between rounded-lg px-3 text-[14px] font-medium text-gray-900 active:bg-gray-100"
+    >
       {label}
       <IconArrowRight size={18} className="text-gray-400" />
     </button>
   );
 }
-

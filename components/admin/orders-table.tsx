@@ -57,7 +57,9 @@ function StatusBadge({ tone, label }: { tone: keyof typeof STATUS_TONE_CLASSES; 
 /** Fulfillment-staff labels come from the i18n dictionary; everything else is Swedish. */
 function fulfillmentLabel(status: string | null, mode: "full" | "fulfillment", locale: AdminLocale) {
   const base = fulfillmentStatusLabel(status);
-  if (mode === "full") return base;
+  // No i18n key for "not required" (cancelled/digital orders): show the plain label rather than
+  // "Unfulfilled", which would invite staff to ship it.
+  if (mode === "full" || status === "FULFILLMENT_NOT_REQUIRED") return base;
   const key = status === "FULFILLED" ? "orders.status.FULFILLED" : status === "PARTIALLY_FULFILLED" || status === "IN_PROGRESS" ? "orders.status.PARTIALLY_FULFILLED" : "orders.status.UNFULFILLED";
   return { ...base, label: t(locale, key) };
 }

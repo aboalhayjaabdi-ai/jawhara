@@ -47,6 +47,8 @@ export function fulfillmentStatusLabel(status: string | null): { label: string; 
     case "UNFULFILLED":
     case "":
       return { label: "Ej levererad", tone: "warning" };
+    case "FULFILLMENT_NOT_REQUIRED":
+      return { label: "Leverans krävs ej", tone: "neutral" };
     default:
       return { label: status || "—", tone: "neutral" };
   }
