@@ -86,6 +86,17 @@ export async function syncOrdersFromShopify(recoverySource?: RecoverySource): Pr
     }
   }
 
+  // Orders the 5-minute sweeps skip as unchanged still get their store recorded (once), so
+  // storeForNode never has to ask the other stores about them.
+  const idsByStore = new Map<string, string[]>();
+  for (const { o, store } of orders) idsByStore.set(store, [...(idsByStore.get(store) ?? []), o.id.split("/").pop()!]);
+  for (const [store, ids] of idsByStore) {
+    for (let i = 0; i < ids.length; i += 200) {
+      const { error } = await supabaseService.from("orders").update({ shopify_store: store }).in("shopify_id", ids.slice(i, i + 200)).is("shopify_store", null);
+      if (error) errors.push(`${store} store: could not record order store: ${error.message}`);
+    }
+  }
+
   let importedCount = 0;
 
   for (const { o, store } of orders) {

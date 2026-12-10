@@ -19,14 +19,26 @@ if (typeof window !== "undefined") {
 // behaviour, with Shopify's own discount making it free).
 const GIFT_LINE_VARIANT: Record<StoreKey, string | null> = {
   new: "gid://shopify/ProductVariant/55866551828807", // "Gåva – valfritt smycke" (0 kr, no image, headless channel only)
+  store3: "gid://shopify/ProductVariant/56243635323223", // "Gåva – valfritt smycke" (0 kr, no image)
   legacy: null,
 };
 
 /** Visible line attribute: which piece the customer chose ("H armband – 17 cm"). */
 export const GIFT_ATTR_ITEM = "Smycke";
-/** Hidden line attribute ("_" prefix): the Jawhara product_variants.id of the chosen piece, read
- * back by order sync (lib/shopify/order-sync-shared.ts) so the order item points at the real piece. */
-export const GIFT_ATTR_VARIANT = "_jw_variant";
+/** Hidden line attribute ("_" prefix): the product_variants.id (a bare UUID) of the chosen piece,
+ * read back by order sync (lib/shopify/order-sync-shared.ts) so the order item points at the real
+ * piece. A neutral key name: nothing sent to Shopify names this site. */
+export const GIFT_ATTR_VARIANT = "_ref";
+/** Every key that has ever carried that id (orders placed before the rename used "_jw_variant"). */
+export const GIFT_ATTR_VARIANT_KEYS = [GIFT_ATTR_VARIANT, "_jw_variant"];
+
+export function giftVariantIdFromAttributes(attributes: { key: string; value: string | null }[] | null | undefined): string | null {
+  for (const key of GIFT_ATTR_VARIANT_KEYS) {
+    const v = attributes?.find((a) => a.key === key)?.value;
+    if (v) return v;
+  }
+  return null;
+}
 
 export function giftLineVariantGid(store: StoreKey = activeStore()): string | null {
   return GIFT_LINE_VARIANT[store];

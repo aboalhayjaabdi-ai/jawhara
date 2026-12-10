@@ -1,7 +1,7 @@
 import { supabaseService } from "@/lib/supabase/service-client";
 import { getOrderItemImages } from "@/lib/order-images";
 import { shopifyGraphQL } from "@/lib/shopify/client";
-import { orderStores } from "@/lib/shopify/stores";
+import { orderStores, type StoreKey } from "@/lib/shopify/stores";
 import { normalizeVariantTitle } from "@/lib/variant-title";
 import { COLOR_GROUPS } from "@/lib/product-colors";
 import { ErpError } from "./http";
@@ -22,7 +22,7 @@ const PAYABLE = ["PAID", "PARTIALLY_REFUNDED", "paid", "partially_refunded"];
 // No price, total, discount, shipping cost or tax column is even read: the forwarder's ERP must not
 // see what the customer paid (financial_status is read only to decide whether to ship).
 const ORDER_SELECT =
-  "id, shopify_id, order_number, phone, financial_status, fulfillment_status, note, cancelled_at, processed_at, created_at, shipping_address_id, hidden_at, is_test_order, " +
+  "id, shopify_id, shopify_store, order_number, phone, financial_status, fulfillment_status, note, cancelled_at, processed_at, created_at, shipping_address_id, hidden_at, is_test_order, " +
   "order_items(id, sku, title, quantity, fulfilled_quantity, refunded_quantity, image_url, variant_title_snapshot, variant_id, product_id, product_variants(title, weight, weight_unit), products(handle))";
 
 export type ErpOrderStatus = "ready" | "partially_fulfilled" | "fulfilled" | "cancelled" | "unpaid" | "hidden";
@@ -42,23 +42,38 @@ function orderStatus(o: any): ErpOrderStatus {
 }
 
 /** Shipping method names (e.g. "PostNord Hemleverans") straight from Shopify, keyed by order id
- * tail -- not stored in Supabase. One query per store for the whole page; never throws. */
-async function shippingMethods(shopifyIds: string[]): Promise<Map<string, string>> {
+ * tail -- not stored in Supabase. Each order is asked of its own store (orders.shopify_store); only
+ * orders whose store is not recorded yet are asked of each store in turn. One query per store for
+ * the whole page; never throws. */
+async function shippingMethods(rows: { shopify_id: string | null; shopify_store: string | null }[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  if (shopifyIds.length === 0) return out;
-  for (const store of orderStores()) {
-    const missing = shopifyIds.filter((id) => !out.has(id));
-    if (missing.length === 0) break;
+  const stores = orderStores();
+  const byStore = new Map<StoreKey, string[]>();
+  const unknown: string[] = [];
+  for (const r of rows) {
+    if (!r.shopify_id) continue;
+    const s = stores.find((k) => k === r.shopify_store);
+    if (s) byStore.set(s, [...(byStore.get(s) ?? []), r.shopify_id]);
+    else unknown.push(r.shopify_id);
+  }
+  const ask = async (store: StoreKey, ids: string[]) => {
+    if (ids.length === 0) return;
     try {
       const data = await shopifyGraphQL<{ nodes: ({ id: string; shippingLine: { title: string } | null } | null)[] }>(
         `query($ids: [ID!]!) { nodes(ids: $ids) { ... on Order { id shippingLine { title } } } }`,
-        { ids: missing.map((id) => `gid://shopify/Order/${id}`) },
+        { ids: ids.map((id) => `gid://shopify/Order/${id}`) },
         store
       );
       for (const n of data.nodes) if (n?.id && n.shippingLine?.title) out.set(n.id.split("/").pop()!, n.shippingLine.title);
     } catch (err) {
       console.error(`ERP: shipping methods from ${store} store failed:`, (err as Error).message);
     }
+  };
+  await Promise.all([...byStore].map(([store, ids]) => ask(store, ids)));
+  for (const store of stores) {
+    const missing = unknown.filter((id) => !out.has(id));
+    if (missing.length === 0) break;
+    await ask(store, missing);
   }
   return out;
 }
@@ -71,7 +86,7 @@ async function toErpOrders(rows: any[]): Promise<any[]> {
       ? supabaseService.from("addresses").select("id, first_name, last_name, company, address1, address2, city, province, zip, country, country_code, phone").in("id", addressIds)
       : Promise.resolve({ data: [] as any[] }),
     supabaseService.from("erp_order_exports").select("order_id, first_fetched_at, acknowledged_at, erp_reference").in("order_id", rows.map((o) => o.id)),
-    shippingMethods(rows.map((o) => o.shopify_id).filter(Boolean)),
+    shippingMethods(rows),
   ]);
   const addressById = new Map((addresses ?? []).map((a: any) => [a.id, a]));
   const exportByOrder = new Map((exports ?? []).map((e: any) => [e.order_id, e]));

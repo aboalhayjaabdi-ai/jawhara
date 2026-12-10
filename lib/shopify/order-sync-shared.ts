@@ -4,7 +4,7 @@ import { scheduleReviewRequest } from "@/lib/reviews/schedule";
 import { getOrderItemImages } from "@/lib/order-images";
 import { shopifyGraphQL } from "./client";
 import { activeStore, ID_COLUMNS, type StoreKey } from "./stores";
-import { GIFT_ATTR_VARIANT } from "./gift-line";
+import { giftVariantIdFromAttributes } from "./gift-line";
 import { recomputeFulfilledQuantities } from "./fulfilled-quantities";
 import { logIntegrationError } from "@/lib/monitoring/log-integration-error";
 
@@ -193,7 +193,7 @@ export async function upsertShopifyOrder(o: ShopifyOrderNode, store: StoreKey = 
   // Gift lines ("Gåva – valfritt smycke", lib/shopify/gift-line.ts) name the real piece the
   // customer chose in a hidden line attribute -- the order item then points at that piece.
   const giftVariantOf = (li: ShopifyOrderNode["lineItems"]["edges"][number]["node"]) =>
-    li.customAttributes?.find((a) => a.key === GIFT_ATTR_VARIANT)?.value ?? null;
+    giftVariantIdFromAttributes(li.customAttributes);
   const giftVariantIds = [...new Set(o.lineItems.edges.map((e) => giftVariantOf(e.node)).filter((v): v is string => !!v))];
   const { data: giftVariants } = giftVariantIds.length
     ? await supabaseService.from("product_variants").select("id, product_id, products(title)").in("id", giftVariantIds)
@@ -210,6 +210,9 @@ export async function upsertShopifyOrder(o: ShopifyOrderNode, store: StoreKey = 
     .upsert(
       {
         shopify_id: sid,
+        // The store this order was read from: storeForNode (lib/shopify/client.ts) reads it back so
+        // later calls for this order go straight to its own store.
+        shopify_store: store,
         source: "shopify",
         customer_id: o.customer ? customerIdByShopify.get(idTail(o.customer.id)!) ?? null : null,
         order_number: o.name,

@@ -404,7 +404,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
             return data;
           })
           .catch(() => null);
-    const [shopifyData, jawharaRes] = await Promise.all([shopifyDataPromise, jawharaPromise]);
+    // One ceiling for the whole click. The click's sync waits its turn behind a background sync that
+    // may already be in flight (syncWithShopify's queue), so with Shopify not answering the two
+    // per-request timeouts used to add up to ~20 s before the customer saw an error. Past this the
+    // click gives up (the queued sync finishes or times out on its own in the background).
+    const deadline = new Promise<[null, null]>((resolve) => setTimeout(() => resolve([null, null]), DEFAULT_FETCH_TIMEOUT_MS));
+    const [shopifyData, jawharaRes] = await Promise.race([Promise.all([shopifyDataPromise, jawharaPromise]), deadline]);
 
     if (!shopifyData) {
       return { ok: false, error: "Kunde inte synkronisera varukorgen med Shopify just nu. Försök igen." };
