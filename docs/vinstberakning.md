@@ -37,4 +37,4 @@ Exakt `docs/fraktberakning.md`: 146 RMB första väskan, 70 per extra väska, 82
 
 ## Driftsättning
 
-Migreringarna `0067_profit_costs.sql` (tabeller) och `0068_purchase_costs_seed.sql` (startpriser) måste köras mot Supabase. Innan dess visar startsidan "Vinsten kunde inte beräknas". Därefter: ange i admin → Kostnader från vilket datum 500 kr/dag gäller.
+Migreringarna `0067_profit_costs.sql` (tabeller) och `0068_purchase_costs_seed.sql` (startpriser) är körda mot projekt `jghzjdirxdxtshywezxz` (2026-12-10): 615 priser för 110 produkter, alla 512 variantkopplingar hittades. Kontroll mot riktiga ordrar: frakten 4–7 dec blev 2 774,77 kr för 12 ordrar, exakt som exemplet i fraktberakning.md. 362 av 1 341 sålda enheter (246 ordrar) saknade då inköpspris. Kvar för ägaren: ange i admin → Kostnader från vilket datum 500 kr/dag gäller.
