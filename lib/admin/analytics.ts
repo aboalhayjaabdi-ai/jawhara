@@ -2,7 +2,7 @@ import { applyToFulfillFilter } from "./orders-filters";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { addDays, stockholmDate, stockholmDayStart } from "@/lib/stockholm-time";
 
-export type DashboardRange = "today" | "yesterday" | "7d" | "30d" | "month" | "custom";
+export type DashboardRange = "today" | "yesterday" | "7d" | "30d" | "month" | "lastmonth" | "all" | "custom";
 
 export type DashboardMetrics = {
   range: { start: string; end: string };
@@ -44,6 +44,14 @@ export function resolveRange(range: DashboardRange, from?: string, to?: string):
       return { start: stockholmDayStart(addDays(today, -29)), end: tomorrowStart };
     case "month":
       return { start: stockholmDayStart(`${today.slice(0, 8)}01`), end: tomorrowStart };
+    case "lastmonth": {
+      const firstOfMonth = `${today.slice(0, 8)}01`;
+      const lastMonthDay = addDays(firstOfMonth, -1);
+      return { start: stockholmDayStart(`${lastMonthDay.slice(0, 8)}01`), end: stockholmDayStart(firstOfMonth) };
+    }
+    case "all":
+      // "Totalt": everything since before the store opened.
+      return { start: stockholmDayStart("2020-01-01"), end: tomorrowStart };
     case "custom": {
       const fromDate = from && DATE_RE.test(from) ? from : addDays(today, -29);
       const toDate = to && DATE_RE.test(to) ? to : today;

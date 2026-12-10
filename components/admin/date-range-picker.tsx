@@ -12,6 +12,8 @@ const DEFAULT_OPTIONS: { value: DashboardRange; label: string }[] = [
   { value: "7d", label: "Senaste 7 dagarna" },
   { value: "30d", label: "Senaste 30 dagarna" },
   { value: "month", label: "Denna månad" },
+  { value: "lastmonth", label: "Föregående månad" },
+  { value: "all", label: "Totalt" },
 ];
 
 function shortDate(iso: string) {

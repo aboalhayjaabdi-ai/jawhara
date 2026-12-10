@@ -33,7 +33,7 @@ export type AdminNavGroup = { title?: string; items: AdminNavItem[] };
 const FULL_NAV: AdminNavGroup[] = [
   {
     items: [
-      { href: "/admin", label: "Startsida", icon: IconHome },
+      { href: "/admin", label: "Startsida", icon: IconHome, children: [{ href: "/admin/kostnader", label: "Kostnader" }] },
       {
         href: "/admin/orders",
         label: "Ordrar",

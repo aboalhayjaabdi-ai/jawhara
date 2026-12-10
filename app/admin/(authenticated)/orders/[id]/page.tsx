@@ -24,6 +24,7 @@ import { IconChevronLeft, IconChevronUp, IconChevronDown, IconPrint, IconDots, I
 import { escapeLike } from "@/lib/like";
 import { Suspense } from "react";
 import { OrderEmailCard } from "@/components/admin/email/order-email-card";
+import { OrderProfitSection } from "@/components/admin/profit/order-profit-section";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Order" };
@@ -616,6 +617,14 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
             </div>
             {addressBlock(false)}
           </section>
+
+          {!isFulfillmentStaff && (
+            <div className="order-5 lg:order-none">
+              <Suspense fallback={<section className="adm-card px-4 py-3.5 text-[13px] text-gray-500 md:px-5">Beräknar vinst…</section>}>
+                <OrderProfitSection orderId={order.id} />
+              </Suspense>
+            </div>
+          )}
 
           <div className="order-6 lg:order-none">
             <OrderNotesCard orderId={order.id} initialNote={order.note} initialTags={order.tags ?? []} />

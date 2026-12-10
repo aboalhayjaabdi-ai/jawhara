@@ -10,7 +10,8 @@
     "lint": "next lint",
     "audit": "tsx scripts/shopify/audit.ts",
     "verify-storefront": "tsx scripts/shopify/verify-storefront-availability.ts",
-    "test:email": "tsx --test tests/email/*.test.ts"
+    "test:email": "tsx --test tests/email/*.test.ts",
+    "test:profit": "tsx --test tests/profit/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

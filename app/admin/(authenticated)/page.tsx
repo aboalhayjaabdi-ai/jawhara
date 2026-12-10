@@ -1,24 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
-import { getDashboardMetrics, getDashboardTasks, type DashboardRange } from "@/lib/admin/analytics";
+import { getDashboardMetrics, getDashboardTasks, resolveRange, type DashboardRange } from "@/lib/admin/analytics";
+import { getProfitReport } from "@/lib/profit/report";
+import { ProfitKpis, CostOverview } from "@/components/admin/profit/profit-overview";
+import { ProfitChart } from "@/components/admin/profit/profit-chart";
 import { ORDERS_TO_FULFILL_QUERY } from "@/lib/admin/orders-filters";
 import { DateRangePicker } from "@/components/admin/date-range-picker";
-import { SalesTrendChart } from "@/components/admin/sales-trend-chart";
-import { PageHeader, Card } from "@/components/admin/ui";
+import { PageHeader, Card, Banner } from "@/components/admin/ui";
 import { IconChevronRight, IconOrders, IconInventory, IconCheck } from "@/components/admin/icons";
 
 export const metadata = { title: "Startsida" };
 
 function formatSek(amount: number) {
   return `${Math.round(amount).toLocaleString("sv-SE")} kr`;
-}
-
-function pctChange(current: number, previous: number): string | null {
-  if (previous === 0) return current > 0 ? "+100%" : null;
-  const pct = ((current - previous) / previous) * 100;
-  const sign = pct >= 0 ? "+" : "";
-  return `${sign}${pct.toFixed(0)}%`;
 }
 
 function greeting() {
@@ -42,27 +37,27 @@ export default async function AdminDashboardPage({
   if (admin.role === "fulfillment_staff") redirect("/admin/orders");
 
   const { range: rangeParam, from, to } = await searchParams;
-  const range = (rangeParam as DashboardRange) || "30d";
 
-  const [metrics, tasks] = await Promise.all([getDashboardMetrics(range, from, to), getDashboardTasks()]);
+  const RANGES: DashboardRange[] = ["today", "yesterday", "7d", "30d", "month", "lastmonth", "all", "custom"];
+  const range: DashboardRange = RANGES.includes(rangeParam as DashboardRange) ? (rangeParam as DashboardRange) : "30d";
+  const bounds = resolveRange(range, from, to);
+
+  const [metrics, tasks, profit] = await Promise.all([
+    getDashboardMetrics(range, from, to),
+    getDashboardTasks(),
+    getProfitReport({ start: range === "all" ? null : bounds.start, end: bounds.end }).catch((err: unknown) => {
+      console.error("profit report failed", err);
+      return null;
+    }),
+  ]);
 
   const firstName = admin.email?.split("@")[0] ?? "";
-  const salesChange = pctChange(metrics.totalSales, metrics.previous.totalSales);
-  const ordersChange = pctChange(metrics.ordersCount, metrics.previous.ordersCount);
-
-  const headlineTiles = [
-    { label: "Total försäljning", value: formatSek(metrics.totalSales), change: salesChange },
-    { label: "Ordrar", value: metrics.ordersCount.toLocaleString("sv-SE"), change: ordersChange },
-    { label: "Snittordervärde", value: formatSek(metrics.aov), change: null },
-    { label: "Sålda produkter", value: metrics.productsSold.toLocaleString("sv-SE"), change: null },
-  ];
-
   const breakdownTiles = [
     { label: "Bruttoförsäljning", value: formatSek(metrics.grossSales) },
     { label: "Rabatter", value: `−${formatSek(metrics.discounts)}` },
     { label: "Returer", value: `−${formatSek(metrics.returns)}` },
     { label: "Nettoförsäljning", value: formatSek(metrics.netSales) },
-    { label: "Frakt", value: formatSek(metrics.shipping) },
+    { label: "Frakt betald av kunder", value: formatSek(metrics.shipping) },
     { label: "Moms", value: formatSek(metrics.tax) },
     { label: "Återkommande kunder", value: metrics.returningCustomers.toLocaleString("sv-SE") },
     { label: "Nya kunder", value: metrics.newCustomers.toLocaleString("sv-SE") },
@@ -85,28 +80,24 @@ export default async function AdminDashboardPage({
     <div className="adm-page-wide">
       <PageHeader title="Startsida" subtitle={`${greeting()}${firstName ? `, ${firstName}` : ""}! Här är läget för Jawhara.`} actions={<DateRangePicker current={range} from={from} to={to} />} />
 
-      {/* Key figures: one card, four cells (2×2 on phones). */}
-      <section aria-label="Nyckeltal" className="adm-card mb-4 grid grid-cols-2 overflow-hidden lg:grid-cols-4">
-        {headlineTiles.map((tile, i) => (
-          <div key={tile.label} className={`px-4 py-3 md:px-5 md:py-4 ${i % 2 === 1 ? "border-l border-gray-100" : ""} ${i >= 2 ? "border-t border-gray-100 lg:border-t-0" : ""} ${i === 2 ? "lg:border-l" : ""}`}>
-            <div className="text-[13px] font-medium text-gray-600">{tile.label}</div>
-            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-lg font-semibold tabular-nums text-gray-900 md:text-xl">{tile.value}</span>
-              {tile.change && (
-                <span className={`text-xs font-medium ${tile.change.startsWith("+") ? "text-[#0c5132]" : "text-[#c70a24]"}`} title="Jämfört med föregående period">
-                  {tile.change}
-                </span>
-              )}
-            </div>
-          </div>
-        ))}
-      </section>
+      {profit ? (
+        <ProfitKpis report={profit} />
+      ) : (
+        <Banner tone="critical" className="mb-4" title="Vinsten kunde inte beräknas">
+          Kostnadstabellerna saknas eller kunde inte läsas. Kör databasmigreringarna 0067 och 0068 (se docs/vinstberakning.md).
+        </Banner>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div className="flex flex-col gap-4">
-          <Card title="Försäljning över tid">
-            <SalesTrendChart data={metrics.trend} />
-          </Card>
+          {profit && (
+            <>
+              <Card title="Omsättning och vinst">
+                <ProfitChart data={profit.series} bucket={profit.bucket} />
+              </Card>
+              <CostOverview report={profit} />
+            </>
+          )}
 
           <Card title="Försäljningsöversikt">
             <dl className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">
