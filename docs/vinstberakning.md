@@ -15,7 +15,7 @@ Betalda ordrar (`financial_status` PAID, PARTIALLY_REFUNDED eller REFUNDED), ej 
 ## Inköpskostnad
 
 - Tabell `purchase_costs`: pris per produkt (eller en variant), giltigt från ett datum.
-- Startdata (migrering `0068`) är genererad från `docs/inkopsberakning.md` avsnitt 12 med `npx tsx scripts/profit/build-purchase-cost-seed.ts`: 645 matchade 1688-rader → 615 prispunkter för 110 produkter. Priset är landat SEK per styck (varor efter rabatt och återbetalning + inrikes frakt i Kina, Riksbankens kurs på betaldagen). Alla har status *osäker* tills ägaren bekräftar dem. *Ej matchade* 1688-rader gissas aldrig.
+- Startdata (migreringar `0068` och `0069`) är genererad från `docs/inkopsberakning.md` avsnitt 12 med `npx tsx scripts/profit/build-purchase-cost-seed.ts supabase/migrations/00NN_namn.sql` (skriv en ny migrering när dokumentet ändras; bara nya prispunkter läggs till). 919 matchade 1688-rader → 880 prispunkter för 206 produkter. Priset är landat SEK per styck (varor efter rabatt och återbetalning + inrikes frakt i Kina, Riksbankens kurs på betaldagen). Rader som ägaren godkänt (*verifierad*, 274 st) får status *bekräftad*, övriga (*osäker*, 645 st) är osäkra tills ägaren bekräftar dem. *Ej matchad* och *ej i butiken* gissas aldrig.
 - En orderrad får priset med senaste datum som är ≤ orderns datum (variantens eget pris eller produktens). Är ordern äldre än första inköpet används första inköpet. Finns bara pris för en annan storlek av samma produkt används det, markerat osäkert.
 - Saknas pris räknas raden **inte** som 0 kr: startsidan visar en varning med antal produkter och ordrar, och ordersidan visar "Pris saknas".
 - Ändra pris i admin → Kostnader → Inköpspriser. Ett nytt pris blir en ny rad från valt datum; äldre ordrar behåller sitt pris.
@@ -37,4 +37,4 @@ Exakt `docs/fraktberakning.md`: 146 RMB första väskan, 70 per extra väska, 82
 
 ## Driftsättning
 
-Migreringarna `0067_profit_costs.sql` (tabeller) och `0068_purchase_costs_seed.sql` (startpriser) är körda mot projekt `jghzjdirxdxtshywezxz` (2026-12-10): 615 priser för 110 produkter, alla 512 variantkopplingar hittades. Kontroll mot riktiga ordrar: frakten 4–7 dec blev 2 774,77 kr för 12 ordrar, exakt som exemplet i fraktberakning.md. 362 av 1 341 sålda enheter (246 ordrar) saknade då inköpspris. Kvar för ägaren: ange i admin → Kostnader från vilket datum 500 kr/dag gäller.
+Migreringarna `0067_profit_costs.sql` (tabeller) och `0068_purchase_costs_seed.sql` (startpriser) är körda mot projekt `jghzjdirxdxtshywezxz` (2026-12-10), inklusive `0069`: 880 priser för 206 produkter. Kontroll mot riktiga ordrar: frakten 4–7 dec blev 2 774,77 kr för 12 ordrar, exakt som exemplet i fraktberakning.md. 93 av 1 341 sålda enheter (84 ordrar) saknade då inköpspris. Kvar för ägaren: ange i admin → Kostnader från vilket datum 500 kr/dag gäller.

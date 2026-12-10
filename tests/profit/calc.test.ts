@@ -216,7 +216,9 @@ test("report: buckets by week and month for long periods", () => {
 test("purchase doc: every matched store line becomes a price, with its own date and cost", () => {
   const doc = readFileSync("docs/inkopsberakning.md", "utf8");
   const lines = parsePurchaseLines(doc);
-  assert.equal(lines.length, 645); // = the "osäker" rows of section 12 (Smycke/Väska/Plånbok)
+  // = the "osäker" (645) and owner-approved "verifierad" (274) rows of section 12 (Smycke/Väska/Plånbok)
+  assert.equal(lines.length, 919);
+  assert.equal(lines.filter((l) => l.verified).length, 274);
   for (const l of lines) {
     assert.match(l.product, /^[0-9a-f]{8}$/);
     assert.ok(l.landedSek > 0 && l.landedSek / l.quantity < 1500, `${l.order1688} ${l.landedSek}`);

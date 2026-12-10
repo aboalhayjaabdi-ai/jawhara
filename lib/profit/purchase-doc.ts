@@ -9,10 +9,12 @@ export type PurchaseLine = {
   landedSek: number;
   product: string; // first 8 chars of products.id
   variant: string | null; // first 8 chars of product_variants.id
+  verified: boolean; // "verifierad" = confirmed by the owner
 };
 
 export type PricePoint = {
   product: string;
+  status: "verified" | "uncertain";
   variant: string | null;
   date: string;
   unitCostSek: number;
@@ -80,6 +82,7 @@ export function parsePurchaseLines(doc: string): PurchaseLine[] {
       landedSek,
       product,
       variant: variant && PREFIX.test(variant) ? variant : null,
+      verified: r[c.match] === "verifierad",
     });
   }
   return out;
@@ -89,7 +92,8 @@ export function parsePurchaseLines(doc: string): PurchaseLine[] {
 export function buildPricePoints(lines: PurchaseLine[]): PricePoint[] {
   const groups = new Map<string, PurchaseLine[]>();
   for (const l of lines) {
-    const key = `${l.product}/${l.variant ?? ""}/${l.date}`;
+    // Owner-verified lines form their own points ("/v"), so the refs of earlier seeds stay valid.
+    const key = `${l.product}/${l.variant ?? ""}/${l.date}${l.verified ? "/v" : ""}`;
     groups.set(key, [...(groups.get(key) ?? []), l]);
   }
   return [...groups.entries()]
@@ -99,6 +103,7 @@ export function buildPricePoints(lines: PurchaseLine[]): PricePoint[] {
       const orders = [...new Set(ls.map((l) => l.order1688))];
       return {
         product: ls[0].product,
+        status: ls[0].verified ? ("verified" as const) : ("uncertain" as const),
         variant: ls[0].variant,
         date: ls[0].date,
         unitCostSek: Math.round((sek / quantity) * 100) / 100,
