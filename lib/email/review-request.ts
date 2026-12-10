@@ -11,9 +11,13 @@ export async function sendReviewRequestEmail(params: {
   orderNumber: string;
   items: ReviewRequestItem[];
   subjectPrefix?: string;
+  orderId?: string | null;
 }): Promise<SendEmailResult> {
-  const { to, subjectPrefix, ...templateParams } = params;
+  const { to, subjectPrefix, orderId, ...templateParams } = params;
   const content = await getLiveEmailTemplate("review_request");
   const { subject, html } = reviewRequestTemplate(content, templateParams);
-  return sendEmail({ to, subject: `${subjectPrefix ?? ""}${subject}`, html });
+  return sendEmail(
+    { to, subject: `${subjectPrefix ?? ""}${subject}`, html },
+    { meta: { automationKey: "review_request", templateKey: "review_request", orderId: orderId ?? null, isTest: !!subjectPrefix } }
+  );
 }

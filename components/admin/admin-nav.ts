@@ -12,6 +12,7 @@ import {
   IconAnalytics,
   IconStore,
   IconSettings,
+  IconEmail,
 } from "./icons";
 
 export type AdminNavChild = { href: string; label: string };
@@ -23,7 +24,7 @@ export type AdminNavItem = {
   children?: AdminNavChild[];
   /** Extra path prefixes that belong to this section without being listed as a child. */
   match?: string[];
-  badgeKey?: "ordersToFulfill";
+  badgeKey?: "ordersToFulfill" | "emailUnread";
 };
 export type AdminNavGroup = { title?: string; items: AdminNavItem[] };
 
@@ -55,11 +56,22 @@ const FULL_NAV: AdminNavGroup[] = [
       { href: "/admin/discounts", label: "Rabatter", icon: IconDiscount },
       { href: "/admin/reviews", label: "Recensioner", icon: IconStar },
       {
-        href: "/admin/content",
-        label: "Innehåll",
-        icon: IconContent,
-        children: [{ href: "/admin/email-templates", label: "E-postmallar" }],
+        href: "/admin/email",
+        label: "E-post",
+        icon: IconEmail,
+        badgeKey: "emailUnread",
+        children: [
+          { href: "/admin/email/inkorg", label: "Inkorg" },
+          { href: "/admin/email/godkannande", label: "Godkännande" },
+          { href: "/admin/email/automatiseringar", label: "Automatiseringar" },
+          { href: "/admin/email/mallar", label: "Mallar" },
+          { href: "/admin/email/varukorgar", label: "Varukorgar" },
+          { href: "/admin/email/historik", label: "Historik" },
+          { href: "/admin/email/installningar", label: "Inställningar" },
+        ],
+        match: ["/admin/email-templates"],
       },
+      { href: "/admin/content", label: "Innehåll", icon: IconContent },
       { href: "/admin/analytics", label: "Analysverktyg", icon: IconAnalytics },
     ],
   },

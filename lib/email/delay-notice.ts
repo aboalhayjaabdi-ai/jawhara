@@ -201,7 +201,7 @@ export async function sendDelayNotice(orderId: string, adminId: string | null): 
     .insert({ actor_id: adminId, action: SENT_ACTION, entity_type: "order", entity_id: orderId, detail: { orderNumber: notice.orderNumber, code: DELAY_NOTICE_CODE } })
     .select("id");
   if (markError) return { ok: false, orderNumber: notice.orderNumber, error: "Kunde inte registrera utskicket." };
-  const sent = await sendEmail({ to: notice.email, subject: notice.subject, html: notice.html, replyTo: "support@jawhara.se" }, { idempotencyKey: `delay-notice-${orderId}` });
+  const sent = await sendEmail({ to: notice.email, subject: notice.subject, html: notice.html, replyTo: "support@jawhara.se" }, { idempotencyKey: `delay-notice-${orderId}`, meta: { automationKey: "delay_notice", sentBy: "manual", orderId } });
   if (!sent.ok) {
     await supabaseService.from("audit_log").delete().in("id", (marks ?? []).map((m) => m.id));
     return { ok: false, orderNumber: notice.orderNumber, error: sent.error };
@@ -212,6 +212,6 @@ export async function sendDelayNotice(orderId: string, adminId: string | null): 
 /** A copy of one order's e-mail to another address (preview), recording nothing. */
 export async function sendDelayNoticeTest(orderId: string, to: string): Promise<DelayNoticeResult> {
   const notice = await buildDelayNotice(orderId);
-  const sent = await sendEmail({ to, subject: `[TEST] ${notice.subject}`, html: notice.html, replyTo: "support@jawhara.se" });
+  const sent = await sendEmail({ to, subject: `[TEST] ${notice.subject}`, html: notice.html, replyTo: "support@jawhara.se" }, { meta: { automationKey: "delay_notice", sentBy: "test", isTest: true } });
   return sent.ok ? { ok: true, orderNumber: notice.orderNumber } : { ok: false, orderNumber: notice.orderNumber, error: sent.error };
 }

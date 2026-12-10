@@ -1,9 +1,30 @@
-// Pure template builders -- no sending, no Resend import, no database access. Kept separate so
-// these can be previewed/reviewed independent of the send path. The genuinely editable prose
-// (subject/heading/intro/outro) is passed in by the caller (fetched from the email_templates
-// table, admin-editable at /admin/email-templates since Phase 5 of the admin-completion roadmap)
-// -- the structured, data-driven parts below (order number, line items, totals, address, tracking)
-// are never editable free text, so an admin edit can never corrupt a real order's numbers.
+// Pure template builders for the e-mails that existed before the e-mail system (shipping,
+// cancellation, refund, review request, tracking reminder, delivery check). Same signatures as
+// before -- callers are unchanged -- but rendered with the shared design system
+// (lib/email/system/design.ts), so every e-mail Jawhara sends looks the same. The editable prose
+// (subject/heading/intro/outro) comes from email_templates; the data-driven parts (order number,
+// line items, totals, address, tracking) are never free text.
+
+import {
+  addressBlock,
+  button,
+  emailDocument,
+  heading as headingBlock,
+  itemsTable,
+  keyValue,
+  link,
+  notice,
+  panel,
+  richText,
+  statusSteps,
+  subheading,
+  totals as totalsBlock,
+  trackingCard,
+  FONT_SANS,
+  EMAIL_COLORS,
+  emailImageUrl,
+} from "./system/design";
+import { escapeHtml, formatSek } from "./system/format";
 
 export type OrderLineItem = { title: string; variantTitle?: string | null; qty: number; unitPrice: number; imageUrl?: string | null };
 export type ShippingAddress = {
@@ -17,79 +38,33 @@ export type ShippingAddress = {
 
 /** The editable portion of a template, as stored in email_templates (either its live or draft
  * columns) -- {{orderNumber}} in `subject` is substituted by each builder below. */
-export type EmailTemplateContent = { subject: string; heading: string; introHtml: string; outroHtml: string | null };
-
-function formatSek(amount: number) {
-  return `${Math.round(amount).toLocaleString("sv-SE")} kr`;
-}
+export type EmailTemplateContent = { subject: string; heading: string; introHtml: string; outroHtml: string | null; preheader?: string | null; buttonLabel?: string | null };
 
 function substitute(text: string, orderNumber: string) {
-  return text.replace(/\{\{\s*orderNumber\s*\}\}/g, orderNumber);
+  return text.replace(/\{\{\s*orderNumber\s*\}\}/g, orderNumber).replace(/ ?\{\{\s*firstName\s*\}\}/g, "").replace(/\{\{[^}]*\}\}/g, "");
 }
 
-function layout(heading: string, bodyHtml: string) {
-  return `
-    <div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px; margin: 0 auto; color: #111;">
-      <div style="text-align: center; padding: 24px 0 8px;">
-        <span style="font-size: 20px; letter-spacing: 0.1em; font-weight: 600;">JAWHARA</span>
-      </div>
-      <h1 style="font-size: 18px; font-weight: 600; margin: 24px 0 8px;">${heading}</h1>
-      ${bodyHtml}
-      <p style="margin-top: 32px; color: #666; font-size: 13px;">
-        Frågor? Kontakta oss på <a href="mailto:support@jawhara.se" style="color: #111;">support@jawhara.se</a>.<br/>
-        Med vänliga hälsningar,<br/>Jawhara
-      </p>
-    </div>
-  `;
+function layout(content: EmailTemplateContent, orderNumber: string, bodyHtml: string, preheader?: string) {
+  return emailDocument({
+    preheader: content.preheader ? substitute(content.preheader, orderNumber) : preheader ?? null,
+    bodyHtml: `${headingBlock(substitute(content.heading, orderNumber))}\n${bodyHtml}`,
+    footer: "transactional",
+  });
 }
 
-function escapeAttr(value: string) {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function prose(html: string | null | undefined, orderNumber: string) {
+  return richText(substitute(html ?? "", orderNumber));
 }
 
-// Fixed 64x64 image (or an identically-sized text placeholder when no real image is available)
-// -- plain <img width/height> + a table-based placeholder rather than CSS object-fit/background
-// images, since Outlook's desktop renderer (Word engine) ignores most CSS and some clients strip
-// <style> blocks entirely; this markup renders correctly with only inline styles and HTML
-// width/height attributes, which both Outlook and Gmail honor.
-function itemImageCell(i: OrderLineItem) {
-  const alt = escapeAttr([i.title, i.variantTitle].filter(Boolean).join(" – "));
-  if (i.imageUrl) {
-    return `<img src="${escapeAttr(i.imageUrl)}" width="64" height="64" alt="${alt}" style="display:block; width:64px; height:64px; border:0; outline:none; text-decoration:none; border-radius:2px;" />`;
-  }
-  return `
-    <table role="presentation" cellpadding="0" cellspacing="0" style="width:64px; height:64px;">
-      <tr><td width="64" height="64" bgcolor="#f4f4f4" align="center" valign="middle" style="width:64px; height:64px; background-color:#f4f4f4; border:1px solid #eee; font-family: Arial, Helvetica, sans-serif; font-size:9px; letter-spacing:0.05em; color:#999;">JAWHARA</td></tr>
-    </table>`;
+function items(list: OrderLineItem[], showPrice = true) {
+  return itemsTable(
+    list.map((i) => ({ title: i.title, variantTitle: i.variantTitle ?? null, qty: i.qty, unitPrice: i.unitPrice, imageUrl: i.imageUrl ?? null })),
+    { showPrice }
+  );
 }
 
-function lineItemsTable(items: OrderLineItem[]) {
-  const rows = items
-    .map(
-      (i) => `
-      <tr style="border-bottom: 1px solid #eee;">
-        <td style="padding: 8px 10px 8px 0; width: 64px;" valign="top">${itemImageCell(i)}</td>
-        <td style="padding: 8px 0;" valign="top">
-          ${i.title}${i.variantTitle ? `<br/><span style="color:#666; font-size: 12px;">${i.variantTitle}</span>` : ""}
-          <br/><span style="color:#666; font-size: 12px;">Antal: ${i.qty}</span>
-        </td>
-        <td style="padding: 8px 0; text-align: right; white-space: nowrap;" valign="top">${formatSek(i.unitPrice * i.qty)}</td>
-      </tr>`
-    )
-    .join("");
-  return `<table role="presentation" style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px;">${rows}</table>`;
-}
-
-function addressBlock(address: ShippingAddress) {
-  if (!address) return "";
-  const lines = [address.name, address.address1, address.address2, [address.zip, address.city].filter(Boolean).join(" "), address.country]
-    .filter(Boolean)
-    .join("<br/>");
-  return `
-    <p style="font-size: 14px; margin-top: 16px;">
-      <strong>Leveransadress</strong><br/>${lines}
-    </p>
-  `;
+function orderFacts(orderNumber: string, extra: Array<[string, string | null | undefined]> = []) {
+  return panel(keyValue([["Ordernummer", orderNumber], ...extra]));
 }
 
 export type AppliedDiscountSummary = { title: string; amountOff: number };
@@ -109,34 +84,29 @@ export function orderConfirmationTemplate(
     shippingAddress: ShippingAddress;
   }
 ) {
-  const { orderNumber, items, subtotal, discountTotal, appliedDiscounts, vat, shipping, shippingMethod, total, shippingAddress } = params;
-  // Each discount by name when the breakdown is available (new orders, from orders.applied_discounts);
-  // falls back to one combined "Rabatt" row for older orders that predate that column, so a
-  // historical order's email never breaks.
+  const { orderNumber, subtotal, discountTotal, appliedDiscounts, vat, shipping, shippingMethod, total, shippingAddress } = params;
+  // Each discount by name when the breakdown is available; one combined "Rabatt" row otherwise.
   const discountRows =
     appliedDiscounts && appliedDiscounts.length > 0
-      ? appliedDiscounts
-          .map((d) => `<tr><td>${d.title}</td><td style="text-align: right;">-${formatSek(d.amountOff)}</td></tr>`)
-          .join("")
+      ? appliedDiscounts.map((d) => ({ label: d.title, value: `−${formatSek(d.amountOff)}` }))
       : discountTotal > 0
-        ? `<tr><td>Rabatt</td><td style="text-align: right;">-${formatSek(discountTotal)}</td></tr>`
-        : "";
-  const shippingLabel = shippingMethod ? `Frakt (${shippingMethod})` : "Frakt";
+        ? [{ label: "Rabatt", value: `−${formatSek(discountTotal)}` }]
+        : [];
   const body = `
-    ${content.introHtml}
-    <p style="font-size: 14px;"><strong>Ordernummer:</strong> ${orderNumber}</p>
-    ${lineItemsTable(items)}
-    <table style="width: 100%; font-size: 14px; margin-top: 8px;">
-      <tr><td>Delsumma</td><td style="text-align: right;">${formatSek(subtotal)}</td></tr>
-      ${discountRows}
-      ${vat > 0 ? `<tr><td>Moms</td><td style="text-align: right;">${formatSek(vat)}</td></tr>` : ""}
-      <tr><td>${shippingLabel}</td><td style="text-align: right;">${shipping > 0 ? formatSek(shipping) : "Gratis"}</td></tr>
-      <tr style="font-weight: 600;"><td style="padding-top: 8px;">Totalt</td><td style="text-align: right; padding-top: 8px;">${formatSek(total)}</td></tr>
-    </table>
-    ${addressBlock(shippingAddress)}
-    ${content.outroHtml ?? ""}
+    ${prose(content.introHtml, orderNumber)}
+    ${orderFacts(orderNumber)}
+    ${items(params.items)}
+    ${totalsBlock([
+      { label: "Delsumma", value: formatSek(subtotal) },
+      ...discountRows,
+      ...(vat > 0 ? [{ label: "Varav moms", value: formatSek(vat) }] : []),
+      { label: shippingMethod ? `Frakt (${shippingMethod})` : "Frakt", value: shipping > 0 ? formatSek(shipping) : "Gratis" },
+      { label: "Totalt", value: formatSek(total), strong: true },
+    ])}
+    ${addressBlock("Leveransadress", shippingAddress)}
+    ${prose(content.outroHtml, orderNumber)}
   `;
-  return { subject: substitute(content.subject, orderNumber), html: layout(content.heading, body) };
+  return { subject: substitute(content.subject, orderNumber), html: layout(content, orderNumber, body) };
 }
 
 export function shippingConfirmationTemplate(
@@ -150,104 +120,94 @@ export function shippingConfirmationTemplate(
     // Jawhara's own tracking page, pre-identified via a signed per-order token -- never an
     // external carrier URL. Always provided by the caller once a fulfillment exists.
     trackingPageUrl: string;
+    // Items of the order that are NOT in this shipment and not yet shipped. When present this is a
+    // partial shipment: the heading and subject say so, and these are listed as "skickas separat".
+    remainingItems?: OrderLineItem[];
+    firstName?: string | null;
   }
 ) {
-  const { orderNumber, items, shippingAddress, trackingNumber, carrier, trackingPageUrl } = params;
+  const { orderNumber, shippingAddress, trackingNumber, carrier, trackingPageUrl, remainingItems = [] } = params;
+  const partial = remainingItems.length > 0;
+  const intro = prose(content.introHtml.replace(/\{\{\s*firstName\s*\}\}/g, params.firstName ? escapeHtml(params.firstName) : ""), orderNumber);
   const body = `
-    ${content.introHtml}
-    <p style="font-size: 14px;"><strong>Ordernummer:</strong> ${orderNumber}</p>
-    ${lineItemsTable(items)}
-    ${
-      trackingNumber
-        ? `<p style="font-size: 14px;"><strong>Spårningsnummer:</strong> ${trackingNumber}${carrier ? ` (${carrier})` : ""}</p>`
-        : ""
-    }
-    <table role="presentation" style="margin: 20px 0;"><tr><td>
-      <a href="${trackingPageUrl}" style="display: inline-block; background: #111; color: #fff; text-decoration: none; text-transform: uppercase; letter-spacing: 0.05em; font-size: 12px; font-weight: 600; padding: 14px 28px;">
-        Spåra mitt paket
-      </a>
-    </td></tr></table>
-    ${addressBlock(shippingAddress)}
-    ${content.outroHtml ?? ""}
+    ${statusSteps(["Beställd", "Skickad", "På väg", "Levererad"], 1)}
+    ${intro}
+    ${partial ? notice("Det här är en del av din beställning. Resten skickas separat och du får ett eget mejl när den är på väg.") : ""}
+    ${orderFacts(orderNumber)}
+    ${trackingNumber ? trackingCard([{ trackingNumber, carrier }]) : ""}
+    ${button(content.buttonLabel || "Spåra paketet", trackingPageUrl)}
+    ${partial ? subheading("I det här paketet") : ""}
+    ${items(params.items, false)}
+    ${partial ? subheading("Skickas separat") + items(remainingItems, false) : ""}
+    ${addressBlock("Leveransadress", shippingAddress)}
+    ${prose(content.outroHtml, orderNumber)}
   `;
-  return { subject: substitute(content.subject, orderNumber), html: layout(content.heading, body) };
+  const subject = partial ? `En del av din beställning är på väg – ${orderNumber}` : substitute(content.subject, orderNumber);
+  const headingContent = partial ? { ...content, heading: "En del av din beställning är på väg" } : content;
+  return { subject, html: layout(headingContent, orderNumber, body) };
 }
 
 export function refundNotificationTemplate(
   content: EmailTemplateContent,
-  params: { orderNumber: string; refundAmount: number; reason?: string | null; items?: OrderLineItem[] }
+  params: { orderNumber: string; refundAmount: number; reason?: string | null; items?: OrderLineItem[]; partial?: boolean }
 ) {
-  const { orderNumber, refundAmount, reason, items } = params;
+  const { orderNumber, refundAmount, reason } = params;
   const body = `
-    ${content.introHtml}
-    <p style="font-size: 14px;"><strong>Ordernummer:</strong> ${orderNumber}<br/>
-    <strong>Återbetalt belopp:</strong> ${formatSek(refundAmount)}</p>
-    ${items && items.length > 0 ? lineItemsTable(items) : ""}
-    ${reason ? `<p style="font-size: 14px;">${reason}</p>` : ""}
-    ${content.outroHtml ?? ""}
+    ${prose(content.introHtml, orderNumber)}
+    ${orderFacts(orderNumber, [
+      [params.partial ? "Delvis återbetalning" : "Återbetalt belopp", formatSek(refundAmount)],
+      ["Anledning", reason ?? null],
+    ])}
+    ${params.items && params.items.length > 0 ? items(params.items, false) : ""}
+    ${prose(content.outroHtml, orderNumber)}
   `;
-  return { subject: substitute(content.subject, orderNumber), html: layout(content.heading, body) };
+  return { subject: substitute(content.subject, orderNumber), html: layout(content, orderNumber, body) };
 }
 
 export type ReviewRequestItem = { title: string; variantTitle?: string | null; imageUrl?: string | null; reviewUrl: string };
 
-function reviewItemsTable(items: ReviewRequestItem[]) {
-  const rows = items
-    .map(
-      (i) => `
-      <tr style="border-bottom: 1px solid #eee;">
-        <td style="padding: 12px 10px 12px 0; width: 64px;" valign="top">${itemImageCell({ title: i.title, variantTitle: i.variantTitle ?? null, qty: 1, unitPrice: 0, imageUrl: i.imageUrl })}</td>
-        <td style="padding: 12px 0;" valign="middle">
-          ${i.title}${i.variantTitle ? `<br/><span style="color:#666; font-size: 12px;">${i.variantTitle}</span>` : ""}
-        </td>
-        <td style="padding: 12px 0; text-align: right; white-space: nowrap;" valign="middle">
-          <a href="${escapeAttr(i.reviewUrl)}" style="display: inline-block; background: #111; color: #fff; text-decoration: none; text-transform: uppercase; letter-spacing: 0.04em; font-size: 11px; font-weight: 600; padding: 10px 16px;">
-            Skriv en recension
-          </a>
-        </td>
-      </tr>`
-    )
+function reviewItemsTable(list: ReviewRequestItem[]) {
+  const C = EMAIL_COLORS;
+  const rows = list
+    .map((i, idx) => {
+      const src = emailImageUrl(i.imageUrl, 144);
+      const alt = escapeHtml([i.title, i.variantTitle].filter(Boolean).join(" – "));
+      const img = src
+        ? `<img src="${escapeHtml(src)}" width="72" height="72" alt="${alt}" style="display:block;width:72px;height:72px;border:0;background-color:${C.panel};" />`
+        : `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="72" height="72" bgcolor="${C.panel}" style="width:72px;height:72px;background-color:${C.panel};">&nbsp;</td></tr></table>`;
+      const border = idx > 0 ? `border-top:1px solid ${C.line};` : "";
+      return `<tr>
+<td width="72" valign="middle" style="padding:14px 16px 14px 0;${border}">${img}</td>
+<td valign="middle" style="padding:14px 0;${border}font-family:${FONT_SANS};font-size:14px;line-height:1.5;color:${C.ink};"><div style="font-weight:600;">${escapeHtml(i.title)}</div>${i.variantTitle ? `<div style="color:${C.muted};font-size:13px;">${escapeHtml(i.variantTitle)}</div>` : ""}
+<div style="margin-top:6px;font-size:13px;">${link("Skriv en recension", i.reviewUrl)}</div></td></tr>`;
+    })
     .join("");
-  return `<table role="presentation" style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px;">${rows}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:8px 0 16px;">${rows}</table>`;
 }
 
 export function reviewRequestTemplate(content: EmailTemplateContent, params: { orderNumber: string; items: ReviewRequestItem[] }) {
-  const { orderNumber, items } = params;
+  const { orderNumber } = params;
   const body = `
-    ${content.introHtml}
-    ${reviewItemsTable(items)}
-    ${content.outroHtml ?? ""}
+    ${prose(content.introHtml, orderNumber)}
+    ${reviewItemsTable(params.items)}
+    ${params.items.length === 1 ? button(content.buttonLabel || "Skriv en recension", params.items[0].reviewUrl) : ""}
+    ${prose(content.outroHtml, orderNumber)}
   `;
-  return { subject: substitute(content.subject, orderNumber), html: layout(content.heading, body) };
+  return { subject: substitute(content.subject, orderNumber), html: layout(content, orderNumber, body) };
 }
 
 export function orderCancellationTemplate(
   content: EmailTemplateContent,
   params: { orderNumber: string; items: OrderLineItem[]; reason?: string | null }
 ) {
-  const { orderNumber, items, reason } = params;
+  const { orderNumber, reason } = params;
   const body = `
-    ${content.introHtml}
-    <p style="font-size: 14px;"><strong>Ordernummer:</strong> ${orderNumber}</p>
-    ${items.length > 0 ? lineItemsTable(items) : ""}
-    ${reason ? `<p style="font-size: 14px;"><strong>Anledning:</strong> ${reason}</p>` : ""}
-    ${content.outroHtml ?? ""}
+    ${prose(content.introHtml, orderNumber)}
+    ${orderFacts(orderNumber, [["Anledning", reason ?? null]])}
+    ${params.items.length > 0 ? items(params.items) : ""}
+    ${prose(content.outroHtml, orderNumber)}
   `;
-  return { subject: substitute(content.subject, orderNumber), html: layout(content.heading, body) };
-}
-
-// One step of the "Beställd -> Skickad -> På väg -> Levererad" bar in the tracking reminder.
-// Table cells with inline styles only, so it renders the same in Outlook and Gmail.
-function progressStep(label: string, state: "done" | "current" | "todo") {
-  const dot = state === "todo" ? "#d9d9d9" : "#111";
-  const ring = state === "current" ? "box-shadow: 0 0 0 4px #e8e8e8;" : "";
-  const text = state === "todo" ? "#999" : "#111";
-  const weight = state === "current" ? "600" : "400";
-  return `
-    <td align="center" valign="top" style="width: 25%; padding: 0 2px;">
-      <div style="width: 12px; height: 12px; border-radius: 6px; background: ${dot}; ${ring} margin: 0 auto 8px;"></div>
-      <div style="font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: ${text}; font-weight: ${weight};">${label}</div>
-    </td>`;
+  return { subject: substitute(content.subject, orderNumber), html: layout(content, orderNumber, body) };
 }
 
 /**
@@ -265,48 +225,21 @@ export function trackingReminderTemplate(
   }
 ) {
   const { orderNumber, shipments, trackingPageUrl } = params;
-  const numbers = shipments
-    .map(
-      (s) => `
-      <tr><td style="padding: 6px 0; font-size: 15px; letter-spacing: 0.04em; font-family: 'Courier New', Courier, monospace; color: #111;">
-        ${s.trackingNumber}${s.carrier ? `<span style="font-family: Arial, Helvetica, sans-serif; letter-spacing: 0; color: #666; font-size: 12px;">&nbsp;&nbsp;${s.carrier}</span>` : ""}
-      </td></tr>`
-    )
-    .join("");
   const body = `
-    ${content.introHtml}
-    <table role="presentation" cellpadding="0" cellspacing="0" style="width: 100%; margin: 24px 0 8px;">
-      <tr>
-        ${progressStep("Beställd", "done")}
-        ${progressStep("Skickad", "done")}
-        ${progressStep("På väg", "current")}
-        ${progressStep("Levererad", "todo")}
-      </tr>
-    </table>
-    <table role="presentation" cellpadding="0" cellspacing="0" style="width: 100%; margin: 20px 0; background: #f7f5f2; border: 1px solid #ece8e2;">
-      <tr><td style="padding: 18px 20px;">
-        <div style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #666; margin-bottom: 6px;">
-          Order ${orderNumber} &middot; Spårningsnummer
-        </div>
-        <table role="presentation" cellpadding="0" cellspacing="0">${numbers}</table>
-      </td></tr>
-    </table>
-    <table role="presentation" cellpadding="0" cellspacing="0" style="width: 100%; margin: 24px 0;"><tr><td align="center">
-      <a href="${trackingPageUrl}" style="display: block; background: #111; color: #fff; text-decoration: none; text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; font-weight: 600; padding: 16px 28px; text-align: center;">
-        Spåra ditt paket
-      </a>
-    </td></tr></table>
-    ${content.outroHtml ?? ""}
+    ${statusSteps(["Beställd", "Skickad", "På väg", "Levererad"], 2)}
+    ${prose(content.introHtml, orderNumber)}
+    ${trackingCard(shipments, `Order ${orderNumber} · Spårningsnummer`)}
+    ${button(content.buttonLabel || "Spåra ditt paket", trackingPageUrl)}
+    ${prose(content.outroHtml, orderNumber)}
   `;
-  return { subject: substitute(content.subject, orderNumber), html: layout(content.heading, body) };
+  return { subject: substitute(content.subject, orderNumber), html: layout(content, orderNumber, body) };
 }
 
 /**
  * "Har du fått ditt paket?" -- sent 25 days after the order was placed (see
  * lib/email/delivery-check.ts). Its job is to make contacting Jawhara the obvious first step for a
- * customer whose parcel has not arrived, before they turn to their bank or card issuer. Kept
- * visually different from the shipping and reminder emails: no progress bar, no tracking card --
- * two short answers ("Fått paketet?" / "Inte fått det?") and one contact button.
+ * customer whose parcel has not arrived, before they turn to their bank or card issuer: two short
+ * answers ("Inte fått det?" / "Fått det?") and one contact button.
  */
 export function deliveryCheckTemplate(
   content: EmailTemplateContent,
@@ -314,40 +247,24 @@ export function deliveryCheckTemplate(
 ) {
   const { orderNumber, contactUrl, trackingPageUrl, reviewItems = [], firstName } = params;
   // "Hej {{firstName}}!" becomes "Hej Sara!", or "Hej!" when the order has no name.
-  const intro = substitute(content.introHtml, orderNumber).replace(/ ?\{\{\s*firstName\s*\}\}/g, firstName ? ` ${escapeAttr(firstName)}` : "");
-  const box = (title: string, text: string) => `
-    <table role="presentation" cellpadding="0" cellspacing="0" style="width: 100%; margin: 0 0 12px; border: 1px solid #ece8e2;">
-      <tr><td style="padding: 18px 20px;">
-        <div style="font-size: 14px; font-weight: 600; margin-bottom: 6px; color: #111;">${title}</div>
-        <div style="font-size: 14px; line-height: 1.6; color: #444;">${text}</div>
-      </td></tr>
-    </table>`;
-  // "Inte fått det?" comes first, with the contact button right under it; "Fått det?" and its
-  // review rows follow.
+  const intro = richText(
+    content.introHtml.replace(/\{\{\s*orderNumber\s*\}\}/g, escapeHtml(orderNumber)).replace(/ ?\{\{\s*firstName\s*\}\}/g, firstName ? ` ${escapeHtml(firstName)}` : "")
+  );
+  const box = (title: string, text: string) =>
+    panel(`<div style="font-family:${FONT_SANS};font-size:15px;font-weight:600;color:${EMAIL_COLORS.ink};margin:0 0 6px;">${escapeHtml(title)}</div><div style="font-family:${FONT_SANS};font-size:14px;line-height:1.65;color:${EMAIL_COLORS.body};">${text}</div>`, {
+      tone: "outline",
+    });
   const body = `
     ${intro}
-    <div style="margin: 24px 0 0;">
-      ${box("Har du inte fått ditt paket?", "Kontakta oss gärna så löser vi det! Hör av dig till oss <strong>innan du vänder dig till din bank eller Klarna</strong> – det går mycket snabbare, och vi löser det alltid. Svara bara på det här mejlet eller tryck på knappen nedan. Vi svarar inom 24 timmar.")}
-    </div>
-    <table role="presentation" cellpadding="0" cellspacing="0" style="width: 100%; margin: 12px 0;"><tr><td align="center">
-      <a href="${contactUrl}" style="display: block; background: #111; color: #fff; text-decoration: none; text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; font-weight: 600; padding: 16px 28px; text-align: center;">
-        Kontakta oss
-      </a>
-    </td></tr></table>
-    <p style="text-align: center; font-size: 13px; margin: 0 0 28px;">
-      <a href="${trackingPageUrl}" style="color: #111;">Se var ditt paket är</a>
-    </p>
-    ${box("Har du fått ditt paket?", "Vad roligt! Vi hoppas att du är nöjd med din produkt och att du kommer att trivas med den länge.")}
-    ${
-      reviewItems.length
-        ? `<div style="margin: 20px 0 24px;">
-      <div style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #666;">Skriv en recension</div>
-      <div style="font-size: 14px; line-height: 1.6; color: #444; margin-top: 6px;">Berätta gärna vad du tycker – det hjälper andra som funderar på samma produkt.</div>
-      ${reviewItemsTable(reviewItems)}
-    </div>`
-        : ""
-    }
-    ${content.outroHtml ?? ""}
+    ${box(
+      "Har du inte fått ditt paket?",
+      "Hör av dig till oss <strong>innan du vänder dig till din bank eller Klarna</strong> – det går mycket snabbare och vi hjälper dig att lösa det. Svara på det här mejlet eller tryck på knappen nedan."
+    )}
+    ${button("Kontakta oss", contactUrl, { margin: "0 0 12px" })}
+    <p style="margin:0 0 28px;font-family:${FONT_SANS};font-size:13px;">${link("Se var ditt paket är", trackingPageUrl)}</p>
+    ${box("Har du fått ditt paket?", "Vad roligt! Vi hoppas att du är nöjd med din beställning.")}
+    ${reviewItems.length ? subheading("Skriv en recension") + reviewItemsTable(reviewItems) : ""}
+    ${prose(content.outroHtml, orderNumber)}
   `;
-  return { subject: substitute(content.subject, orderNumber), html: layout(content.heading, body) };
+  return { subject: substitute(content.subject, orderNumber), html: layout(content, orderNumber, body) };
 }

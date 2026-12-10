@@ -134,7 +134,8 @@ export async function sendDueDeliveryChecks(now: Date = new Date(), options: { t
     const sent = await sendEmail(
       test
         ? { to: test, subject: `[TEST] ${subject}`, html, replyTo: SUPPORT_EMAIL }
-        : { to: order.email, subject, html, replyTo: SUPPORT_EMAIL }
+        : { to: order.email, subject, html, replyTo: SUPPORT_EMAIL },
+      { meta: { automationKey: "delivery_check", orderId, isTest: !!test } }
     );
     run.orders.push(order.order_number);
     if (sent.ok) {

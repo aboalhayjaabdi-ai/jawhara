@@ -36,8 +36,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     console.error("orders-to-fulfill badge count failed", err);
   }
 
+  // "E-post" badge: unread customer conversations (not shown to fulfillment staff).
+  let emailUnread = 0;
+  if (role !== "fulfillment_staff") {
+    try {
+      const supabase = await createAuthServerClient();
+      const { count } = await supabase.from("email_conversations").select("id", { count: "exact", head: true }).eq("is_read", false).is("archived_at", null);
+      emailUnread = count ?? 0;
+    } catch (err) {
+      console.error("email unread badge count failed", err);
+    }
+  }
+
   return (
-    <AdminShell email={user?.email ?? null} role={role} locale={locale} counts={{ ordersToFulfill }}>
+    <AdminShell email={user?.email ?? null} role={role} locale={locale} counts={{ ordersToFulfill, emailUnread }}>
       {children}
     </AdminShell>
   );

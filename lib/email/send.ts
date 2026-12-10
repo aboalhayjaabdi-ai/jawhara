@@ -1,48 +1,66 @@
-import { Resend } from "resend";
-import { logIntegrationError } from "@/lib/monitoring/log-integration-error";
+import { deliverEmail, type DeliveryMeta } from "@/lib/email/system/deliver";
+import { getEmailSettings } from "@/lib/email/system/settings";
+import { getAutomationState } from "@/lib/email/system/automation-state";
+import { supabaseService } from "@/lib/supabase/service-client";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/send.ts must never be imported into client code");
 }
 
-export type SendEmailResult = { ok: true; id: string | null } | { ok: false; error: string };
+export type SendEmailResult = { ok: true; id: string | null; held?: boolean } | { ok: false; error: string };
+
+export type SendEmailOptions = {
+  // Optional: Resend sends one email per key (within 24 hours) however many times it is retried.
+  idempotencyKey?: string;
+  /**
+   * Who/what is sending. With an automationKey the e-mail honours that automation's on/off switch
+   * and the global pause (a paused e-mail is held in the queue and sent when the pause is lifted).
+   * Without one it is treated as a manual/system e-mail and always sent.
+   */
+  meta?: Partial<DeliveryMeta>;
+};
 
 /**
- * Sends one email through Resend. Never throws: the Resend SDK reports a rejected send (bad key,
- * unverified domain, invalid address, rate limit) in its return value instead of throwing, so this
- * checks it and returns the outcome. Callers record an email as sent only when `ok` is true, and
- * every failure is written to integration_errors (source "email") so it is visible without Vercel
- * log access.
+ * Sends one email through the e-mail system (lib/email/system/deliver.ts): logged in
+ * email_messages, Reply-To support@ by default, suppressions respected. Never throws: callers record
+ * an email as sent only when `ok` is true, and every failure is written to integration_errors
+ * (source "email") so it is visible without Vercel log access.
  */
 export async function sendEmail(
-  params: { to: string; subject: string; html: string; replyTo?: string },
-  // Optional: Resend sends one email per key (within 24 hours) however many times it is retried.
-  options: { idempotencyKey?: string } = {}
+  params: { to: string; subject: string; html: string; replyTo?: string; text?: string },
+  options: SendEmailOptions = {}
 ): Promise<SendEmailResult> {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    const error = "RESEND_API_KEY saknas";
-    console.error(`${error} -- skipping email "${params.subject}" to ${params.to}`);
-    await logIntegrationError("email", error, { subject: params.subject });
-    return { ok: false, error };
-  }
-  try {
-    const resend = new Resend(apiKey);
-    const { data, error } = await resend.emails.send(
-      { from: "Jawhara <bestallning@jawhara.se>", ...params },
-      options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
-    );
-    if (error) {
-      const message = `${error.name ?? "resend_error"}: ${error.message}`;
-      console.error(`Resend rejected email "${params.subject}" to ${params.to}: ${message}`);
-      await logIntegrationError("email", message, { subject: params.subject });
-      return { ok: false, error: message };
+  const meta: DeliveryMeta = { sentBy: options.meta?.automationKey ? "automation" : "system", ...options.meta };
+  if (meta.automationKey && !meta.isTest && meta.sentBy !== "manual") {
+    const state = await getAutomationState(meta.automationKey);
+    if (state && !state.enabled) return { ok: false, error: `automation_disabled: Automationen "${state.def.name}" är avstängd i E-post → Automatiseringar` };
+    const settings = await getEmailSettings();
+    if (settings.automationsPaused) {
+      // Held, not dropped: the worker sends it once the global pause is lifted.
+      const key = options.idempotencyKey ?? `held/${meta.automationKey}/${params.to}/${params.subject}`;
+      const { error } = await supabaseService.from("email_jobs").upsert(
+        {
+          automation_key: meta.automationKey,
+          idempotency_key: `raw:${key}`.slice(0, 300),
+          to_email: params.to,
+          order_id: meta.orderId ?? null,
+          payload: { raw: true, subject: params.subject, html: params.html, text: params.text ?? null, replyTo: params.replyTo ?? null, providerIdempotencyKey: options.idempotencyKey ?? null, meta },
+        },
+        { onConflict: "idempotency_key", ignoreDuplicates: true }
+      );
+      if (error) return { ok: false, error: `Kunde inte lägga mejlet i kön: ${error.message}` };
+      return { ok: true, id: null, held: true };
     }
-    return { ok: true, id: data?.id ?? null };
-  } catch (err) {
-    const message = (err as Error)?.message ?? String(err);
-    console.error(`Resend send failed for "${params.subject}" to ${params.to}: ${message}`);
-    await logIntegrationError("email", message, { subject: params.subject });
-    return { ok: false, error: message };
   }
+  const result = await deliverEmail({
+    to: params.to,
+    subject: params.subject,
+    html: params.html,
+    text: params.text,
+    replyTo: params.replyTo,
+    idempotencyKey: options.idempotencyKey,
+    meta,
+  });
+  if (result.ok) return { ok: true, id: result.providerId };
+  return { ok: false, error: result.error };
 }

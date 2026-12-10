@@ -146,7 +146,9 @@ export async function sendDueTrackingReminders(
       shipments: shipments.map((s) => ({ trackingNumber: s.tracking_number, carrier: s.tracking_company })),
       trackingPageUrl: buildTrackingLinkUrl(orderId, siteUrl),
     });
-    const sent = await sendEmail(test ? { to: test, subject: `[TEST] ${subject}`, html } : { to: order.email!, subject, html });
+    const sent = await sendEmail(test ? { to: test, subject: `[TEST] ${subject}`, html } : { to: order.email!, subject, html }, {
+      meta: { automationKey: "tracking_reminder", templateKey: "tracking_reminder", orderId, isTest: !!test },
+    });
     run.orders.push(order.order_number);
     if (sent.ok) {
       run.sent += 1;

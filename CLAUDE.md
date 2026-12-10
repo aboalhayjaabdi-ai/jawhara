@@ -12,3 +12,9 @@ Kort version:
 - Smycken och plånbok med väska följer med gratis.
 - Lägg på +5 % på summan.
 - 1 RMB = 1,54 kr.
+
+## E-postsystemet
+
+Allt om e-post (admin → E-post, automationer, mallar, inkorg, AI-kundservice) står i [docs/email-system.md](docs/email-system.md). Läs den innan du ändrar något under `lib/email/` eller `app/admin/(authenticated)/email/`. Där finns också listan över vad som återstår.
+- Testläget ska vara på tills ägaren har godkänt systemet. Aktivera aldrig riktiga automatiska kundutskick eller helautomatisk AI på egen hand.
+- Testmejl skickas bara till adresserna i inställningarna, aldrig till riktiga kunder.

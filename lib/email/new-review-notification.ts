@@ -63,5 +63,5 @@ export async function sendNewReviewNotification(params: {
     to: NEW_REVIEW_NOTIFY_TO,
     subject: `Ny recension ${stars} – ${params.productTitle} (${who})`,
     html,
-  });
+  }, { meta: { automationKey: "new_review_notification", sentBy: "system" } });
 }

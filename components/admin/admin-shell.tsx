@@ -9,7 +9,7 @@ import { getAdminNav, activeNavHref, isSectionOpen, activeNavLabel, type AdminNa
 import { AdminSearchBar, AdminSearchSheet } from "./admin-search";
 import { IconMenu, IconSearch, IconX, IconLogout, IconChevronLeft, IconChevronRight, IconExternal } from "./icons";
 
-type BadgeCounts = { ordersToFulfill: number };
+type BadgeCounts = { ordersToFulfill: number; emailUnread?: number };
 
 const ROLE_LABEL: Record<AdminRole, string> = { admin: "Administratör", staff: "Personal", fulfillment_staff: "Lager & frakt" };
 
@@ -46,7 +46,7 @@ function NavList({
     const open = isSectionOpen(item, active);
     const selfActive = active === item.href;
     const Icon = item.icon;
-    const count = item.badgeKey ? counts[item.badgeKey] : 0;
+    const count = item.badgeKey ? counts[item.badgeKey] ?? 0 : 0;
     return (
       <li key={item.href}>
         <Link

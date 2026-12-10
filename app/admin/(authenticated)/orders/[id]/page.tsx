@@ -22,6 +22,8 @@ import { CopyButton } from "@/components/admin/copy-button";
 import { Banner } from "@/components/admin/ui";
 import { IconChevronLeft, IconChevronUp, IconChevronDown, IconPrint, IconDots, IconEmail, IconPhone, IconExternal } from "@/components/admin/icons";
 import { escapeLike } from "@/lib/like";
+import { Suspense } from "react";
+import { OrderEmailCard } from "@/components/admin/email/order-email-card";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Order" };
@@ -560,6 +562,12 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
               </div>
             )}
           </section>
+
+          <div className="order-7 lg:order-none">
+            <Suspense fallback={<section className="adm-card px-4 py-3.5 text-[13px] text-gray-500 md:px-5">Hämtar e-post…</section>}>
+              <OrderEmailCard order={{ id: order.id, email: order.email ?? null, cancelled_at: order.cancelled_at, customerName: displayName || null, hasShipments: (fulfillments ?? []).length > 0 }} />
+            </Suspense>
+          </div>
 
           <div className="order-8 lg:order-none">
             <OrderActivityTimeline orderId={order.id} />

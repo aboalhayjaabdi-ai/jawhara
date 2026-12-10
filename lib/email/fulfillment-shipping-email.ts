@@ -61,6 +61,10 @@ export async function sendShippingEmailForFulfillment(
         })
     );
 
+    // Partial shipment: whatever of the order is neither in a shipment yet nor refunded/cancelled
+    // is listed as "skickas separat", so the e-mail never implies everything has shipped.
+    const remainingItems = await unshippedItems(order.id);
+
     const sent = await sendShippingConfirmationEmail({
       to: options.testRecipient ?? order.email,
       subjectPrefix: options.testRecipient ? "[TEST] " : undefined,
@@ -77,6 +81,8 @@ export async function sendShippingEmailForFulfillment(
             country: address.country,
           }
         : null,
+      remainingItems,
+      firstName: address?.first_name ?? null,
       trackingNumber: f.tracking_number || null,
       carrier: f.tracking_company || null,
       // One shipping email per shipment, even if this is retried (lib/fulfillment/shipment-intents.ts
@@ -97,4 +103,34 @@ export async function sendShippingEmailForFulfillment(
     console.error(`Shipping email for fulfillment ${fulfillmentId} failed:`, err);
     return false;
   }
+}
+
+/** Items of the order not covered by any shipment (minus refunded quantities). */
+async function unshippedItems(orderId: string) {
+  const [{ data: items }, { data: shipped }] = await Promise.all([
+    supabaseService
+      .from("order_items")
+      .select("id, title, quantity, refunded_quantity, unit_price, discounted_unit_price, variant_id, product_id, image_url, variant_title_snapshot, product_variants(title)")
+      .eq("order_id", orderId),
+    supabaseService.from("fulfillment_items").select("order_item_id, quantity, fulfillments!inner(order_id, status)").eq("fulfillments.order_id", orderId).neq("fulfillments.status", "cancelled"),
+  ]);
+  const shippedQty = new Map<string, number>();
+  for (const row of (shipped ?? []) as any[]) shippedQty.set(row.order_item_id, (shippedQty.get(row.order_item_id) ?? 0) + Number(row.quantity ?? 0));
+  const rows = ((items ?? []) as any[])
+    .map((i) => ({ i, left: Number(i.quantity ?? 0) - Number(i.refunded_quantity ?? 0) - (shippedQty.get(i.id) ?? 0) }))
+    .filter((x) => x.left > 0);
+  if (!rows.length) return [];
+  return buildEmailLineItems(
+    rows.map(({ i, left }) => ({
+      id: i.id,
+      title: i.title,
+      quantity: left,
+      unitPrice: Number(i.discounted_unit_price ?? i.unit_price),
+      variantId: i.variant_id,
+      productId: i.product_id,
+      variantTitle: i.product_variants?.title ?? null,
+      imageUrlSnapshot: i.image_url,
+      variantTitleSnapshot: i.variant_title_snapshot,
+    }))
+  );
 }

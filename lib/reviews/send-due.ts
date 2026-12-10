@@ -93,6 +93,7 @@ export async function sendDueReviewRequests(options: { now?: Date; testRecipient
         subjectPrefix: test ? "[TEST] " : undefined,
         orderNumber: order.order_number,
         items: reviewItems,
+        orderId: row.order_id,
       });
       if (!sent.ok) throw new Error(sent.error);
 

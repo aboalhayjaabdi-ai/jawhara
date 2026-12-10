@@ -161,7 +161,7 @@ function isCacheStale(lastPolledAt: string | null | undefined): boolean {
   return Date.now() - new Date(lastPolledAt).getTime() > CACHE_STALE_AFTER_MINUTES * 60_000;
 }
 
-function normalizeCarrierName(name: string): string {
+export function normalizeCarrierName(name: string): string {
   return name.trim().toLowerCase();
 }
 
@@ -189,7 +189,7 @@ export async function registerFulfillmentsForTracking(
  * 17TRACK code is looked up) -- fulfillments.tracking_company is free text copied at fulfillment
  * creation (see components/admin/fulfillment-form.tsx), not a foreign key, so carriers are
  * matched by name. Unmatched or uncoded carriers fall back to 17TRACK's own auto-detection. */
-async function loadCarrierCodesByName(): Promise<Map<string, number>> {
+export async function loadCarrierCodesByName(): Promise<Map<string, number>> {
   const { data } = await supabaseService.from("shipping_carriers").select("name, tracking_api_carrier_code");
   const map = new Map<string, number>();
   for (const c of data ?? []) {
