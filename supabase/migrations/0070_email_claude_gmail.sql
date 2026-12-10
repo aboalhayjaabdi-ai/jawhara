@@ -1,4 +1,4 @@
--- 0067: Claude-kundservice via Gmail (Claude Pro, schemalagd uppgift + Jawhara-kopplingen /api/mcp).
+-- 0070: Claude-kundservice via Gmail (Claude Pro, schemalagd uppgift + Jawhara-kopplingen /api/mcp).
 -- Additive only. Nothing existing is changed or removed.
 --
 --   email_conversations.gmail_thread_id   the Gmail thread a conversation mirrors

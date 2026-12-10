@@ -108,7 +108,7 @@ export default async function ClaudePage() {
       <>
         <PageHeader title="Claude-kundservice" />
         <Banner tone="critical" title="Databasen saknar tabellerna för Claude" className="mb-4">
-          Kör migrationen supabase/migrations/0067_email_claude_gmail.sql i Supabase (SQL Editor). Fel: {o.error}
+          Kör migrationen supabase/migrations/0070_email_claude_gmail.sql i Supabase (SQL Editor). Fel: {o.error}
         </Banner>
         {setup}
       </>

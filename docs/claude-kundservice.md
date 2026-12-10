@@ -81,7 +81,7 @@ Workspace connectors, custom connectors, usage credits).
 
 1. **Vercel:** lägg till `CLAUDE_MCP_SECRET`, en lång slumpmässig sträng på minst 32 tecken,
    till exempel från en lösenordshanterare. Gör sedan en deploy.
-2. **Supabase:** kör `supabase/migrations/0067_email_claude_gmail.sql` i SQL Editor. Migrationen
+2. **Supabase:** kör `supabase/migrations/0070_email_claude_gmail.sql` i SQL Editor. Migrationen
    lägger bara till saker och ändrar inget befintligt.
 3. **Claude, kopplingar** (claude.ai → Inställningar → Connectors):
    - Slå på **Gmail** och logga in med kontot för `support@jawhara.se`, eller den adress kunderna

@@ -11,7 +11,7 @@ Den här filen är också **överlämningen** till nästa Claude-session. Läs a
 
 | Del | Var |
 |---|---|
-| Databas | `supabase/migrations/0063`–`0066` (applicerade på projekt `jghzjdirxdxtshywezxz`), `0067` (Claude via Gmail, ska köras av ägaren) |
+| Databas | `supabase/migrations/0063`–`0066` (applicerade på projekt `jghzjdirxdxtshywezxz`), `0070` (Claude via Gmail, ska köras av ägaren; 0067–0069 är vinstberäkningen) |
 | Inställningar, mallkatalog, design, variabler, kö, worker | `lib/email/system/*` |
 | Automationer (order, leverans, returer, varukorg, marknadsföring) | `lib/email/automations/*`, register i `lib/email/system/registry.ts` |
 | Inkommande mejl och trådar | `lib/email/inbox/*`, `app/api/webhooks/resend`, `app/api/email/inbound`, kontaktformuläret (`app/api/contact`) |
@@ -97,7 +97,7 @@ Kvar:
 
 ## Vad ägaren behöver göra (nycklar, DNS, inställningar)
 
-- AI-kundservicen körs på ägarens Claude Pro via Gmail, utan API-nyckel. Se [claude-kundservice.md](claude-kundservice.md): `CLAUDE_MCP_SECRET` i Vercel, migration 0067, kopplingarna och den schemalagda uppgiften i Claude.
+- AI-kundservicen körs på ägarens Claude Pro via Gmail, utan API-nyckel. Se [claude-kundservice.md](claude-kundservice.md): `CLAUDE_MCP_SECRET` i Vercel, migration 0070, kopplingarna och den schemalagda uppgiften i Claude.
 - I Resend: en webhook till `https://www.jawhara.se/api/webhooks/resend` (händelserna
   `email.received`, `email.delivered`, `email.delivery_delayed`, `email.bounced`,
   `email.complained`, `email.opened` och `email.clicked`). Lägg dess signeringsnyckel i
