@@ -12,7 +12,6 @@ export function FulfillmentForm({ orderId, items, locale = "sv" }: { orderId: st
   const [selected, setSelected] = useState<Record<string, number>>(Object.fromEntries(items.map((i) => [i.id, i.remaining])));
   const [checked, setChecked] = useState<Record<string, boolean>>(Object.fromEntries(items.map((i) => [i.id, true])));
   const [trackingNumber, setTrackingNumber] = useState("");
-  const [trackingUrl, setTrackingUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -27,13 +26,11 @@ export function FulfillmentForm({ orderId, items, locale = "sv" }: { orderId: st
       const result = await createFulfillment(orderId, {
         items: lines,
         trackingNumber: trackingNumber.trim() || undefined,
-        trackingUrl: trackingUrl.trim() || undefined,
       });
       if (!result.ok) setError(result.error);
       else {
         toast(t(locale, "fulfillment.done"));
         setTrackingNumber("");
-        setTrackingUrl("");
       }
     });
   }
@@ -82,22 +79,13 @@ export function FulfillmentForm({ orderId, items, locale = "sv" }: { orderId: st
       </ul>
 
       <div className="border-t border-gray-100 px-4 py-3 md:px-5">
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div>
           <input
             value={trackingNumber}
             onChange={(e) => setTrackingNumber(e.target.value)}
             placeholder={t(locale, "fulfillment.trackingNumber")}
             aria-label={t(locale, "fulfillment.trackingNumber")}
             autoCapitalize="characters"
-            autoComplete="off"
-            className="adm-input w-full"
-          />
-          <input
-            value={trackingUrl}
-            onChange={(e) => setTrackingUrl(e.target.value)}
-            placeholder={t(locale, "fulfillment.trackingUrl")}
-            aria-label={t(locale, "fulfillment.trackingUrl")}
-            inputMode="url"
             autoComplete="off"
             className="adm-input w-full"
           />

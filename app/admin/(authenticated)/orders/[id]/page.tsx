@@ -341,8 +341,14 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
                 {f.tracking_number ? (
                   <div className="mt-1.5 flex items-center gap-1">
                     <span className="text-gray-500">{f.tracking_company || t(locale, "order.trackingNumber")}:</span>
-                    {f.tracking_url && !staff ? (
-                      <a href={f.tracking_url} target="_blank" rel="noreferrer" className="adm-link inline-flex min-w-0 items-center gap-1 font-medium">
+                    {!staff ? (
+                      <a
+                        href={`https://t.17track.net/sv#nums=${encodeURIComponent(f.tracking_number)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Spåra på 17TRACK"
+                        className="adm-link inline-flex min-w-0 items-center gap-1 font-medium"
+                      >
                         <span className="truncate">{f.tracking_number}</span>
                         <IconExternal size={14} />
                       </a>
@@ -370,7 +376,7 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
                   </div>
                 )}
                 {!staff && f.status !== "CANCELLED" && (
-                  <FulfillmentEditControls fulfillmentId={f.id} orderId={order.id} currentTrackingNumber={f.tracking_number} currentTrackingUrl={f.tracking_url} />
+                  <FulfillmentEditControls fulfillmentId={f.id} orderId={order.id} currentTrackingNumber={f.tracking_number} />
                 )}
               </li>
             );

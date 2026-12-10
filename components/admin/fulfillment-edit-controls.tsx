@@ -8,23 +8,20 @@ export function FulfillmentEditControls({
   fulfillmentId,
   orderId,
   currentTrackingNumber,
-  currentTrackingUrl,
 }: {
   fulfillmentId: string;
   orderId: string;
   currentTrackingNumber: string | null;
-  currentTrackingUrl: string | null;
 }) {
   const [mode, setMode] = useState<"idle" | "editing">("idle");
   const [trackingNumber, setTrackingNumber] = useState(currentTrackingNumber ?? "");
-  const [trackingUrl, setTrackingUrl] = useState(currentTrackingUrl ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function submitEdit() {
     setError(null);
     startTransition(async () => {
-      const result = await editFulfillmentTracking(fulfillmentId, orderId, { trackingNumber, trackingUrl: trackingUrl || undefined });
+      const result = await editFulfillmentTracking(fulfillmentId, orderId, { trackingNumber });
       if (!result.ok) {
         setError(result.error);
         return;
@@ -60,14 +57,6 @@ export function FulfillmentEditControls({
           placeholder="Spårningsnummer"
           aria-label="Spårningsnummer"
           autoFocus
-          className="adm-input w-full"
-        />
-        <input
-          value={trackingUrl}
-          onChange={(e) => setTrackingUrl(e.target.value)}
-          placeholder="Spårningslänk (valfritt)"
-          aria-label="Spårningslänk"
-          inputMode="url"
           className="adm-input w-full"
         />
         {error && <div className="text-xs text-[#c70a24]">{error}</div>}
