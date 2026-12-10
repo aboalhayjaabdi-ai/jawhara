@@ -25,7 +25,7 @@ export async function createFulfillment(
   const trackingCompany = input.trackingNumber ? detectCarrierFromTrackingNumber(input.trackingNumber) : null;
 
   const requested = input.items.filter((i) => i.quantity > 0);
-  if (requested.length === 0) return { ok: false, error: "Välj minst en artikel att leverera." };
+  if (requested.length === 0) return { ok: false, error: "Välj minst en artikel att fulfill." };
 
   const { data: order } = await supabaseService
     .from("orders")
@@ -47,7 +47,7 @@ export async function createFulfillment(
     if (!item) return { ok: false, error: "En artikel i leveransen hittades inte." };
     const remaining = item.quantity - item.fulfilled_quantity;
     if (line.quantity > remaining) {
-      return { ok: false, error: `${item.title}: endast ${remaining} kvar att leverera.` };
+      return { ok: false, error: `${item.title}: endast ${remaining} kvar att fulfill.` };
     }
   }
 
@@ -91,7 +91,7 @@ export async function createFulfillment(
       await markShopifyFailed(intent.id, "line has no Shopify link");
       return {
         ok: false,
-        error: `${missingShopifyId.item.title}: artikeln saknar Shopify-koppling och kan inte levereras via Shopify.`,
+        error: `${missingShopifyId.item.title}: artikeln saknar Shopify-koppling och kan inte fulfillas via Shopify.`,
       };
     }
     const result = await createShopifyFulfillment({

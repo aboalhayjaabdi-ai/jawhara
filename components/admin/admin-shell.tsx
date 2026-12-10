@@ -62,11 +62,11 @@ function NavList({
           <Icon size={20} className={`flex-shrink-0 ${open ? "text-white" : "text-[#b5b5b5] group-hover:text-[#e3e3e3]"}`} />
           {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
           {!collapsed && count > 0 && (
-            <span className="min-w-[1.375rem] rounded-md bg-[#4a4a4a] px-1.5 text-center text-[11px] font-semibold leading-5 text-white" aria-label={`${count} att leverera`}>
+            <span className="min-w-[1.375rem] rounded-md bg-[#4a4a4a] px-1.5 text-center text-[11px] font-semibold leading-5 text-white" aria-label={`${count} att fulfill`}>
               {count}
             </span>
           )}
-          {collapsed && count > 0 && <span className="sr-only">{count} att leverera</span>}
+          {collapsed && count > 0 && <span className="sr-only">{count} att fulfill</span>}
         </Link>
         {!collapsed && open && item.children && item.children.length > 0 && (
           <ul className="mb-1 mt-0.5 space-y-px">

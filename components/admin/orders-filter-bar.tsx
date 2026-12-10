@@ -37,9 +37,9 @@ const STATUS_OPTIONS = [
   ["CANCELLED", "Avbruten"],
 ] as const;
 const FULFILLMENT_OPTIONS = [
-  ["UNFULFILLED", "Ej levererad"],
-  ["PARTIALLY_FULFILLED", "Delvis levererad"],
-  ["FULFILLED", "Levererad"],
+  ["UNFULFILLED", "Ej fulfilled"],
+  ["PARTIALLY_FULFILLED", "Delvis fulfilled"],
+  ["FULFILLED", "Fulfilled"],
 ] as const;
 const PROVIDER_OPTIONS = [
   ["stripe", "Webbutik (Stripe)"],
@@ -115,7 +115,7 @@ export function OrdersFilterBar({ carriers = [], mode = "full", locale = "sv" }:
   const chips: { key: string; text: string; clear: Record<string, null> }[] = [];
   if (full) {
     if (get("status")) chips.push({ key: "status", text: `Betalning: ${label(STATUS_OPTIONS, get("status"))}`, clear: { status: null } });
-    if (get("fulfillment")) chips.push({ key: "fulfillment", text: `Leverans: ${label(FULFILLMENT_OPTIONS, get("fulfillment"))}`, clear: { fulfillment: null } });
+    if (get("fulfillment")) chips.push({ key: "fulfillment", text: `Fulfillment: ${label(FULFILLMENT_OPTIONS, get("fulfillment"))}`, clear: { fulfillment: null } });
     if (get("provider")) chips.push({ key: "provider", text: `Kanal: ${label(PROVIDER_OPTIONS, get("provider"))}`, clear: { provider: null } });
     if (get("carrier")) chips.push({ key: "carrier", text: `Transportör: ${get("carrier")}`, clear: { carrier: null } });
     if (get("customerId")) chips.push({ key: "customer", text: "Kund: vald kund", clear: { customerId: null } });
@@ -211,7 +211,7 @@ export function OrdersFilterBar({ carriers = [], mode = "full", locale = "sv" }:
             </select>
           </label>
           <label className="block">
-            <span className="adm-label">Leverans</span>
+            <span className="adm-label">Fulfillment</span>
             <select value={get("fulfillment")} onChange={(e) => navigate({ fulfillment: e.target.value || null })} className="adm-select w-full">
               <option value="">Alla</option>
               {FULFILLMENT_OPTIONS.map(([v, l]) => (

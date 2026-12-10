@@ -25,10 +25,10 @@ function one(v: string | string[] | undefined) {
 /** Shopify-style saved views over the same filters the filter bar sets. */
 const FULL_TABS = [
   { label: "Alla", params: {} },
-  { label: "Att leverera", params: { status: "PAID", fulfillment: "UNFULFILLED" } },
-  { label: "Ej levererade", params: { fulfillment: "UNFULFILLED" } },
+  { label: "Att fulfill", params: { status: "PAID", fulfillment: "UNFULFILLED" } },
+  { label: "Ej fulfilled", params: { fulfillment: "UNFULFILLED" } },
   { label: "Obetalda", params: { status: "UNPAID" } },
-  { label: "Levererade", params: { fulfillment: "FULFILLED" } },
+  { label: "Fulfilled", params: { fulfillment: "FULFILLED" } },
   { label: "Borttagna", params: { view: "hidden" } },
 ] as const;
 

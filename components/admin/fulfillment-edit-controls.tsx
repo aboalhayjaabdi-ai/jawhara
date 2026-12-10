@@ -37,7 +37,7 @@ export function FulfillmentEditControls({
   async function submitCancel() {
     const ok = await confirmAction({
       title: "Avbryt leveransen?",
-      message: "Artiklarna markeras som ej levererade igen.",
+      message: "Artiklarna markeras som ej fulfilled igen.",
       confirmLabel: "Avbryt leverans",
       cancelLabel: "Behåll",
       destructive: true,

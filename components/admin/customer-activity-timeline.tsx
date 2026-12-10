@@ -17,7 +17,7 @@ const ACTION_LABELS: Record<string, string> = {
   "customers.export_data": "Personuppgifter exporterade (GDPR)",
   "customers.anonymize": "Kund anonymiserad (GDPR)",
   "customers.delete": "Kund raderad",
-  "orders.create_fulfillment": "Order levererad",
+  "orders.create_fulfillment": "Order fulfilled",
   "orders.refund_stripe": "Order återbetald (Stripe)",
   "orders.refund_manual": "Order återbetald (manuellt)",
   "orders.cancel": "Order avbruten",

@@ -130,7 +130,7 @@ export function OrdersTable({
   async function bulkFulfill() {
     const n = selected.size;
     const ok = await confirmAction({
-      title: full ? `Markera ${n} ${n === 1 ? "order" : "ordrar"} som levererade?` : `${t(locale, "orders.bulkFulfill")} (${n})`,
+      title: full ? `Markera ${n} ${n === 1 ? "order" : "ordrar"} som fulfilled?` : `${t(locale, "orders.bulkFulfill")} (${n})`,
       message: full
         ? "Alla återstående artiklar markeras som skickade, utan spårningsnummer. Shopify-ordrar skapas även som leveranser i Shopify. Kunden får leveransmejlet först när spårningsnummer läggs till."
         : undefined,
@@ -284,7 +284,7 @@ export function OrdersTable({
               {full && <th className="hidden xl:table-cell">Kanal</th>}
               {full && <th className="text-right">Summa</th>}
               {full && <th>Betalning</th>}
-              <th>{full ? "Leverans" : t(locale, "orders.col.status")}</th>
+              <th>{full ? "Fulfillment" : t(locale, "orders.col.status")}</th>
               <th className="hidden lg:table-cell">{full ? "Artiklar" : t(locale, "orders.col.items")}</th>
               {full && <th className="hidden xl:table-cell">Transportör</th>}
             </tr>

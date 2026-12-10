@@ -4,8 +4,8 @@
  * writes lowercase e.g. "paid", the refund action writes uppercase e.g. "REFUNDED") -- normalized
  * via toLowerCase() here rather than "fixed" at the source, which is out of scope. Reuses the exact
  * Swedish vocabulary already used elsewhere in the admin (order export's "Avbruten", the hide
- * button's "Borttagen", the fulfillment i18n dictionary's "Levererad"/"Delvis levererad"/
- * "Ej levererad") instead of inventing new terms.
+ * button's "Borttagen", the fulfillment i18n dictionary's "Fulfilled"/"Delvis fulfilled"/
+ * "Ej fulfilled") instead of inventing new terms.
  */
 
 export type StatusTone = "success" | "warning" | "neutral" | "danger";
@@ -39,14 +39,14 @@ export function financialStatusLabel(status: string | null, cancelledAt?: string
 export function fulfillmentStatusLabel(status: string | null): { label: string; tone: StatusTone } {
   switch ((status ?? "").toUpperCase()) {
     case "FULFILLED":
-      return { label: "Levererad", tone: "neutral" };
+      return { label: "Fulfilled", tone: "neutral" };
     case "PARTIALLY_FULFILLED":
-      return { label: "Delvis levererad", tone: "warning" };
+      return { label: "Delvis fulfilled", tone: "warning" };
     case "IN_PROGRESS":
       return { label: "Pågående", tone: "warning" };
     case "UNFULFILLED":
     case "":
-      return { label: "Ej levererad", tone: "warning" };
+      return { label: "Ej fulfilled", tone: "warning" };
     case "FULFILLMENT_NOT_REQUIRED":
       return { label: "Leverans krävs ej", tone: "neutral" };
     default:

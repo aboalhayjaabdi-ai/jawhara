@@ -59,7 +59,7 @@ export function confirmAction(options: ConfirmOptions): Promise<boolean> {
 
 /**
  * Small transient confirmation at the bottom of the screen (Shopify's "toast"), for results of
- * background actions that don't otherwise change what's visible: `toast("3 ordrar levererade")`.
+ * background actions that don't otherwise change what's visible: `toast("3 ordrar fulfilled")`.
  */
 export function toast(message: string, { error = false, duration = 3500 }: { error?: boolean; duration?: number } = {}) {
   let region = document.getElementById("adm-toast-region");

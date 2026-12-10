@@ -72,7 +72,7 @@ export default async function AdminDashboardPage({
     tasks.unfulfilledCount > 0 && {
       href: `/admin/orders?${ORDERS_TO_FULFILL_QUERY}`,
       icon: <IconOrders size={18} />,
-      text: `${tasks.unfulfilledCount} ${tasks.unfulfilledCount === 1 ? "order" : "ordrar"} att leverera`,
+      text: `${tasks.unfulfilledCount} ${tasks.unfulfilledCount === 1 ? "order" : "ordrar"} att fulfill`,
     },
     tasks.lowStockCount > 0 && {
       href: "/admin/products/inventory",

@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
     { header: "Frakt", key: "shipping", width: 12, style: { numFmt: "#,##0.00" } },
     { header: "Moms", key: "vat", width: 12, style: { numFmt: "#,##0.00" } },
     { header: "Betalstatus", key: "financialStatus", width: 16 },
-    { header: "Leveransstatus", key: "fulfillmentStatus", width: 18 },
+    { header: "Fulfillment", key: "fulfillmentStatus", width: 18 },
     { header: "Transportör", key: "carrier", width: 16 },
     { header: "Spårningsnummer", key: "trackingNumber", width: 20 },
     { header: "Återbetalat belopp (order)", key: "refundedAmount", width: 20, style: { numFmt: "#,##0.00" } },

@@ -27,7 +27,7 @@ export async function cancelOrder(orderId: string, reason: string, force: boolea
 
   const hasShipped = order.fulfillment_status === "FULFILLED" || order.fulfillment_status === "PARTIALLY_FULFILLED";
   if (hasShipped && !force) {
-    return { ok: false, error: "Ordern har redan levererats helt eller delvis. Bekräfta för att avbryta ändå.", needsConfirmation: true };
+    return { ok: false, error: "Ordern är redan helt eller delvis fulfilled. Bekräfta för att avbryta ändå.", needsConfirmation: true };
   }
 
   const { data: items } = await supabaseService
