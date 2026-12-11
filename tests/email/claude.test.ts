@@ -231,3 +231,14 @@ test("MCP route: refuses without the secret, accepts initialize with it", async 
   assert.equal(note.status, 202);
   delete process.env.CLAUDE_MCP_SECRET;
 });
+
+test("MCP route: also reads the key from CLAUDE_MCP_SECRET_NEW", async () => {
+  const { POST } = await import("@/app/api/mcp/route");
+  const key = "n".repeat(40);
+  const req = (auth: string) => new Request("https://www.jawhara.se/api/mcp", { method: "POST", headers: { "content-type": "application/json", authorization: auth }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }) }) as any;
+  delete process.env.CLAUDE_MCP_SECRET;
+  process.env.CLAUDE_MCP_SECRET_NEW = key;
+  assert.equal((await POST(req("Bearer wrong"))).status, 401);
+  assert.equal((await POST(req(`Bearer ${key}`))).status, 200);
+  delete process.env.CLAUDE_MCP_SECRET_NEW;
+});

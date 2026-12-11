@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bearerMatches, handleRpcMessage, type JsonRpcRequest, type ToolHandler } from "@/lib/email/claude/mcp";
+import { mcpSecret } from "@/lib/email/claude/secret";
 import {
   ToolError,
   confirmReply,
@@ -41,8 +42,8 @@ const handlers: Record<string, ToolHandler> = {
 const isExpected = (e: unknown) => e instanceof ToolError;
 
 export async function POST(req: NextRequest) {
-  if (!process.env.CLAUDE_MCP_SECRET) return NextResponse.json({ error: "Kopplingen är inte aktiverad (CLAUDE_MCP_SECRET saknas)" }, { status: 503 });
-  if (!bearerMatches(req.headers.get("authorization"), process.env.CLAUDE_MCP_SECRET)) {
+  if (!mcpSecret()) return NextResponse.json({ error: "Kopplingen är inte aktiverad (CLAUDE_MCP_SECRET saknas)" }, { status: 503 });
+  if (!bearerMatches(req.headers.get("authorization"), mcpSecret())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
   }
   let body: unknown;

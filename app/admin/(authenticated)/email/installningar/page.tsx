@@ -4,6 +4,7 @@ import { getEmailSettings, AI_CATEGORIES, APPROVAL_RULES, NOTIFICATION_KINDS } f
 import { checkEmailDns } from "@/lib/email/admin/dns";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { siteUrl } from "@/lib/email/system/design";
+import { mcpSecret } from "@/lib/email/claude/secret";
 
 export const metadata = { title: "E-postinställningar" };
 
@@ -16,7 +17,7 @@ export default async function EmailSettingsPage() {
   ]);
   const webhookUrl = `${siteUrl()}/api/webhooks/resend`;
   const env = {
-    claude: !!process.env.CLAUDE_MCP_SECRET,
+    claude: !!mcpSecret(),
     webhook: !!process.env.RESEND_WEBHOOK_SECRET,
     receiving: !!(process.env.RESEND_RECEIVING_API_KEY || process.env.RESEND_FULL_API_KEY),
     inbound: !!process.env.INBOUND_EMAIL_SECRET,
