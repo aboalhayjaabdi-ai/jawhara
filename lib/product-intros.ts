@@ -96,6 +96,7 @@ export const PRODUCT_INTROS: Record<string, string> = {
   "h-armband-smal-9": "Ett smalt stelt armband med orangeröd emalj och H-format lås i guldton. Tydligt och glatt. Tillverkat av 18k guldpläterat titanstål.",
   "hala-armband": "Ett tunt kedjearmband i guldton med en liten rund berlock och en detalj framtill. Lätt att bära varje dag. Tillverkat av guldpläterat rostfritt stål.",
   "hjart-armband": "Ett tunt armband i guldton med små hjärtan längs kedjan. Söt detalj som passar till det mesta. Tillverkat av guldpläterat rostfritt stål.",
+  "fuwb4xob": "Ett tunt armband i guldton med små hjärtan längs kedjan. Söt detalj som passar till det mesta. Tillverkat av guldpläterat rostfritt stål.", // same product (hjart-armband) after the handle change; the old key goes once the migration is done
   "klover-armband": "Ett armband i guldton med klöverdetaljer i räfflad yta längs en tunn kedja. Fint ensamt eller staplat. Tillverkat av 18k guldpläterat rostfritt stål.",
   "klover-armband-1": "Ett armband i silverton med klöverdetaljer i räfflad yta längs en tunn kedja. Ljust och lätt att bära. Tillverkat av silverpläterat rostfritt stål.",
   "klover-armband-10": "Ett armband med klöverdetaljer i brunt tigeröga-mönster mot guldton. Varmt till höstens färger. Tillverkat av 18k guldpläterat rostfritt stål.",
