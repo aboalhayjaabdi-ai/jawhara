@@ -13,7 +13,8 @@ import { shopifyGraphQL } from "@/lib/shopify/client";
 //
 // GET  ?mode=products                 -> every store3 product: id, handle, status, variants (id, price, sku)
 // GET  ?mode=channels                 -> store3 sales channels (publications)
-// POST { items: [{ productId, newHandle }], dryRun? }   (productId = site products.id; max 25)
+// POST { items: [{ productId | gid, newHandle }], dryRun? }   (productId = site products.id, or gid =
+//      a store3 product gid for the few store3 products the site has no row for; max 25)
 // Auth: Authorization: Bearer <HANDLE_MIGRATION_SECRET>
 
 export const dynamic = "force-dynamic";
@@ -84,20 +85,23 @@ export async function POST(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => null);
   const dryRun = body?.dryRun === true;
-  const items: { productId: string; newHandle: string }[] = Array.isArray(body?.items) ? body.items : [];
+  const items: { productId?: string; gid?: string; newHandle: string }[] = Array.isArray(body?.items) ? body.items : [];
   if (items.length === 0 || items.length > MAX_ITEMS) return NextResponse.json({ error: `1-${MAX_ITEMS} items` }, { status: 400 });
 
-  const ids = items.map((i) => i.productId);
-  const { data: rows, error } = await supabaseService.from("products").select("id, handle, store3_shopify_product_id").in("id", ids);
+  const ids = items.flatMap((i) => (typeof i.productId === "string" ? [i.productId] : []));
+  const { data: rows, error } = ids.length
+    ? await supabaseService.from("products").select("id, handle, store3_shopify_product_id").in("id", ids)
+    : { data: [], error: null };
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const byId = new Map((rows ?? []).map((r: any) => [r.id as string, r]));
 
   const results: Record<string, unknown>[] = [];
   for (const item of items) {
     const newHandle = typeof item.newHandle === "string" ? item.newHandle : "";
-    const row = byId.get(item.productId);
-    const gid: string | null = row?.store3_shopify_product_id ?? null;
-    if (!row || !gid) { results.push({ productId: item.productId, ok: false, error: "no site product / no store3 id" }); continue; }
+    const row = item.productId ? byId.get(item.productId) : undefined;
+    const directGid = !item.productId && typeof item.gid === "string" && /^gid:\/\/shopify\/Product\/\d+$/.test(item.gid) ? item.gid : null;
+    const gid: string | null = row?.store3_shopify_product_id ?? directGid;
+    if (!gid) { results.push({ productId: item.productId ?? null, gid: item.gid ?? null, ok: false, error: "no site product / no store3 id" }); continue; }
     if (!HANDLE_RE.test(newHandle) || newHandle.length < 4 || newHandle.length > 64) { results.push({ productId: item.productId, ok: false, error: "invalid handle" }); continue; }
 
     try {
