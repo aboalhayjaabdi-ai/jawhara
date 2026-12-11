@@ -125,14 +125,14 @@ export const TOOLS: ToolDef[] = [
   {
     name: "confirm_reply",
     title: "Bekräfta svar",
-    description: "Bekräftar vad som hände efter submit_reply eller start_approved_send: sent (med id på det skickade Gmail-meddelandet), drafted (med utkastets id), already_answered eller failed (med fel). Ett ärende räknas som besvarat först här.",
+    description: "Bekräftar vad som hände efter submit_reply eller start_approved_send: sent (med gmail_message_id för det skickade meddelandet), drafted (med gmail_message_id för utkastet), already_answered eller failed (med fel). draft_id är alltid id:t från submit_reply eller approved_to_send, aldrig ett Gmail-id. Ett ärende räknas som besvarat först här.",
     inputSchema: {
       type: "object",
       properties: {
         run_id: runId,
-        draft_id: { type: "string" },
+        draft_id: { type: "string", description: "draft_id från submit_reply eller approved_to_send (inte ett Gmail-id)" },
         outcome: { type: "string", enum: ["sent", "drafted", "already_answered", "failed"] },
-        gmail_message_id: { type: "string" },
+        gmail_message_id: { type: "string", description: "Gmail-id för det skickade meddelandet eller utkastets messageId" },
         error: { type: "string" },
       },
       required: ["run_id", "draft_id", "outcome"],

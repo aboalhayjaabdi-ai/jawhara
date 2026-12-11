@@ -324,6 +324,11 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
   const settings = await getEmailSettings({ fresh: true });
   const own = ownAddresses(settings);
   const messages = (messagesRaw as GmailMessageInput[]).slice(-30).map((m) => ({ ...m, id: gmailId(m?.id), from_us: isFromUs(m, own) }));
+  // A placeholder instead of the real text would be stored in the inbox for good (messages are
+  // deduped on their Gmail id), so refuse it and let Claude read the thread properly.
+  if (messages.some((m) => !m.from_us && /^\s*\(?\s*(stor|lång|large|long)\s+(tråd|thread)/i.test(str(m.text, 200)))) {
+    throw new ToolError("Skicka meddelandenas riktiga text, inte en platshållare. Läs en stor tråd från filen med jq och skicka de 10 senaste meddelandena.");
+  }
   messages.sort((a, b) => (Date.parse(str(a.date, 100)) || 0) - (Date.parse(str(b.date, 100)) || 0));
   const latest = messages[messages.length - 1];
   let conv = await convForThread(threadId);

@@ -77,6 +77,27 @@ export async function scheduleTimeBased(): Promise<ScheduleRun> {
     }
   }
 
+  // Welcome: a customer who has just given marketing consent (newsletter, checkout or admin).
+  // The handler re-checks consent and suppressions before sending.
+  {
+    const w = await windowFor("welcome");
+    if (w) {
+      // Consent given now (admin, import, unsubscribe page) or a new customer synced with consent.
+      const base = () => supabaseService.from("customers").select("id, email, first_name, last_name").eq("accepts_marketing", true).is("anonymized_at", null).not("email", "is", null);
+      const [byConsent, byCreated] = await Promise.all([
+        base().gte("marketing_consent_updated_at", w.from).lte("marketing_consent_updated_at", w.to).limit(500),
+        base().gte("created_at", w.from).lte("created_at", w.to).limit(500),
+      ]);
+      const seen = new Set<string>();
+      for (const c of [...((byConsent.data ?? []) as any[]), ...((byCreated.data ?? []) as any[])]) {
+        if (seen.has(c.id)) continue;
+        seen.add(c.id);
+        const name = [c.first_name, c.last_name].filter(Boolean).join(" ");
+        add("welcome", (await enqueueEmail({ automationKey: "welcome", idempotencyKey: `welcome:${c.id}`, to: c.email, payload: { email: c.email, name } })).created);
+      }
+    }
+  }
+
   for (const key of ["post_delivery_followup", "recommendations"]) {
     const w = await windowFor(key);
     if (!w) continue;
