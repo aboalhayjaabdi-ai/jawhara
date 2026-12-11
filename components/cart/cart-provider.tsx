@@ -117,6 +117,13 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = DEFA
   }
 }
 
+// The Shopify cart sync (runShopifySync) gets two tries of up to 6 s each; the "Till kassan" click
+// waits at most CHECKOUT_CLICK_DEADLINE_MS for both together before showing an error.
+const SHOPIFY_SYNC_ATTEMPTS = 2;
+const SHOPIFY_SYNC_ATTEMPT_TIMEOUT_MS = 6000;
+const SHOPIFY_SYNC_RETRY_DELAY_MS = 400;
+const CHECKOUT_CLICK_DEADLINE_MS = 13000;
+
 const STORAGE_KEY = "jawhara_cart";
 const DISCOUNT_CODE_STORAGE_KEY = "jawhara_discount_code";
 const DISCOUNT_FROM_LINK_STORAGE_KEY = "jawhara_discount_code_from_link";
@@ -268,20 +275,39 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // The actual network call -- never invoked directly (always through syncWithShopify's queue
   // below), and bounded by fetchWithTimeout so a hung request can't leave anything waiting on it
   // stuck forever.
+  //
+  // A failed or timed-out request is tried once more before giving up: on a weak mobile
+  // connection a single dropped request used to surface "Kunde inte synkronisera varukorgen" (and
+  // block "Till kassan") although the server never saw an error. Retrying is safe because every
+  // sync sends the whole cart, never a delta. A 4xx answer is not retried (the request itself is
+  // wrong, sending it again changes nothing).
   const runShopifySync = useCallback(async (currentItems: CartItem[], currentDiscountCode: string | null): Promise<ShopifySyncResponse | null> => {
     try {
-      const res = await fetchWithTimeout("/api/shopify-cart/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shopifyCartId: shopifyCartIdRef.current,
-          lines: currentItems.map((i) => ({ variantId: i.variantId, qty: i.qty })),
-          discountCode: currentDiscountCode,
-          tracking: getClientTracking(),
-        }),
+      const body = JSON.stringify({
+        shopifyCartId: shopifyCartIdRef.current,
+        lines: currentItems.map((i) => ({ variantId: i.variantId, qty: i.qty })),
+        discountCode: currentDiscountCode,
+        tracking: getClientTracking(),
       });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data) return null;
+      let res: Response | null = null;
+      let data: ShopifySyncResponse | null = null;
+      for (let attempt = 0; attempt < SHOPIFY_SYNC_ATTEMPTS; attempt++) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, SHOPIFY_SYNC_RETRY_DELAY_MS));
+        try {
+          res = await fetchWithTimeout(
+            "/api/shopify-cart/sync",
+            { method: "POST", headers: { "Content-Type": "application/json" }, body },
+            SHOPIFY_SYNC_ATTEMPT_TIMEOUT_MS
+          );
+          data = (await res.json().catch(() => null)) as ShopifySyncResponse | null;
+        } catch {
+          res = null;
+          data = null;
+        }
+        if (res?.ok && data) break;
+        if (res && res.status >= 400 && res.status < 500) break;
+      }
+      if (!res || !res.ok || !data) return null;
       if (typeof data.shopifyCartId === "string" && data.shopifyCartId !== shopifyCartIdRef.current) {
         setShopifyCartId(data.shopifyCartId);
         try {
@@ -408,7 +434,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     // may already be in flight (syncWithShopify's queue), so with Shopify not answering the two
     // per-request timeouts used to add up to ~20 s before the customer saw an error. Past this the
     // click gives up (the queued sync finishes or times out on its own in the background).
-    const deadline = new Promise<[null, null]>((resolve) => setTimeout(() => resolve([null, null]), DEFAULT_FETCH_TIMEOUT_MS));
+    const deadline = new Promise<[null, null]>((resolve) => setTimeout(() => resolve([null, null]), CHECKOUT_CLICK_DEADLINE_MS));
     const [shopifyData, jawharaRes] = await Promise.race([Promise.all([shopifyDataPromise, jawharaPromise]), deadline]);
 
     if (!shopifyData) {
