@@ -14,6 +14,8 @@ export type CostRow = {
   unitCostSek: number;
   validFrom: string; // YYYY-MM-DD
   status: CostStatus;
+  /** "1688" = a purchase (from docs/inkopsberakning.md), "manual" = entered in admin. */
+  source: "1688" | "manual";
   createdAt: string;
 };
 
@@ -85,22 +87,42 @@ export type CostFrom = "own" | "size" | "model";
 export type UnitCost = { status: "missing" } | { status: CostStatus; unitCostSek: number; row: CostRow; from: CostFrom };
 
 /**
- * The price that applied to this product on `day`: the latest price valid on or before that day
- * (a price never reaches back before its own date, so later changes leave older orders alone).
- * An order placed before the first known purchase uses that first purchase.
- * Order of preference: this variant or the whole product; another size of the product; another
- * product with the same name (same model, other colour) -- the owner's rule.
+ * The purchase price of a product: the latest 1688 purchase of it, whatever size or colour
+ * variant was bought, for every order (the owner's rule 2026-12-11: several purchases at
+ * different prices → the most recent purchase counts). Same day: the own variant's purchase,
+ * otherwise the highest price.
+ * A price entered in admin applies from its own date, only if it is newer than that purchase,
+ * so a change never reaches back to older orders. An order placed before the first entered
+ * price (and with no purchase) uses that first price.
+ * Order of preference: the product itself; another product with the same name (same model,
+ * other colour) -- the owner's rule.
  */
 export function unitCostFor(index: CostIndex, productId: string | null, variantId: string | null, day: string): UnitCost {
   if (!productId) return { status: "missing" };
-  const rows = index.byProduct.get(productId) ?? [];
-  const own = rows.filter((r) => r.variantId === null || r.variantId === variantId);
+  const ownRows = index.byProduct.get(productId) ?? [];
   const model = index.modelOf.get(productId);
-  const [pool, from]: [CostRow[], CostFrom] = own.length ? [own, "own"] : rows.length ? [rows, "size"] : [(model && index.byModel.get(model)) || [], "model"];
-  if (pool.length === 0) return { status: "missing" };
-  let chosen = pool[0];
-  for (const r of pool) if (r.validFrom <= day) chosen = r;
+  const [pool, fromModel] = ownRows.length ? [ownRows, false] : [(model && index.byModel.get(model)) || [], true];
+  const chosen = pickPrice(pool, variantId, day);
+  if (!chosen) return { status: "missing" };
+  const from: CostFrom = fromModel ? "model" : chosen.variantId === null || chosen.variantId === variantId ? "own" : "size";
   return { status: chosen.status, unitCostSek: chosen.unitCostSek, row: chosen, from };
+}
+
+/** `pool` is sorted oldest first (see sortRows). */
+function pickPrice(pool: CostRow[], variantId: string | null, day: string): CostRow | null {
+  const fits = (r: CostRow) => r.variantId === null || r.variantId === variantId;
+  let bought: CostRow | null = null;
+  for (const r of pool) {
+    if (r.source !== "1688") continue;
+    if (!bought || r.validFrom > bought.validFrom) bought = r;
+    else if (r.validFrom === bought.validFrom && (fits(r) !== fits(bought) ? fits(r) : r.unitCostSek > bought.unitCostSek)) bought = r;
+  }
+  const entered = pool.filter((r) => r.source !== "1688");
+  const own = entered.filter(fits);
+  const manual = own.length || bought ? own : entered; // another variant's entered price only stands in when nothing was bought
+  let chosen: CostRow | null = null;
+  for (const r of manual) if (r.validFrom <= day && (!bought || r.validFrom >= bought.validFrom)) chosen = r;
+  return chosen ?? bought ?? manual[0] ?? null;
 }
 
 /* ------------------------------------------------------------------ ad costs */

@@ -25,6 +25,8 @@ export type ProductCosts = {
   costs: CostEntry[];
   /** No price of its own, but another product with the same name (same model) has one. */
   modelPrice: number | null;
+  /** The price orders get today: the latest purchase (or a newer price entered here). */
+  currentPrice: number | null;
 };
 
 type Filter = "all" | "missing" | "uncertain" | "verified";
@@ -33,19 +35,6 @@ type Status = "missing" | "model" | "uncertain" | "verified";
 function productStatus(p: ProductCosts): Status {
   if (p.costs.length === 0) return p.modelPrice === null ? "missing" : "model";
   return p.costs.some((c) => c.status === "uncertain") ? "uncertain" : "verified";
-}
-
-/** Today's price per variant group (product-wide + each variant): the latest entry that has started. */
-function currentPrices(p: ProductCosts, today: string): number[] {
-  const latest = new Map<string, CostEntry>();
-  for (const c of p.costs) {
-    if (c.validFrom > today) continue;
-    const key = c.variantId ?? "";
-    const prev = latest.get(key);
-    if (!prev || c.validFrom > prev.validFrom || (c.validFrom === prev.validFrom && c.createdAt > prev.createdAt)) latest.set(key, c);
-  }
-  if (latest.size === 0 && p.costs.length > 0) return [Math.min(...p.costs.map((c) => c.unitCostSek))];
-  return [...latest.values()].map((c) => c.unitCostSek);
 }
 
 const STATUS_BADGE: Record<Status, { cls: string; label: string }> = {
@@ -87,8 +76,8 @@ export function PurchaseCostsEditor({ products, today, initialFilter }: { produc
   return (
     <div className="flex flex-col gap-3">
       <p className="adm-help">
-        Priserna kommer från 1688-inköpen (docs/inkopsberakning.md) inklusive inrikes frakt i Kina. <b>Osäker</b> betyder att produkten är kopplad via bildjämförelse men inte bekräftad av dig. Ett
-        nytt pris gäller från valt datum – äldre ordrar behåller sitt pris.
+        Priserna kommer från 1688-inköpen (docs/inkopsberakning.md) inklusive inrikes frakt i Kina. <b>Osäker</b> betyder att produkten är kopplad via bildjämförelse men inte bekräftad av dig. Har
+        produkten köpts flera gånger gäller <b>senaste köpet</b> för alla ordrar. Ett pris du lägger in här gäller från valt datum – äldre ordrar behåller sitt pris.
       </p>
       <div className="adm-card overflow-hidden">
         <div className="flex flex-wrap gap-1 p-2">
@@ -104,9 +93,6 @@ export function PurchaseCostsEditor({ products, today, initialFilter }: { produc
         <ul className="divide-y divide-gray-100 border-t border-gray-100">
           {list.length === 0 && <li className="px-4 py-6 text-center text-[13px] text-gray-500">Inga produkter här.</li>}
           {list.map(({ p, status }) => {
-            const prices = currentPrices(p, today);
-            const lo = Math.min(...prices);
-            const hi = Math.max(...prices);
             const isOpen = open === p.id;
             return (
               <li key={p.id}>
@@ -119,7 +105,7 @@ export function PurchaseCostsEditor({ products, today, initialFilter }: { produc
                     </span>
                   </span>
                   {p.costs.length === 0 && p.modelPrice !== null && <span className="text-[13px] font-semibold tabular-nums text-gray-500">{sekAuto(p.modelPrice)}</span>}
-                  {prices.length > 0 && p.costs.length > 0 && <span className="text-[13px] font-semibold tabular-nums text-gray-900">{lo === hi ? sekAuto(lo) : `${sek(lo)}–${sek(hi)}`}</span>}
+                  {p.currentPrice !== null && <span className="text-[13px] font-semibold tabular-nums text-gray-900">{sekAuto(p.currentPrice)}</span>}
                   <span className={STATUS_BADGE[status].cls}>{STATUS_BADGE[status].label}</span>
                   {isOpen ? <IconChevronDown size={16} className="text-gray-400" /> : <IconChevronRight size={16} className="text-gray-400" />}
                 </button>
@@ -219,7 +205,7 @@ function ProductDetail({ p, today }: { p: ProductCosts; today: string }) {
             <li key={c.id} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px]">
               <div className="min-w-0">
                 <div className="text-gray-900">
-                  Från {longDay(c.validFrom)}
+                  {c.source === "1688" ? "Köpt" : "Från"} {longDay(c.validFrom)}
                   {realVariants.length > 1 && <span className="text-gray-500"> · {variantName(c.variantId)}</span>}
                 </div>
                 <div className="truncate text-xs text-gray-500">

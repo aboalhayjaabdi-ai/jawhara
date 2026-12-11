@@ -109,7 +109,7 @@ export async function loadCostRows(supabase: Client): Promise<CostRow[]> {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from("purchase_costs")
-      .select("id, product_id, variant_id, unit_cost_sek, valid_from, status, created_at")
+      .select("id, product_id, variant_id, unit_cost_sek, valid_from, status, source, created_at")
       .order("id")
       .range(from, from + 999);
     if (error) throw new Error(`Kunde inte läsa inköpspriser: ${error.message}`);
@@ -121,6 +121,7 @@ export async function loadCostRows(supabase: Client): Promise<CostRow[]> {
         unitCostSek: Number(r.unit_cost_sek),
         validFrom: r.valid_from,
         status: r.status,
+        source: r.source,
         createdAt: r.created_at,
       })),
     );

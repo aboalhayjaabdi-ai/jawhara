@@ -86,23 +86,29 @@ test("freight: orders in one package (same tracking number) are one package, spl
 /* ------------------------------------------------------------------ purchase prices */
 
 const rows: CostRow[] = [
-  { id: "1", productId: "P", variantId: null, unitCostSek: 40, validFrom: "2026-08-01", status: "uncertain", createdAt: "2026-12-10T00:00:00Z" },
-  { id: "2", productId: "P", variantId: null, unitCostSek: 45, validFrom: "2026-10-01", status: "uncertain", createdAt: "2026-12-10T00:00:00Z" },
-  { id: "3", productId: "P", variantId: "V17", unitCostSek: 50, validFrom: "2026-11-01", status: "verified", createdAt: "2026-12-10T00:00:00Z" },
-  { id: "4", productId: "Q", variantId: "Q16", unitCostSek: 30, validFrom: "2026-09-01", status: "verified", createdAt: "2026-12-10T00:00:00Z" },
+  { id: "1", productId: "P", variantId: null, unitCostSek: 40, validFrom: "2026-08-01", status: "uncertain", source: "1688", createdAt: "2026-12-10T00:00:00Z" },
+  { id: "2", productId: "P", variantId: null, unitCostSek: 45, validFrom: "2026-10-01", status: "uncertain", source: "1688", createdAt: "2026-12-10T00:00:00Z" },
+  { id: "3", productId: "P", variantId: "V17", unitCostSek: 50, validFrom: "2026-11-01", status: "verified", source: "1688", createdAt: "2026-12-10T00:00:00Z" },
+  { id: "4", productId: "Q", variantId: "Q16", unitCostSek: 30, validFrom: "2026-09-01", status: "verified", source: "1688", createdAt: "2026-12-10T00:00:00Z" },
 ];
 const index = buildCostIndex(rows);
 
-test("purchase: the price that applied on the order day, never a later one", () => {
+test("purchase: the latest purchase of the product counts, whatever variant was bought", () => {
   const c = (day: string, v: string | null = null) => unitCostFor(index, "P", v, day);
-  assert.equal((c("2026-09-15") as any).unitCostSek, 40);
-  assert.equal((c("2026-10-01") as any).unitCostSek, 45);
-  assert.equal((c("2026-12-01") as any).unitCostSek, 45); // V17's own price does not apply to other variants
-  assert.equal((c("2026-12-01", "V17") as any).unitCostSek, 50);
-  assert.equal((c("2026-10-15", "V17") as any).unitCostSek, 45); // before V17's own price started
-  assert.equal((c("2026-07-01") as any).unitCostSek, 40); // before the first purchase → the first purchase
-  assert.equal(c("2026-09-15").status, "uncertain");
-  assert.equal(c("2026-12-01", "V17").status, "verified");
+  for (const day of ["2026-07-01", "2026-09-15", "2026-10-01", "2026-12-01"]) {
+    assert.equal((c(day) as any).unitCostSek, 50); // bought last on 1 Nov (as V17) → 50 for every order
+    assert.equal((c(day, "V18") as any).unitCostSek, 50);
+  }
+  assert.equal((c("2026-09-15") as any).from, "size");
+  assert.equal((c("2026-09-15", "V17") as any).from, "own");
+  assert.equal(c("2026-09-15").status, "verified");
+  // Same day: the own variant's purchase, otherwise the highest price.
+  const sameDay = buildCostIndex([
+    { id: "a", productId: "R", variantId: "R1", unitCostSek: 20, validFrom: "2026-11-01", status: "verified", source: "1688", createdAt: "2026-12-10T00:00:00Z" },
+    { id: "b", productId: "R", variantId: "R2", unitCostSek: 25, validFrom: "2026-11-01", status: "verified", source: "1688", createdAt: "2026-12-10T00:00:00Z" },
+  ]);
+  assert.equal((unitCostFor(sameDay, "R", "R1", "2026-11-05") as any).unitCostSek, 20);
+  assert.equal((unitCostFor(sameDay, "R", "R3", "2026-11-05") as any).unitCostSek, 25);
 });
 
 test("purchase: missing is missing, never 0; another size of the product counts", () => {
@@ -123,20 +129,29 @@ test("purchase: same name = same model = same price (other colours), own price f
   ]);
   const idx = buildCostIndex(rows, titles);
   const c = unitCostFor(idx, "P2", "P2-17", "2026-10-15");
-  assert.equal((c as any).unitCostSek, 45);
+  assert.equal((c as any).unitCostSek, 50); // the model's latest purchase
   assert.equal((c as any).from, "model");
-  assert.equal((unitCostFor(idx, "P2", null, "2026-09-01") as any).unitCostSek, 40); // still by date
+  assert.equal((unitCostFor(idx, "P2", null, "2026-09-01") as any).unitCostSek, 50);
   assert.equal(unitCostFor(idx, "S", null, "2026-10-15").status, "missing"); // "H armband smal" is not "H armband"
-  assert.equal((unitCostFor(idx, "P", null, "2026-10-15") as any).from, "own");
-  // Any price of the model counts for its other colours, sizes included (the owner's rule).
-  assert.equal((unitCostFor(idx, "P2", null, "2026-12-01") as any).unitCostSek, 50);
+  assert.equal((unitCostFor(idx, "P", null, "2026-10-15") as any).from, "size");
+  assert.equal((unitCostFor(idx, "Q", "Q16", "2026-10-15") as any).from, "own");
 });
 
-test("purchase: a new price leaves older orders alone", () => {
-  const before = unitCostFor(index, "P", null, "2026-09-15");
-  const changed = buildCostIndex([...rows, { id: "5", productId: "P", variantId: null, unitCostSek: 99, validFrom: "2026-12-10", status: "verified", createdAt: "2026-12-10T10:00:00Z" }]);
-  assert.deepEqual(unitCostFor(changed, "P", null, "2026-09-15"), before);
+test("purchase: a price entered in admin applies from its date, older orders keep theirs", () => {
+  const changed = buildCostIndex([...rows, { id: "5", productId: "P", variantId: null, unitCostSek: 99, validFrom: "2026-12-10", status: "verified", source: "manual", createdAt: "2026-12-10T10:00:00Z" }]);
+  assert.equal((unitCostFor(changed, "P", null, "2026-09-15") as any).unitCostSek, 50);
   assert.equal((unitCostFor(changed, "P", null, "2026-12-10") as any).unitCostSek, 99);
+  // An entered price older than the latest purchase does not override it.
+  const old = buildCostIndex([...rows, { id: "6", productId: "P", variantId: null, unitCostSek: 10, validFrom: "2026-10-15", status: "verified", source: "manual", createdAt: "2026-12-10T10:00:00Z" }]);
+  assert.equal((unitCostFor(old, "P", null, "2026-12-01") as any).unitCostSek, 50);
+  // Only entered prices: by date, the first one before it starts.
+  const manual = buildCostIndex([
+    { id: "m1", productId: "M", variantId: null, unitCostSek: 12, validFrom: "2026-10-01", status: "verified", source: "manual", createdAt: "2026-12-10T00:00:00Z" },
+    { id: "m2", productId: "M", variantId: null, unitCostSek: 15, validFrom: "2026-11-01", status: "verified", source: "manual", createdAt: "2026-12-10T00:00:00Z" },
+  ]);
+  assert.equal((unitCostFor(manual, "M", null, "2026-09-01") as any).unitCostSek, 12);
+  assert.equal((unitCostFor(manual, "M", null, "2026-10-15") as any).unitCostSek, 12);
+  assert.equal((unitCostFor(manual, "M", null, "2026-11-15") as any).unitCostSek, 15);
 });
 
 /* ------------------------------------------------------------------ ads */
@@ -162,9 +177,9 @@ test("order: refund lowers revenue, purchase and freight stay; overrides win", (
   const o = order("r", "2026-11-15", [["Klöver armband", 2, "P"]], { totalPrice: 600, refunded: 600 });
   const p = orderProfit(o, index, 90.55, 25);
   assert.equal(p.revenue, 0);
-  assert.equal(p.purchase, 90); // 2 × 45
+  assert.equal(p.purchase, 100); // 2 × 50
   assert.equal(p.freight, 90.55);
-  near(p.profit, -90 - 90.55 - 25);
+  near(p.profit, -100 - 90.55 - 25);
 
   const ov = orderProfit({ ...o, override: { purchaseCostSek: 70, freightCostSek: 0, note: null } }, index, 90.55, 0);
   assert.equal(ov.purchase, 70);
@@ -183,7 +198,7 @@ test("order: a missing price is reported, not counted as 0 silently", () => {
     0,
   );
   assert.equal(p.purchaseMissingUnits, 1);
-  assert.equal(p.purchase, 45);
+  assert.equal(p.purchase, 50);
   assert.equal(p.lines[0].status, "missing");
 });
 
@@ -199,7 +214,7 @@ test("report: totals add up, ad cost counts every day, nothing twice", () => {
   assert.equal(t.orders, 3);
   assert.equal(t.revenue, 1800);
   assert.equal(t.refunded, 100);
-  assert.equal(t.purchase, 45 + 45 + 30); // P costs 45 from 1 Oct
+  assert.equal(t.purchase, 50 + 50 + 30); // P: latest purchase 50
   near(t.freight, (146 + 58 + 58) * 1.05 * 1.54);
   assert.equal(t.ads, 500 + 500 + 0 + 500); // 1, 2 (no orders), 3 (off), 4
   near(t.costs, t.purchase + t.freight + t.ads);

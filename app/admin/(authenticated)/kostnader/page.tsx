@@ -62,7 +62,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
       all<any>((a, b) => supabase.from("purchase_costs").select("id, product_id, variant_id, unit_cost_sek, valid_from, status, source, note, created_at").order("id").range(a, b)),
     ]);
     const byProduct = new Map<string, ProductCosts>();
-    for (const p of products) byProduct.set(p.id, { id: p.id, title: p.title, active: p.status === "active", variants: [], costs: [], modelPrice: null });
+    for (const p of products) byProduct.set(p.id, { id: p.id, title: p.title, active: p.status === "active", variants: [], costs: [], modelPrice: null, currentPrice: null });
     for (const v of variants) byProduct.get(v.product_id)?.variants.push({ id: v.id, title: v.title });
     for (const c of costs) {
       byProduct.get(c.product_id)?.costs.push({
@@ -76,15 +76,17 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
         createdAt: c.created_at,
       });
     }
-    // Products without a price of their own take the price of the same model (same name, other colour).
+    // The price orders get today (the latest purchase); products without a price of their own take the
+    // price of the same model (same name, other colour).
     const index = buildCostIndex(
-      costs.map((c: any) => ({ id: c.id, productId: c.product_id, variantId: c.variant_id, unitCostSek: Number(c.unit_cost_sek), validFrom: c.valid_from, status: c.status, createdAt: c.created_at })),
+      costs.map((c: any) => ({ id: c.id, productId: c.product_id, variantId: c.variant_id, unitCostSek: Number(c.unit_cost_sek), validFrom: c.valid_from, status: c.status, source: c.source, createdAt: c.created_at })),
       new Map(products.map((p: any) => [p.id, p.title]))
     );
     for (const p of byProduct.values()) {
-      if (p.costs.length) continue;
       const c = unitCostFor(index, p.id, null, today);
-      if (c.status !== "missing") p.modelPrice = c.unitCostSek;
+      if (c.status === "missing") continue;
+      if (p.costs.length) p.currentPrice = c.unitCostSek;
+      else p.modelPrice = c.unitCostSek;
     }
     const initialFilter = ["missing", "uncertain", "verified"].includes(String(sp.status)) ? (sp.status as "missing" | "uncertain" | "verified") : "all";
     content = <PurchaseCostsEditor products={[...byProduct.values()]} today={today} initialFilter={initialFilter} />;
