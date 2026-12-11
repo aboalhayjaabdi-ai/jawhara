@@ -14,7 +14,7 @@ and Shopify must not be able to trace the checkout back to the site.
 | Checkout pixel | **None** installed in store3. Meta gets the Purchase from the server (CAPI) only. |
 | Webhooks | **None** registered in store3: a webhook URL would point Shopify at the site. Orders come in through the existing pg_cron sweep every 5 minutes (`/api/cron/sync-orders`, which pulls from every configured store) plus the daily Vercel cron and the admin "Synka från Shopify" button. |
 | Admin API (orders, fulfilments, discounts, invoices) | Server-to-server calls from Vercel. Manual invoices are tagged `admin-invoice` (not `jawhara-admin`). |
-| Catalog in store3 | Minimal: handle, title, status, options, variants (price, compare-at price, SKU, taxable, inventory settings, weight). No descriptions, SEO, vendor, tags, product type, images or barcodes. Collections (for discount scoping) have titles only and are on no channel. |
+| Catalog in store3 | Minimal: handle, title, status, options, variants (price, compare-at price, SKU, taxable, inventory settings, weight). No descriptions, SEO, vendor, tags, product type, images or barcodes. Products have random 8-character handles (2026-12-11). Collections: only those a discount scopes to (the jewelry collections of "3 för 2"), with random 8-character titles and handles, on no channel; all others are deleted (`scrub-collections.ts`). The discount sync finds them by `collections.store3_shopify_collection_id`, not by handle. |
 
 ## Scripts (`scripts/store3-shopify/`, write only to store3)
 
@@ -34,6 +34,13 @@ SHOPIFY_ACTIVE_STORE=store3 npx tsx scripts/store3-shopify/sync-discounts.ts
 npx tsx scripts/store3-shopify/set-publications.ts --add="<Headless storefront name>" --remove="Online Store" --write
 # 7. Shipping to Sweden (needs store currency SEK)
 npx tsx scripts/store3-shopify/setup-sweden-shipping.ts --write
+```
+
+After the handle change, `import-catalog.ts` refuses to run (it matches by handle and would recreate
+everything under the site's handles). Collections clean-up (dry run without `--write`):
+
+```bash
+npx tsx scripts/store3-shopify/scrub-collections.ts --write
 ```
 
 Vercel production also needs `STORE3_SHOPIFY_STOREFRONT_PRIVATE_TOKEN` (Headless private token,
