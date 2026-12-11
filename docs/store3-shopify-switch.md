@@ -43,6 +43,10 @@ everything under the site's handles). Collections clean-up (dry run without `--w
 npx tsx scripts/store3-shopify/scrub-collections.ts --write
 ```
 
+The same clean-up (`lib/shopify/store3-collection-scrub.ts`) runs from the temporary admin page
+`/admin/settings/shopify-produktserier` (preview on load, applies on the button), which uses the server's
+store3 credentials. Remove that page once it has run.
+
 Vercel production also needs `STORE3_SHOPIFY_STOREFRONT_PRIVATE_TOKEN` (Headless private token,
 sensitive). With it set the public token is not used.
 
