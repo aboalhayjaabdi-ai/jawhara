@@ -56,3 +56,14 @@ Rollback: `SHOPIFY_ACTIVE_STORE=legacy` (the value before the switch), redeploy.
 
 Orders from the legacy store and the second store keep syncing, fulfilling and tracking in the store
 they were placed in, as long as their `SHOPIFY_*` / `NEW_SHOPIFY_*` variables stay set.
+
+## Product handles in store3 (2026-12-11)
+
+Every product in store3 got a random handle (e.g. `edojov50`) instead of the site's readable one;
+the full old/new list is in `docs/shopify-handles.csv`. Only the Shopify `handle` field changed:
+product and variant ids are the same, and the site (its URLs, `products.handle`, the Meta/Google
+feed, pixel/CAPI ids) was not touched. Nothing at runtime reads a store3 product handle (cart,
+checkout, order sync and discounts use ids; the gift line uses a fixed variant id), but the one-off
+scripts in `scripts/store3-shopify/` that match products by handle (`import-catalog.ts`,
+`verify-and-map.ts`) would no longer match: do not re-run them against store3 without changing
+that first. Read-only health check: `python3 scripts/monitoring/shopify-handle-check.py`.
