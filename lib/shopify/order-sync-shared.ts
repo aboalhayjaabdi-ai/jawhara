@@ -366,7 +366,7 @@ export async function upsertShopifyOrder(o: ShopifyOrderNode, store: StoreKey = 
     const withTracking = (upserted ?? []).filter((f) => f.tracking_number);
 
     // A shipment with tracking that was created in Shopify itself (not via Jawhara's admin, which
-    // schedules this when it sends the shipping email) still gets the review-request email 14 days
+    // schedules this when it sends the shipping email) still gets the review-request email 30 days
     // later. Only recent shipments, so a re-sync of an old order never schedules one; a no-op when
     // the order already has one (lib/reviews/schedule.ts).
     const RECENT_MS = 30 * 24 * 60 * 60 * 1000;

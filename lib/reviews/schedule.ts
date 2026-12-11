@@ -4,15 +4,15 @@ if (typeof window !== "undefined") {
   throw new Error("lib/reviews/schedule.ts must never be imported into client code");
 }
 
-const REVIEW_REQUEST_DELAY_DAYS = 14;
+const REVIEW_REQUEST_DELAY_DAYS = 30;
 // Excludes unpaid (pending/voided) and fully refunded orders, per the governing instruction --
 // partially_refunded still counts (the customer kept most of their order and shipped product).
 const ELIGIBLE_FINANCIAL_STATUSES = ["paid", "partially_refunded"];
 
 /**
  * Called when an order's shipping email with its tracking number has gone out
- * (lib/email/fulfillment-shipping-email.ts), i.e. 14 days after tracking was added. Inserts a
- * schedule row due 14 days out; the unique constraint on order_id makes this a no-op if the order is ever re-marked or
+ * (lib/email/fulfillment-shipping-email.ts), i.e. when tracking was added. Inserts a
+ * schedule row due 30 days out; the unique constraint on order_id makes this a no-op if the order is ever re-marked or
  * edited afterward, so the countdown can never restart. Never sends anything itself -- the cron
  * job (app/api/cron/review-requests/route.ts) is the only thing that ever emails a customer.
  */

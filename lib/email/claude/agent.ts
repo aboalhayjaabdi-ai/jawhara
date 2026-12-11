@@ -12,6 +12,7 @@ import { reasonLabel } from "@/lib/email/ai/rules";
 import { threadText } from "@/lib/email/ai/thread";
 import { decideGmail, GMAIL_SYSTEM_REASONS } from "./policy";
 import { agentInstructions } from "./instructions";
+import { pollShipments } from "@/lib/email/automations/tracking-poll";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/claude/agent.ts must never be imported into client code");
@@ -393,6 +394,7 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
   await supabaseService.from("claude_thread_claims").update({ conversation_id: conv.id }).eq("gmail_thread_id", threadId);
 
   const c = (await loadConv(conv.id))!;
+  if (c.identity_verified) await refreshOrderTracking(c.order_id);
   const [facts, history] = await Promise.all([gatherFacts(c), threadText(c.id, 16)]);
   const replyTo = latest.reply_to ? parseAddress(latest.reply_to) : null;
   return {
@@ -682,6 +684,12 @@ export async function startApprovedSend(runIdRaw: unknown, draftIdRaw: unknown) 
 
 // ------------------------------------------------------------------ lookups
 
+/** Fresh carrier data for the order before Claude answers (checked within the last 30 minutes). */
+async function refreshOrderTracking(orderId: string | null) {
+  if (!orderId) return;
+  await pollShipments({ orderId, maxAgeMinutes: 30, limit: 5, budgetMs: 12_000 }).catch((e) => console.error("refreshOrderTracking failed", e));
+}
+
 export async function orderDetails(runIdRaw: unknown, threadIdRaw: unknown, orderNumberRaw: unknown) {
   const run = await touchRun(runIdRaw);
   const claim = await heldClaim(run.id, gmailId(threadIdRaw));
@@ -692,6 +700,7 @@ export async function orderDetails(runIdRaw: unknown, threadIdRaw: unknown, orde
   if (n.length < 3) return { found: false, reason: "Ogiltigt ordernummer" };
   const { data: o } = await supabaseService.from("orders").select("id, email").in("order_number", [n, `#${n}`]).is("hidden_at", null).limit(1).maybeSingle();
   if (!o || normalizeEmail(o.email ?? "") !== normalizeEmail(conv.customer_email)) return { found: false, reason: "Ingen order med det numret är registrerad på kundens e-postadress." };
+  await refreshOrderTracking(o.id);
   const ctx = await loadOrderContext(o.id);
   if (!ctx) return { found: false, reason: "Ordern kunde inte läsas" };
   return { found: true, order: displayOrderNumber(ctx.orderNumber), details: describeOrder(ctx).lines.join("\n") };

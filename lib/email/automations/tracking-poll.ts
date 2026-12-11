@@ -42,19 +42,24 @@ async function enqueueIfEnabled(key: string, idempotencyKey: string, orderId: st
  * status changes into delivery e-mails. The first observation of a shipment only records its state
  * -- never an e-mail -- so switching this on never e-mails customers about old parcels.
  */
-export async function pollShipments(opts: { limit?: number; budgetMs?: number } = {}): Promise<TrackingPollRun> {
+/**
+ * Fetches fresh carrier data (17TRACK) for shipments not checked recently and fires the delivery
+ * automations on status changes. orderId limits it to one order (used right before Claude answers a
+ * customer); maxAgeMinutes overrides the "check every N hours" setting.
+ */
+export async function pollShipments(opts: { limit?: number; budgetMs?: number; orderId?: string; maxAgeMinutes?: number } = {}): Promise<TrackingPollRun> {
   const run: TrackingPollRun = { checked: 0, changed: 0, enqueued: 0, alerts: 0, errors: 0 };
   if (!process.env.SEVENTEENTRACK_API_KEY) return run;
   const settings = await getEmailSettings();
   const d = settings.delivery;
   const started = Date.now();
   const sinceShipped = new Date(Date.now() - d.pollMaxDays * DAY).toISOString();
-  const staleBefore = Date.now() - d.pollIntervalHours * 3_600_000;
+  const staleBefore = Date.now() - (opts.maxAgeMinutes != null ? opts.maxAgeMinutes * 60_000 : d.pollIntervalHours * 3_600_000);
   // The stalled threshold is the "Spårningen står still" automation's own delay when set there.
   const stalledState = await getAutomationState("tracking_stalled");
   const stalledDays = stalledState?.delayMinutes ? stalledState.delayMinutes / 1440 : d.stalledTrackingDays;
 
-  const { data } = await supabaseService
+  let query = supabaseService
     .from("fulfillments")
     .select("id, order_id, tracking_number, tracking_company, created_at, shipped_at, delivered_at, status, orders!inner(id, order_number, email, cancelled_at, is_test_order), tracking_cache(tracking_api_registered_at), shipment_tracking_state(*)")
     .not("tracking_number", "is", null)
@@ -63,6 +68,8 @@ export async function pollShipments(opts: { limit?: number; budgetMs?: number } 
     .is("orders.cancelled_at", null)
     .order("created_at", { ascending: false })
     .limit(400);
+  if (opts.orderId) query = query.eq("order_id", opts.orderId);
+  const { data } = await query;
 
   const candidates = ((data ?? []) as any[])
     .filter((f) => (f.status ?? "").toLowerCase() !== "cancelled" && !f.orders?.is_test_order)

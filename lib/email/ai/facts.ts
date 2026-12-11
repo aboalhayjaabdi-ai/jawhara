@@ -51,6 +51,10 @@ function financialText(ctx: OrderContext): string {
   return fs || "okänd";
 }
 
+function formatDateTime(isoStr: string): string {
+  return new Date(isoStr).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+}
+
 export function describeOrder(ctx: OrderContext): { lines: string[]; refs: string[] } {
   const lines: string[] = [];
   const refs = [displayOrderNumber(ctx.orderNumber), ctx.orderNumber, ctx.trackingPageUrl];
@@ -78,6 +82,7 @@ export function describeOrder(ctx: OrderContext): { lines: string[]; refs: strin
     const st = s.deliveredAt ? `levererat ${formatDate(s.deliveredAt)}` : carrierStatusText(s.carrierStatus);
     if (st) bits.push(`status: ${st}`);
     if (s.lastEventText) bits.push(`senaste händelse${s.lastEventAt ? ` ${formatDate(s.lastEventAt)}` : ""}: ${s.lastEventText}`);
+    if (s.trackingNumber && !s.deliveredAt) bits.push(s.trackingCheckedAt ? `spårningen hämtad från transportören ${formatDateTime(s.trackingCheckedAt)}` : "spårningen har inte kunnat hämtas från transportören ännu");
     if (what) bits.push(`innehåll: ${what}`);
     lines.push(`- ${bits.join("; ")}.`);
   });
