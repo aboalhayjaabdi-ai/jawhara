@@ -1,6 +1,7 @@
 import { supabaseService } from "@/lib/supabase/service-client";
 import { buildEmailLineItems } from "@/lib/email/build-line-items";
 import { buildTrackingLinkUrl } from "@/lib/tracking/token";
+import { swedishTrackingText } from "@/lib/tracking/swedish-text";
 import { siteUrl, type EmailItem, type AddressLike } from "./design";
 import { firstNameOf, formatDate, formatSek } from "./format";
 import type { TemplateVars } from "./variables";
@@ -132,7 +133,7 @@ export async function loadOrderContext(orderId: string): Promise<OrderContext | 
           })
           .filter(Boolean) as EmailItem[],
         carrierStatus: st?.status ?? null,
-        lastEventText: st?.last_event_text ?? null,
+        lastEventText: swedishTrackingText(st?.last_event_text, st?.status),
         lastEventAt: st?.last_event_at ?? null,
         trackingCheckedAt: st?.last_checked_at ?? null,
       };

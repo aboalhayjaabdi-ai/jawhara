@@ -5,15 +5,19 @@ import { checkEmailDns } from "@/lib/email/admin/dns";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { siteUrl } from "@/lib/email/system/design";
 import { mcpSecret } from "@/lib/email/claude/secret";
+import { DeliveryTimes } from "@/components/admin/email/delivery-times";
 
 export const metadata = { title: "E-postinställningar" };
 
 export default async function EmailSettingsPage() {
-  const [settings, { data: suppressions }, { data: kb }, dns] = await Promise.all([
+  const [settings, { data: suppressions }, { data: kb }, dns, { data: deliveryRules }, { data: collections }, { data: products }] = await Promise.all([
     getEmailSettings({ fresh: true }),
     supabaseService.from("email_suppressions").select("email, scope, reason, source, created_at").order("created_at", { ascending: false }).limit(100),
     supabaseService.from("knowledge_base_entries").select("id, kind, title, content, active, position").order("position").order("title"),
     checkEmailDns("jawhara.se", process.env.INBOUND_EMAIL_DOMAIN ?? null),
+    supabaseService.from("delivery_time_rules").select("id, scope, collection_id, product_id, handling_min, handling_max, transit_min, transit_max, note").order("position"),
+    supabaseService.from("collections").select("id, title").order("title"),
+    supabaseService.from("products").select("id, title").eq("status", "active").order("title").limit(1000),
   ]);
   const webhookUrl = `${siteUrl()}/api/webhooks/resend`;
   const env = {
@@ -50,6 +54,12 @@ export default async function EmailSettingsPage() {
         <Card title="Kunskapsbas och kundserviceregler för Claude">
           <KnowledgeBase entries={(kb ?? []) as any} />
         </Card>
+
+        <section id="leveranstider">
+          <Card title="Leveranstider per produkt">
+            <DeliveryTimes rules={(deliveryRules ?? []) as any} collections={(collections ?? []) as any} products={(products ?? []) as any} />
+          </Card>
+        </section>
 
         <Card title="Leverans och spårning">
           <DeliveryForm value={settings.delivery} />

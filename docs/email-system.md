@@ -91,9 +91,21 @@ Kvar:
 2. **Lint:** ESLint är inte konfigurerat (`next lint` frågar interaktivt). Lägg inte till någon
    konfiguration utan att fråga ägaren.
 3. **Claude-kundservicen:** följ [claude-kundservice.md](claude-kundservice.md). Ta bort den gamla API-koden först när testet där är godkänt.
-4. **Driftsättning, efter godkännande:** skapa pg_cron-jobbet `email-worker-5min`, som anropar
-   `https://www.jawhara.se/api/cron/email-worker` var 5:e minut med vault-hemligheten
-   `shopify_cron_secret` (samma mönster som de befintliga cron-jobben).
+4. ~~Driftsättning~~ Klart 2026-12-11: `/api/cron/email-worker` körs var 5:e minut via `vercel.json` (inte pg_cron).
+
+Klart (2026-12-11):
+- **Ingen kinesiska i mejl:** transportörens spårningstexter översätts till svenska i
+  `lib/tracking/swedish-text.ts` (handskrivna fraser, aldrig maskinöversättning; okänd text blir
+  statusens svenska etikett, orter i Kina visas aldrig). Pollern sparar svensk text, äldre rader
+  översätts när de läses. `deliverEmail` tar bort kvarvarande kinesiska tecken ur alla automatiska
+  mejl och loggar det, och Claudes svar skickas tillbaka för omskrivning om de innehåller kinesiska.
+- **Leveranstider per produkt:** tabellen `delivery_time_rules` (migration 0074), redigeras under
+  E-post → Inställningar → Leveranstider per produkt. Produktens egen tid gäller före kollektionens,
+  kollektionens före standard. Hanteringstid + leveranstid i arbetsdagar. Claude får tiden och
+  beräknat leveransdatum per artikel i fakta och i `product_info` (`lib/email/system/delivery-times.ts`).
+- **Färsk spårning:** Claude hämtar spårningen från 17TRACK för orderns paket innan den svarar, om
+  senaste kontrollen är äldre än 30 minuter.
+- **Recensionsförfrågan** skickas 30 dagar efter skickad order (`lib/reviews/schedule.ts`).
 
 ## Vad ägaren behöver göra (nycklar, DNS, inställningar)
 

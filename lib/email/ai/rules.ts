@@ -8,6 +8,7 @@ export const SYSTEM_REASONS = {
   ai_flagged: "AI:n bedömer att en människa bör titta på ärendet",
   unverified_fact: "Svaret nämner uppgifter som inte finns i underlaget",
   unverified_link: "Svaret innehåller en länk som inte är verifierad",
+  chinese_text: "Svaret innehåller kinesisk text",
   attachments: "Kunden har skickat bilagor som AI:n inte har läst",
   mode_manual: "Manuellt läge för den här ärendetypen",
   empty_reply: "Svaret är tomt",

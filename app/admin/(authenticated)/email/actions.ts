@@ -639,3 +639,59 @@ export async function markNotificationsRead(ids?: string[]): Promise<ActionResul
     return fail(e);
   }
 }
+
+// ------------------------------------------------------------------ delivery times
+
+export async function saveDeliveryRule(input: {
+  id?: string | null;
+  scope: "default" | "collection" | "product";
+  targetId?: string | null;
+  handlingMin: number;
+  handlingMax: number;
+  transitMin: number;
+  transitMax: number;
+  note?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const admin = await requireFullAdminSession();
+    const n = (v: unknown) => Math.round(Number(v));
+    const [hMin, hMax, tMin, tMax] = [n(input.handlingMin), n(input.handlingMax), n(input.transitMin), n(input.transitMax)];
+    if ([hMin, hMax, tMin, tMax].some((v) => !Number.isFinite(v) || v < 0 || v > 120)) return { ok: false, error: "Dagarna måste vara heltal mellan 0 och 120" };
+    if (hMax < hMin || tMax < tMin) return { ok: false, error: "Högsta antal dagar kan inte vara lägre än lägsta" };
+    if (!["default", "collection", "product"].includes(input.scope)) return { ok: false, error: "Ogiltig typ" };
+    if (input.scope !== "default" && !input.targetId) return { ok: false, error: input.scope === "collection" ? "Välj en kollektion" : "Välj en produkt" };
+    const row = {
+      scope: input.scope,
+      collection_id: input.scope === "collection" ? input.targetId : null,
+      product_id: input.scope === "product" ? input.targetId : null,
+      handling_min: hMin,
+      handling_max: hMax,
+      transit_min: tMin,
+      transit_max: tMax,
+      note: (input.note ?? "").trim().slice(0, 300) || null,
+      updated_at: new Date().toISOString(),
+      updated_by: admin.adminId,
+    };
+    const { error } = input.id ? await supabaseService.from("delivery_time_rules").update(row).eq("id", input.id) : await supabaseService.from("delivery_time_rules").insert(row);
+    if (error) return { ok: false, error: error.code === "23505" ? "Det finns redan en leveranstid för den här kollektionen eller produkten" : error.message };
+    await logAdminAction(admin.adminId, "email.delivery_time_saved", "delivery_time_rule", input.id ?? "new", { scope: row.scope, hMin, hMax, tMin, tMax });
+    revalidatePath("/admin/email/installningar");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteDeliveryRule(id: string): Promise<ActionResult> {
+  try {
+    const admin = await requireFullAdminSession();
+    const { data } = await supabaseService.from("delivery_time_rules").select("scope").eq("id", id).maybeSingle();
+    if (data?.scope === "default") return { ok: false, error: "Standardleveranstiden kan inte tas bort, bara ändras" };
+    await supabaseService.from("delivery_time_rules").delete().eq("id", id);
+    await logAdminAction(admin.adminId, "email.delivery_time_deleted", "delivery_time_rule", id, {});
+    revalidatePath("/admin/email/installningar");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}

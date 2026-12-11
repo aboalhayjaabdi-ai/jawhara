@@ -13,6 +13,7 @@ import { threadText } from "@/lib/email/ai/thread";
 import { decideGmail, GMAIL_SYSTEM_REASONS } from "./policy";
 import { agentInstructions } from "./instructions";
 import { pollShipments } from "@/lib/email/automations/tracking-poll";
+import { deliveryTimeLines, deliveryTimesFor, describeDeliveryTime } from "@/lib/email/system/delivery-times";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/claude/agent.ts must never be imported into client code");
@@ -509,7 +510,7 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
   const label = (r: string) => (GMAIL_SYSTEM_REASONS as Record<string, string>)[r] ?? reasonLabel(r);
 
   if (decision.action === "revise") {
-    return { action: "revise", attempt_next: attempt + 1, reasons: decision.reasons.map(label), hint: "Ta bort eller rätta det som inte finns i fakta (länkar, ordernummer, spårningsnummer) och skicka in igen." };
+    return { action: "revise", attempt_next: attempt + 1, reasons: decision.reasons.map(label), hint: "Ta bort eller rätta det som inte finns i fakta (länkar, ordernummer, spårningsnummer), skriv allt på svenska utan kinesiska tecken och skicka in igen." };
   }
   if (decision.action === "skip") {
     await releaseClaim(threadId, run.id);
@@ -703,7 +704,8 @@ export async function orderDetails(runIdRaw: unknown, threadIdRaw: unknown, orde
   await refreshOrderTracking(o.id);
   const ctx = await loadOrderContext(o.id);
   if (!ctx) return { found: false, reason: "Ordern kunde inte läsas" };
-  return { found: true, order: displayOrderNumber(ctx.orderNumber), details: describeOrder(ctx).lines.join("\n") };
+  const dt = await deliveryTimeLines(ctx).catch(() => [] as string[]);
+  return { found: true, order: displayOrderNumber(ctx.orderNumber), details: [...describeOrder(ctx).lines, ...(dt.length ? ["", ...dt] : [])].join("\n") };
 }
 
 export async function productInfo(runIdRaw: unknown, queryRaw: unknown) {
@@ -712,6 +714,7 @@ export async function productInfo(runIdRaw: unknown, queryRaw: unknown) {
   if (q.length < 2) return { products: [] };
   const { data: products } = await supabaseService.from("products").select("id, title, handle, product_type, description_html").eq("status", "active").ilike("title", `%${q}%`).limit(5);
   const ids = (products ?? []).map((p: any) => p.id);
+  const times = ids.length ? await deliveryTimesFor(ids).catch(() => new Map()) : new Map();
   const { data: variants } = ids.length
     ? await supabaseService.from("product_variants").select("product_id, title, option1, option2, option3, price, compare_at_price, inventory_quantity, inventory_policy, inventory_tracked").in("product_id", ids)
     : { data: [] as any[] };
@@ -721,6 +724,7 @@ export async function productInfo(runIdRaw: unknown, queryRaw: unknown) {
       type: p.product_type ?? null,
       url: `${siteUrl()}/products/${p.handle}`,
       description: htmlToText(p.description_html ?? "").replace(/\n{3,}/g, "\n\n").slice(0, 1500),
+      delivery_time: times.get(p.id) ? describeDeliveryTime(times.get(p.id)) : null,
       variants: (variants ?? [])
         .filter((v: any) => v.product_id === p.id)
         .slice(0, 20)

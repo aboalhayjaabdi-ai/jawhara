@@ -3,6 +3,7 @@ import { loadOrderContext, displayOrderNumber, isPaid, type OrderContext } from 
 import { CASE_STATUSES } from "@/lib/email/cases";
 import { formatDate, formatSek, htmlToText, stockholmDateKey } from "@/lib/email/system/format";
 import { siteUrl } from "@/lib/email/system/design";
+import { deliveryTimeLines } from "@/lib/email/system/delivery-times";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/ai/facts.ts must never be imported into client code");
@@ -116,6 +117,8 @@ export async function gatherFacts(conv: { id: string; order_id: string | null; i
       const d = describeOrder(ctx);
       lines.push(...d.lines);
       refs.push(...d.refs);
+      const dt = await deliveryTimeLines(ctx).catch(() => [] as string[]);
+      if (dt.length) lines.push("", ...dt);
     } else orderId = null;
   }
 

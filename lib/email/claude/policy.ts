@@ -22,6 +22,7 @@ export const GMAIL_SYSTEM_REASONS = {
   auto_limit: "Max antal automatiska svar i tråden är nått",
   unverified_fact: "Svaret nämner uppgifter som inte finns i underlaget",
   unverified_link: "Svaret innehåller en länk som inte är verifierad",
+  chinese_text: "Svaret innehåller kinesisk text",
   empty_reply: "Svaret är tomt",
 } as const;
 
@@ -42,7 +43,7 @@ export type GmailDecisionInput = {
   identityVerified: boolean;
   firstContact: boolean;
   autoRepliesInThread: number;
-  guardReasons: Array<"unverified_fact" | "unverified_link">;
+  guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text">;
   replyLength: number;
   /** 1 for the first proposal, 2 after one revision, ... */
   attempt: number;

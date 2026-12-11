@@ -7,6 +7,7 @@ import { getEmailSettings } from "@/lib/email/system/settings";
 import { notify } from "@/lib/email/system/notifications";
 import { displayOrderNumber } from "@/lib/email/system/order-context";
 import { normalizeSearch } from "@/lib/email/system/format";
+import { swedishEventText, swedishLocation } from "@/lib/tracking/swedish-text";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/automations/tracking-poll.ts must never be imported into client code");
@@ -100,7 +101,8 @@ export async function pollShipments(opts: { limit?: number; budgetMs?: number; o
         status,
         sub_status: latest?.status ?? null,
         last_event_at: latest?.timestamp ?? st?.last_event_at ?? null,
-        last_event_text: latest ? [latest.description, latest.location].filter(Boolean).join(", ").slice(0, 300) : st?.last_event_text ?? null,
+        // Stored in Swedish: carriers in China write Chinese, and it ends up in customer e-mails.
+        last_event_text: latest ? swedishEventText(latest.description, latest.location, status).slice(0, 300) : st?.last_event_text ?? null,
         last_checked_at: now,
         updated_at: now,
       };
@@ -108,7 +110,7 @@ export async function pollShipments(opts: { limit?: number; budgetMs?: number; o
       if (status === "Delivered" && !st?.delivered_at) patch.delivered_at = latest?.timestamp ?? now;
       if (status === "AvailableForPickup" && !st?.pickup_ready_at) {
         patch.pickup_ready_at = latest?.timestamp ?? now;
-        patch.pickup_location = latest?.location ?? null;
+        patch.pickup_location = swedishLocation(latest?.location);
       }
       await supabaseService.from("shipment_tracking_state").upsert(patch, { onConflict: "fulfillment_id" });
 

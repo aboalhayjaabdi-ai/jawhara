@@ -4,6 +4,7 @@ import { shipmentSteps } from "@/lib/email/system/catalog";
 import { formatDate } from "@/lib/email/system/format";
 import type { AutomationHandler, JobRow, PrepareResult } from "@/lib/email/system/types";
 import { orderForJob } from "./order";
+import { swedishLocation, swedishTrackingText } from "@/lib/tracking/swedish-text";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/automations/delivery.ts must never be imported into client code");
@@ -18,6 +19,11 @@ async function loadShipment(job: JobRow): Promise<Loaded | { skip: string }> {
   const shipment = ctx.shipments.find((s) => s.id === fulfillmentId);
   if (!shipment) return { skip: "Försändelsen finns inte längre" };
   const { data: state } = await supabaseService.from("shipment_tracking_state").select("*").eq("fulfillment_id", shipment.id).maybeSingle();
+  // Carrier texts in Swedish only (older rows may hold Chinese or English).
+  if (state) {
+    state.last_event_text = swedishTrackingText(state.last_event_text, state.status);
+    state.pickup_location = swedishLocation(state.pickup_location);
+  }
   return { ctx, shipment, state: state ?? null };
 }
 
