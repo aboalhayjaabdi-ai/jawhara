@@ -9,6 +9,20 @@ if (typeof window !== "undefined") {
 const MAX_ATTEMPTS = 5;
 const BATCH_SIZE = 100;
 const ELIGIBLE_FINANCIAL_STATUSES = ["paid", "partially_refunded"];
+/** Never before the order is delivered: checked again daily, given up this long after the order. */
+const GIVE_UP_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+/** Every shipment of the order delivered according to the carrier (or marked delivered). */
+async function orderDelivered(orderId: string): Promise<boolean> {
+  const { data } = await supabaseService
+    .from("fulfillments")
+    .select("status, delivered_at, shipment_tracking_state(status), tracking_cache(raw_status)")
+    .eq("order_id", orderId);
+  const ships = ((data ?? []) as any[]).filter((f) => (f.status ?? "").toUpperCase() !== "CANCELLED");
+  const one = (x: any) => (Array.isArray(x) ? x[0] : x);
+  return ships.length > 0 && ships.every((f) => f.delivered_at || one(f.shipment_tracking_state)?.status === "Delivered" || one(f.tracking_cache)?.raw_status?.status === "Delivered");
+}
 
 export type ReviewRequestRun = { enabled: boolean; due: number; sent: number; skipped: number; failed: number; orders: string[] };
 
@@ -63,7 +77,7 @@ export async function sendDueReviewRequests(options: { now?: Date; testRecipient
     try {
       const { data: order } = await supabaseService
         .from("orders")
-        .select("order_number, email, financial_status, cancelled_at, is_test_order")
+        .select("order_number, email, financial_status, cancelled_at, is_test_order, created_at, fulfillment_status")
         .eq("id", row.order_id)
         .maybeSingle();
 
@@ -76,6 +90,14 @@ export async function sendDueReviewRequests(options: { now?: Date; testRecipient
         !ELIGIBLE_FINANCIAL_STATUSES.includes((order.financial_status ?? "").toLowerCase())
       ) {
         await setStatus(row.id, { status: "skipped" });
+        run.skipped += 1;
+        continue;
+      }
+
+      // 30 days after the purchase, but never before the whole order has been delivered.
+      if ((order.fulfillment_status ?? "").toLowerCase() !== "fulfilled" || !(await orderDelivered(row.order_id))) {
+        const tooOld = now.getTime() - new Date(order.created_at).getTime() > GIVE_UP_DAYS * DAY_MS;
+        await setStatus(row.id, tooOld ? { status: "skipped", last_error: "Leveransen bekräftades aldrig i spårningen" } : { status: "scheduled", send_after: new Date(now.getTime() + DAY_MS).toISOString() });
         run.skipped += 1;
         continue;
       }
