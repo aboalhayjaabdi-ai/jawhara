@@ -154,7 +154,14 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
     ];
     return (
       <div className="adm-page-wide">
-        <PageHeader title={t(locale, "orders.title")} />
+        <PageHeader
+          title={t(locale, "orders.title")}
+          actions={
+            <Link href="/admin/orders/sparning" prefetch={false} className="adm-btn-primary">
+              {t(locale, "tracking.nav")}
+            </Link>
+          }
+        />
         <div className="adm-card overflow-hidden">
           <Tabs tabs={staffTabs} sp={sp} />
           <OrdersFilterBar mode="fulfillment" locale={locale} />
@@ -171,6 +178,9 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         title="Ordrar"
         actions={
           <>
+            <Link href="/admin/orders/sparning" prefetch={false} className="adm-btn">
+              Spårningsnummer
+            </Link>
             <SyncShopifyButton />
             <OrdersExportPanel matchingCount={total} />
             <Link href="/admin/orders/new" className="adm-btn-primary">

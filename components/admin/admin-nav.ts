@@ -39,7 +39,10 @@ const FULL_NAV: AdminNavGroup[] = [
         label: "Ordrar",
         icon: IconOrders,
         badgeKey: "ordersToFulfill",
-        children: [{ href: "/admin/forseningar", label: "Förseningar" }],
+        children: [
+          { href: "/admin/orders/sparning", label: "Spårningsnummer" },
+          { href: "/admin/forseningar", label: "Förseningar" },
+        ],
         match: ["/admin/print"],
       },
       {
@@ -113,7 +116,13 @@ export function getAdminNav(role: AdminRole, locale: AdminLocale): { groups: Adm
     groups: [
       {
         items: [
-          { href: "/admin/orders", label: t(locale, "nav.orders"), icon: IconOrders, badgeKey: "ordersToFulfill" },
+          {
+            href: "/admin/orders",
+            label: t(locale, "nav.orders"),
+            icon: IconOrders,
+            badgeKey: "ordersToFulfill",
+            children: [{ href: "/admin/orders/sparning", label: t(locale, "tracking.nav") }],
+          },
           { href: "/admin/products", label: t(locale, "nav.products"), icon: IconProduct },
         ],
       },

@@ -78,7 +78,7 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
     supabase
       .from("fulfillments")
       .select(
-        "id, status, tracking_number, tracking_url, tracking_company, created_at, shopify_id, shopify_fulfillment_id, shopify_sync_error, tracking_cache(tracking_api_registered_at)"
+        "id, status, tracking_number, tracking_url, tracking_company, created_at, shopify_id, shopify_fulfillment_id, shopify_sync_error, tracking_cache(tracking_api_registered_at), fulfillment_items(order_item_id)"
       )
       .eq("order_id", order.id),
     supabase.from("refunds").select("id, amount, reason, created_at, kind").eq("order_id", order.id),
@@ -172,6 +172,10 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
     const unit = item.discounted_unit_price ?? item.unit_price;
     const discounted = item.discounted_unit_price != null && Number(item.discounted_unit_price) < Number(item.unit_price);
     const fulfilledAll = item.fulfilled_quantity >= item.quantity;
+    // The shipments (not cancelled) this product is in: its tracking number is shown right under it.
+    const itemShipments = (fulfillments ?? []).filter(
+      (f) => f.status !== "CANCELLED" && ((f.fulfillment_items as { order_item_id: string }[] | null) ?? []).some((fi) => fi.order_item_id === item.id)
+    );
     return (
       <li className="flex gap-3 px-4 py-3 md:px-5">
         <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 sm:h-16 sm:w-16">
@@ -217,6 +221,29 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
             )}
             {showPrice && item.refunded_quantity > 0 && <span className="adm-badge">{item.refunded_quantity} återbetald</span>}
           </div>
+          {itemShipments.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {itemShipments.map((f) =>
+                f.tracking_number ? (
+                  <span key={f.id} className="inline-flex items-center gap-1.5 rounded-md border border-[#b4e5c8] bg-[#e8f7ee] px-2 py-0.5">
+                    <span className="text-[11px] font-medium uppercase tracking-wide text-[#0c5132]">{t(locale, "order.trackingNumber")}</span>
+                    {f.tracking_url ? (
+                      <a href={f.tracking_url} target="_blank" rel="noreferrer" className="font-mono text-[13px] font-semibold text-[#0c5132] hover:underline">
+                        {f.tracking_number}
+                      </a>
+                    ) : (
+                      <span className="select-all font-mono text-[13px] font-semibold text-[#0c5132]">{f.tracking_number}</span>
+                    )}
+                    {f.tracking_company && <span className="text-[11px] text-[#0c5132]/80">{f.tracking_company}</span>}
+                  </span>
+                ) : (
+                  <span key={f.id} className="adm-badge adm-badge-warning">
+                    {t(locale, "tracking.shippedNoNumber")}
+                  </span>
+                )
+              )}
+            </div>
+          )}
         </div>
       </li>
     );

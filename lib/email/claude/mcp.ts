@@ -172,7 +172,17 @@ export type ToolHandler = (args: Record<string, any>) => Promise<unknown>;
 export type JsonRpcRequest = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };
 export type JsonRpcResponse = { jsonrpc: "2.0"; id: string | number | null; result?: unknown; error?: { code: number; message: string } };
 
-export async function handleRpcMessage(msg: JsonRpcRequest, handlers: Record<string, ToolHandler>, isExpected: (e: unknown) => boolean): Promise<JsonRpcResponse | null> {
+/** What a connector built on this server exposes. The customer-service connector is the default;
+ * the owner's freight connector (/api/mcp/frakt) passes its own. */
+export type McpServerDef = { tools: ToolDef[]; info: typeof SERVER_INFO; instructions: string; internalErrorText?: string };
+const CUSTOMER_SERVICE: McpServerDef = { tools: TOOLS, info: SERVER_INFO, instructions: SERVER_INSTRUCTIONS };
+
+export async function handleRpcMessage(
+  msg: JsonRpcRequest,
+  handlers: Record<string, ToolHandler>,
+  isExpected: (e: unknown) => boolean,
+  server: McpServerDef = CUSTOMER_SERVICE
+): Promise<JsonRpcResponse | null> {
   const id = msg && (typeof msg.id === "string" || typeof msg.id === "number") ? msg.id : null;
   const isNotification = !msg || msg.id === undefined || msg.id === null;
   if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return isNotification ? null : { jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid Request" } };
@@ -182,12 +192,12 @@ export async function handleRpcMessage(msg: JsonRpcRequest, handlers: Record<str
     case "initialize": {
       const requested = String(msg.params?.protocolVersion ?? "");
       const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : SUPPORTED_PROTOCOL_VERSIONS[1];
-      return { jsonrpc: "2.0", id, result: { protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: SERVER_INSTRUCTIONS } };
+      return { jsonrpc: "2.0", id, result: { protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: server.info, instructions: server.instructions } };
     }
     case "ping":
       return { jsonrpc: "2.0", id, result: {} };
     case "tools/list":
-      return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
+      return { jsonrpc: "2.0", id, result: { tools: server.tools } };
     case "tools/call": {
       const name = String(msg.params?.name ?? "");
       const handler = handlers[name];
@@ -197,7 +207,7 @@ export async function handleRpcMessage(msg: JsonRpcRequest, handlers: Record<str
         const result = await handler(args);
         return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] } };
       } catch (e) {
-        const message = isExpected(e) ? (e as Error).message : "Internt fel i Jawhara-kopplingen. Rapportera med report_problem och fortsätt med nästa tråd.";
+        const message = isExpected(e) ? (e as Error).message : server.internalErrorText ?? "Internt fel i Jawhara-kopplingen. Rapportera med report_problem och fortsätt med nästa tråd.";
         if (!isExpected(e)) console.error(`mcp tool ${name} failed`, e);
         return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: message }], isError: true } };
       }

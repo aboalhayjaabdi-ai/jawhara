@@ -3,10 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
-import { updateShopifyFulfillmentTracking, cancelShopifyFulfillment } from "@/lib/shopify/fulfillment-sync";
-import { registerFulfillmentsForTracking } from "@/lib/tracking/lookup";
-import { detectCarrierFromTrackingNumber } from "@/lib/tracking/detect-carrier";
-import { sendShippingEmailForFulfillment } from "@/lib/email/fulfillment-shipping-email";
+import { cancelShopifyFulfillment } from "@/lib/shopify/fulfillment-sync";
+import { updateFulfillmentTracking } from "@/lib/fulfillment/update-tracking";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -24,38 +22,10 @@ export async function editFulfillmentTracking(
   input: { trackingNumber: string; trackingUrl?: string }
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
+  const result = await updateFulfillmentTracking(fulfillmentId, orderId, input);
+  if (!result.ok) return result;
 
-  const { data: fulfillment } = await supabaseService
-    .from("fulfillments")
-    .select("id, order_id, shopify_fulfillment_id, status, tracking_number, notification_sent_at")
-    .eq("id", fulfillmentId)
-    .maybeSingle();
-  if (!fulfillment || fulfillment.order_id !== orderId) return { ok: false, error: "Leveransen hittades inte." };
-  if (fulfillment.status === "CANCELLED") return { ok: false, error: "En avbruten leverans kan inte redigeras." };
-  // Adding the first tracking number to a shipment sends the shipping email (with that number);
-  // correcting a number the customer already got does not send a second one.
-  const addingFirstTracking = !fulfillment.tracking_number && !!input.trackingNumber.trim();
-
-  const trackingCompany = detectCarrierFromTrackingNumber(input.trackingNumber);
-
-  if (fulfillment.shopify_fulfillment_id) {
-    const result = await updateShopifyFulfillmentTracking({
-      shopifyFulfillmentId: fulfillment.shopify_fulfillment_id,
-      trackingNumber: input.trackingNumber,
-      trackingCompany,
-      trackingUrl: input.trackingUrl || null,
-    });
-    if (!result.ok) return { ok: false, error: `Shopify nekade ändringen: ${result.error}` };
-  }
-
-  await supabaseService
-    .from("fulfillments")
-    .update({ tracking_number: input.trackingNumber, tracking_company: trackingCompany, tracking_url: input.trackingUrl || null })
-    .eq("id", fulfillmentId);
-  await registerFulfillmentsForTracking([{ id: fulfillmentId, trackingNumber: input.trackingNumber, trackingCompany }]);
-  const notified = addingFirstTracking ? await sendShippingEmailForFulfillment(fulfillmentId) : false;
-
-  await logAdminAction(admin.adminId, "orders.edit_fulfillment_tracking", "order", orderId, { fulfillmentId, trackingNumber: input.trackingNumber, notified });
+  await logAdminAction(admin.adminId, "orders.edit_fulfillment_tracking", "order", orderId, { fulfillmentId, trackingNumber: input.trackingNumber, notified: result.notified });
   revalidatePath(`/admin/orders/${orderId}`);
   return { ok: true };
 }

@@ -51,7 +51,12 @@ function shipmentView(f: any, orderNumber: string) {
  * Shopify is called. If Shopify accepted it but a later step failed, the answer is 202 accepted and
  * the rest is finished automatically (a retry of this call finishes it at once).
  */
-export async function createShipment(body: any) {
+/** Who registers the shipment. The ERP API is the default; Jawhara admin's tracking page and the
+ * owner's Claude connector use the same path with their own source and audit action. */
+export type ShipmentOrigin = { source: "erp" | "admin"; actorId: string | null; auditAction: string };
+const ERP_ORIGIN: ShipmentOrigin = { source: "erp", actorId: null, auditAction: "erp.create_fulfillment" };
+
+export async function createShipment(body: any, origin: ShipmentOrigin = ERP_ORIGIN) {
   const orderNumberRaw = typeof body?.orderNumber === "string" ? body.orderNumber.trim().toUpperCase() : "";
   if (!orderNumberRaw) throw new ErpError(422, "missing_order_number", "orderNumber is required.");
   const orderNumber = orderNumberRaw.startsWith("#") ? orderNumberRaw : `#${orderNumberRaw}`;
@@ -86,7 +91,7 @@ export async function createShipment(body: any) {
       testOrder: order.is_test_order,
     };
     if (dryRun) return { status: 200, body: { result: "dry_run", plan, note: "This shipment is already being registered; sending it again finishes it." } };
-    return finishShipment(order, open.id, plan, open.shopify_fulfillment_id, carrierOf(open));
+    return finishShipment(order, open.id, plan, open.shopify_fulfillment_id, carrierOf(open), origin);
   }
 
   // Duplicate guard: this tracking number is already registered on this order.
@@ -143,8 +148,8 @@ export async function createShipment(body: any) {
   try {
     intent = await beginShipment({
       orderId: order.id,
-      source: "erp",
-      createdBy: null,
+      source: origin.source,
+      createdBy: origin.actorId,
       trackingNumber,
       trackingCompany: carrier,
       trackingUrl,
@@ -183,23 +188,25 @@ export async function createShipment(body: any) {
 
   // 2) + 3) Supabase rows (same as admin's), 17TRACK and Jawhara's shipping email -- the last two
   // never for test orders.
-  return finishShipment(order, intent.id, plan, shopifyFulfillmentId, carrier);
+  return finishShipment(order, intent.id, plan, shopifyFulfillmentId, carrier, origin);
 }
 
 const carrierOf = (i: { tracking_company: string | null }) => i.tracking_company;
 
-async function finishShipment(order: any, intentId: string, plan: any, shopifyFulfillmentId: string | null, carrier: string | null) {
+async function finishShipment(order: any, intentId: string, plan: any, shopifyFulfillmentId: string | null, carrier: string | null, origin: ShipmentOrigin) {
   const done = await completeShipment(intentId, { shopifyFulfillmentId });
 
   // The ERP has clearly taken this order over.
-  const now = new Date().toISOString();
-  const { data: exp } = await supabaseService.from("erp_order_exports").select("acknowledged_at").eq("order_id", order.id).maybeSingle();
-  if (!exp) await supabaseService.from("erp_order_exports").insert({ order_id: order.id, first_fetched_at: now, last_fetched_at: now, acknowledged_at: now });
-  else if (!exp.acknowledged_at) await supabaseService.from("erp_order_exports").update({ acknowledged_at: now }).eq("order_id", order.id);
+  if (origin.source === "erp") {
+    const now = new Date().toISOString();
+    const { data: exp } = await supabaseService.from("erp_order_exports").select("acknowledged_at").eq("order_id", order.id).maybeSingle();
+    if (!exp) await supabaseService.from("erp_order_exports").insert({ order_id: order.id, first_fetched_at: now, last_fetched_at: now, acknowledged_at: now });
+    else if (!exp.acknowledged_at) await supabaseService.from("erp_order_exports").update({ acknowledged_at: now }).eq("order_id", order.id);
+  }
 
   await supabaseService.from("audit_log").insert({
-    actor_id: null,
-    action: "erp.create_fulfillment",
+    actor_id: origin.actorId,
+    action: origin.auditAction,
     entity_type: "order",
     entity_id: order.id,
     detail: {

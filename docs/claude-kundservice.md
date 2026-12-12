@@ -99,7 +99,8 @@ Workspace connectors, custom connectors, usage credits).
      `lib/email/claude/instructions.ts`.
    - Sätt uppgiftens godkännandeläge så att Gmail- och Jawhara-verktygen får köras i schemalagda
      körningar ("Allow for all scheduled runs"). Annars väntar körningen på ett klick.
-   - Ta bort kopplingar som uppgiften inte behöver.
+   - Ta bort kopplingar som uppgiften inte behöver, även **Jawhara frakt** (`/api/mcp/frakt`,
+     se `docs/sparningsnummer.md`).
    - Alternativ: en Claude Code-uppgift i molnet (claude.ai/code/routines eller `/schedule`), som
      startar i auto-läge. Där kan en klassificerare stoppa utskick, så Cowork-uppgiften är
      enklare för just mejl.

@@ -13,6 +13,10 @@ Kort version:
 - Lägg på +5 % på summan.
 - 1 RMB = 1,54 kr.
 
+## Spårningsnummer per produkt
+
+Admin → Ordrar → Spårningsnummer och fraktkopplingen för Claude (`/api/mcp/frakt`) beskrivs i [docs/sparningsnummer.md](docs/sparningsnummer.md). När ägaren skriver spårningsnummer till dig: följ arbetsgången där (hämta, para ihop, visa sammanställning, spara först efter ja).
+
 ## Vinstberäkning
 
 Startsidans vinst, admin → Kostnader och vinstkortet på ordersidan beskrivs i [docs/vinstberakning.md](docs/vinstberakning.md). Läs den innan du ändrar något under `lib/profit/`.
