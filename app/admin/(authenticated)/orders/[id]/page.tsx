@@ -67,7 +67,7 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
   if (!order) notFound();
   const orderId = order.id;
 
-  const [{ data: items }, { data: payments }, { data: fulfillments }, { data: refunds }, { data: shippingAddress }] = await Promise.all([
+  const [{ data: items }, { data: payments }, { data: fulfillments }, { data: refunds }, { data: shippingAddress }, { data: chinaTracking }] = await Promise.all([
     supabase
       .from("order_items")
       .select(
@@ -89,6 +89,11 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
           .eq("id", order.shipping_address_id)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    // Chinese domestic tracking numbers (migration 0076): shown to freight staff only, never in the
+    // owner's own admin view and never to customers.
+    isFulfillmentStaff
+      ? supabase.from("china_tracking").select("id, order_item_id, tracking_number").eq("order_id", order.id).order("created_at")
+      : Promise.resolve({ data: [] as { id: string; order_item_id: string; tracking_number: string }[] }),
   ]);
 
   // Prefers each item's immutable snapshot (frozen at order-sync time, see migration 0041) --
@@ -172,6 +177,7 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
     const unit = item.discounted_unit_price ?? item.unit_price;
     const discounted = item.discounted_unit_price != null && Number(item.discounted_unit_price) < Number(item.unit_price);
     const fulfilledAll = item.fulfilled_quantity >= item.quantity;
+    const china = (chinaTracking ?? []).filter((c) => c.order_item_id === item.id);
     return (
       <li className="flex gap-3 px-4 py-3 md:px-5">
         <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 sm:h-16 sm:w-16">
@@ -217,6 +223,20 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
             )}
             {showPrice && item.refunded_quantity > 0 && <span className="adm-badge">{item.refunded_quantity} återbetald</span>}
           </div>
+          {isFulfillmentStaff && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md border border-[#a9c8f0] bg-[#f0f6fe] px-2 py-1">
+              <span className="text-[12px] font-semibold text-[#1f4f8f]">{t(locale, "order.chinaTracking")}:</span>
+              {china.length > 0 ? (
+                china.map((c) => (
+                  <span key={c.id} className="select-all font-mono text-[13px] font-semibold text-[#12355f]">
+                    {c.tracking_number}
+                  </span>
+                ))
+              ) : (
+                <span className="text-[13px] text-gray-400">—</span>
+              )}
+            </div>
+          )}
         </div>
       </li>
     );
