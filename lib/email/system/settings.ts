@@ -160,7 +160,7 @@ export const DEFAULT_AI: AiSettings = {
   scheduleNote: "Varje timme",
 };
 
-export const DEFAULT_DELIVERY: DeliverySettings = { pickupReminderDays: 3, stalledTrackingDays: 7, stalledCustomerEmail: false, pollIntervalHours: 6, pollMaxDays: 60 };
+export const DEFAULT_DELIVERY: DeliverySettings = { pickupReminderDays: 3, stalledTrackingDays: 7, stalledCustomerEmail: true, pollIntervalHours: 6, pollMaxDays: 60 };
 
 export const DEFAULT_ABANDONED: AbandonedCartSettings = {
   firstDelayMinutes: 60,

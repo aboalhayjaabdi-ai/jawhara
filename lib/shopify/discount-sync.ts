@@ -122,11 +122,14 @@ async function resolveItems(itemType: "all" | "product" | "collection" | null, l
   }
 
   // collection
-  const { data } = await supabaseService.from("collections").select("shopify_id, handle, title").in("shopify_id", ids);
+  // store3's collections have random handles (scripts/store3-shopify/scrub-collections.ts), so there
+  // the collection is found by the id stored in Supabase, not by the site's handle.
+  const { data } = await supabaseService.from("collections").select("shopify_id, handle, title, store3_shopify_collection_id").in("shopify_id", ids);
   const warnings: string[] = [];
   const gids = await Promise.all(
     (data ?? []).map(async (row) => {
-      const gid = await resolveCollectionGid(row.handle);
+      const storedGid = activeStore() === "store3" ? (row.store3_shopify_collection_id as string | null) : null;
+      const gid = storedGid ?? (await resolveCollectionGid(row.handle));
       if (!gid) warnings.push(`En kollektion ("${row.title}") kunde inte matchas mot en aktuell Shopify-kollektion och exkluderades.`);
       return gid;
     })

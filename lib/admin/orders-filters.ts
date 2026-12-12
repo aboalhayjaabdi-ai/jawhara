@@ -1,4 +1,5 @@
 import { supabaseService } from "@/lib/supabase/service-client";
+import { addDays, stockholmDayStart } from "@/lib/stockholm-time";
 
 export type OrdersListFilters = {
   q?: string;
@@ -7,14 +8,19 @@ export type OrdersListFilters = {
   provider?: "shopify" | "stripe" | "manual";
   carrier?: string;
   customerId?: string;
-  date?: string; // exact date, YYYY-MM-DD
-  from?: string;
-  to?: string;
-  sort?: "created_at" | "total_price";
+  date?: string; // exact date, YYYY-MM-DD, Swedish calendar day
+  from?: string; // YYYY-MM-DD, Swedish calendar day, included
+  to?: string; // YYYY-MM-DD, Swedish calendar day, included
+  // The list is always sorted by date; only the direction can change.
+  sort?: "created_at";
   dir?: "asc" | "desc";
   // "active" (default) excludes hidden orders -- the normal list/search/dashboard view.
   // "hidden" shows only hidden orders (the recovery/audit view). "all" shows everything.
   view?: "active" | "hidden" | "all";
+  // Only paid orders (PAID or PARTIALLY_REFUNDED, not cancelled). On by default for every order
+  // list (owner and staff, export, prev/next on the order page); off only in the "Borttagna" view
+  // so a hidden order can always be found and restored.
+  paidOnly?: boolean;
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -23,8 +29,15 @@ function one(v: string | string[] | undefined): string | undefined {
   return (Array.isArray(v) ? v[0] : v) || undefined;
 }
 
+/** The YYYY-MM-DD part of a date parameter, or undefined if it isn't one. */
+function ymd(v: string | undefined): string | undefined {
+  const d = v?.slice(0, 10);
+  return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined;
+}
+
 /** Shared between the order list page and the export route, so filter logic lives in one place. */
 export function parseOrdersListFilters(sp: SearchParams): OrdersListFilters {
+  const view = (one(sp.view) as OrdersListFilters["view"]) ?? "active";
   return {
     q: one(sp.q),
     status: one(sp.status),
@@ -32,18 +45,22 @@ export function parseOrdersListFilters(sp: SearchParams): OrdersListFilters {
     provider: one(sp.provider) as OrdersListFilters["provider"],
     carrier: one(sp.carrier),
     customerId: one(sp.customerId),
-    date: one(sp.date),
-    from: one(sp.from),
-    to: one(sp.to),
-    sort: (one(sp.sort) as OrdersListFilters["sort"]) ?? "created_at",
-    dir: (one(sp.dir) as OrdersListFilters["dir"]) ?? "desc",
-    view: (one(sp.view) as OrdersListFilters["view"]) ?? "active",
+    date: ymd(one(sp.date)),
+    from: ymd(one(sp.from)),
+    to: ymd(one(sp.to)),
+    sort: "created_at",
+    dir: one(sp.dir) === "asc" ? "asc" : "desc",
+    view,
+    paidOnly: view !== "hidden",
   };
 }
 
 /** A fulfillment_status value considered "partially fulfilled" in the UI maps to either of two
  * real values seen in the data: our own action writes PARTIALLY_FULFILLED, Shopify-imported
  * orders carry IN_PROGRESS for the same real-world state. */
+/** financial_status values that count as a paid order (stored upper- or lowercase depending on source). */
+const PAID_STATUSES = ["PAID", "paid", "PARTIALLY_REFUNDED", "partially_refunded"];
+
 const PARTIALLY_FULFILLED_VALUES = ["PARTIALLY_FULFILLED", "IN_PROGRESS"];
 
 /**
@@ -110,6 +127,8 @@ export function applyOrdersListFilters<
   }
   if (filters.customerId) q = q.eq("customer_id", filters.customerId);
 
+  if (filters.paidOnly) q = q.is("cancelled_at", null).in("financial_status", PAID_STATUSES);
+
   if (filters.status === "CANCELLED") {
     q = q.not("cancelled_at", "is", null);
   } else if (filters.status === "UNPAID") {
@@ -130,16 +149,15 @@ export function applyOrdersListFilters<
 
   if (filters.carrier && carrierOrderIds) q = q.in("id", carrierOrderIds.length > 0 ? carrierOrderIds : ["00000000-0000-0000-0000-000000000000"]);
 
+  // Swedish calendar days (the list groups orders by Swedish day too); "to" includes that whole day.
   if (filters.date) {
-    const start = new Date(`${filters.date}T00:00:00.000Z`);
-    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-    q = q.gte("created_at", start.toISOString()).lt("created_at", end.toISOString());
+    q = q.gte("created_at", stockholmDayStart(filters.date).toISOString()).lt("created_at", stockholmDayStart(addDays(filters.date, 1)).toISOString());
   } else {
-    if (filters.from) q = q.gte("created_at", filters.from);
-    if (filters.to) q = q.lte("created_at", filters.to);
+    if (filters.from) q = q.gte("created_at", stockholmDayStart(filters.from).toISOString());
+    if (filters.to) q = q.lt("created_at", stockholmDayStart(addDays(filters.to, 1)).toISOString());
   }
 
-  q = q.order(filters.sort ?? "created_at", { ascending: filters.dir === "asc" });
+  q = q.order("created_at", { ascending: filters.dir === "asc" });
   return q;
 }
 

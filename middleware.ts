@@ -121,6 +121,12 @@ async function handleAdminApiAuth(request: NextRequest): Promise<NextResponse> {
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const { pathname } = request.nextUrl;
 
+  // Signing out must work for every role (and even with a broken/expired session), so it skips
+  // the admin and role gates entirely -- otherwise fulfillment_staff's page allowlist redirected
+  // the sign-out POST to /admin/orders before the route ever ran, and they could never log out.
+  if (pathname === "/admin/signout") {
+    return NextResponse.next();
+  }
   if (pathname.startsWith("/admin")) {
     return handleAdminAuth(request);
   }
@@ -141,7 +147,12 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   const destination = (await getRedirectsMap(event)).get(pathname);
   if (destination) {
-    return NextResponse.redirect(new URL(destination, request.url), 308);
+    // Keep the visitor's query string (?fbclid=, utm_*, gclid ...): an ad or catalog link to a
+    // redirected URL must reach the new page with its click id intact, or Meta/Google attribution
+    // for that visit is lost. A destination that has its own query string keeps it as is.
+    const target = new URL(destination, request.url);
+    if (!target.search && request.nextUrl.search) target.search = request.nextUrl.search;
+    return NextResponse.redirect(target, 308);
   }
 
   // A collection's default view is a statically generated page; another page number or sort order

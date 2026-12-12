@@ -1,6 +1,7 @@
 import { supabaseService } from "@/lib/supabase/service-client";
 import { enqueueEmail } from "@/lib/email/system/outbox";
 import { getAutomationState } from "@/lib/email/system/automation-state";
+import { deliveryTiming, orderCategory, type DeliveryTiming } from "@/lib/email/system/delivery-stats";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/automations/scheduler.ts must never be imported into client code");
@@ -28,7 +29,7 @@ async function windowFor(key: string): Promise<{ from: string; to: string } | nu
 async function ordersCreatedIn(w: { from: string; to: string }, opts: { unshipped?: boolean } = {}) {
   const { data } = await supabaseService
     .from("orders")
-    .select("id, email, financial_status, is_test_order, fulfillments(id)")
+    .select("id, email, created_at, financial_status, is_test_order, fulfillments(id)")
     .gte("created_at", w.from)
     .lte("created_at", w.to)
     .is("cancelled_at", null)
@@ -61,10 +62,28 @@ export async function scheduleTimeBased(): Promise<ScheduleRun> {
     }
   }
 
-  for (const key of ["order_processing", "order_delayed"]) {
-    const w = await windowFor(key);
-    if (!w) continue;
-    for (const o of await ordersCreatedIn(w, { unshipped: true })) {
+  // Not shipped yet: "behandlas" after the typical handling time, "tar längre tid" once slower
+  // than 9 of 10 orders -- both from the delivery statistics for the order's category, unless the
+  // admin has set a fixed delay on the automation.
+  for (const [key, pick] of [["order_processing", (t: DeliveryTiming) => t.processingAfterDays], ["order_delayed", (t: DeliveryTiming) => t.delayedAfterDays]] as const) {
+    const state = await getAutomationState(key);
+    if (!state?.enabled) continue;
+    if (state.customDelay) {
+      const w = await windowFor(key);
+      if (!w) continue;
+      for (const o of await ordersCreatedIn(w, { unshipped: true })) {
+        add(key, (await enqueueEmail({ automationKey: key, idempotencyKey: `${key}:${o.id}`, orderId: o.id, to: o.email })).created);
+      }
+      continue;
+    }
+    const switchedOn = state.def.handledBy === "jawhara" && !state.def.defaultEnabled && state.updatedAt ? new Date(state.updatedAt).getTime() : 0;
+    const now = Date.now();
+    const timings = new Map<string, DeliveryTiming>();
+    for (const o of await ordersCreatedIn({ from: new Date(now - 60 * DAY).toISOString(), to: new Date(now - DAY).toISOString() }, { unshipped: true })) {
+      const category = await orderCategory(o.id);
+      if (!timings.has(category)) timings.set(category, await deliveryTiming(category));
+      const due = new Date(o.created_at).getTime() + pick(timings.get(category)!) * DAY;
+      if (now < due || now - due > CATCH_UP_MS || due < switchedOn) continue;
       add(key, (await enqueueEmail({ automationKey: key, idempotencyKey: `${key}:${o.id}`, orderId: o.id, to: o.email })).created);
     }
   }

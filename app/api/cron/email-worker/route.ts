@@ -6,6 +6,7 @@ import { pollShipments } from "@/lib/email/automations/tracking-poll";
 import { getAutomationState } from "@/lib/email/system/automation-state";
 import { getEmailSettings } from "@/lib/email/system/settings";
 import { logIntegrationError } from "@/lib/monitoring/log-integration-error";
+import { refreshDeliveryStatsDaily } from "@/lib/email/system/delivery-stats";
 
 export const maxDuration = 60;
 
@@ -34,6 +35,8 @@ export async function GET(req: NextRequest) {
     }
   };
   const settings = await getEmailSettings({ fresh: true });
+  // Delivery statistics over all orders, once a day: they set when the delivery e-mails go out.
+  await step("deliveryStats", refreshDeliveryStatsDaily);
   if (!settings.automationsPaused) {
     await step("schedule", scheduleTimeBased);
     const cart = await getAutomationState("abandoned_cart_1");

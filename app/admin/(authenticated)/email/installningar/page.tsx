@@ -6,6 +6,8 @@ import { supabaseService } from "@/lib/supabase/service-client";
 import { siteUrl } from "@/lib/email/system/design";
 import { mcpSecret } from "@/lib/email/claude/secret";
 import { DeliveryTimes } from "@/components/admin/email/delivery-times";
+import { DeliveryStatsCard } from "@/components/admin/email/delivery-stats-card";
+import { getDeliveryStats, deliveryTiming } from "@/lib/email/system/delivery-stats";
 
 export const metadata = { title: "E-postinställningar" };
 
@@ -19,6 +21,8 @@ export default async function EmailSettingsPage() {
     supabaseService.from("collections").select("id, title").order("title"),
     supabaseService.from("products").select("id, title").eq("status", "active").order("title").limit(1000),
   ]);
+  const stats = await getDeliveryStats().catch(() => null);
+  const timings = await Promise.all(["Smycken", "Väskor", "Övrigt"].map(async (c) => [c, await deliveryTiming(c)] as [string, Awaited<ReturnType<typeof deliveryTiming>>]));
   const webhookUrl = `${siteUrl()}/api/webhooks/resend`;
   const env = {
     claude: !!mcpSecret(),
@@ -54,6 +58,12 @@ export default async function EmailSettingsPage() {
         <Card title="Kunskapsbas och kundserviceregler för Claude">
           <KnowledgeBase entries={(kb ?? []) as any} />
         </Card>
+
+        <section id="leveransstatistik">
+          <Card title="Leveransstatistik">
+            <DeliveryStatsCard stats={stats} timings={timings} />
+          </Card>
+        </section>
 
         <section id="leveranstider">
           <Card title="Leveranstider per produkt">

@@ -4,7 +4,7 @@ import { PageHeader, Card, Badge, InfoRow, Banner } from "@/components/admin/ui"
 import { AutomationToggle, AutomationSettingsForm, TestSendForm } from "@/components/admin/email/automation-client";
 import { JobActions } from "@/components/admin/email/job-actions";
 import { getAutomationState } from "@/lib/email/system/automation-state";
-import { formatDelay, AUTOMATION_CATEGORIES } from "@/lib/email/system/registry";
+import { describeDelay, AUTOMATION_CATEGORIES } from "@/lib/email/system/registry";
 import { automationStats, listJobs, listMessages } from "@/lib/email/admin/queries";
 import { AUTOMATION_CONFIG_FIELDS } from "@/lib/email/admin/automation-config";
 import { getEmailSettings } from "@/lib/email/system/settings";
@@ -66,7 +66,7 @@ export default async function AutomationPage({ params }: { params: Promise<{ key
             <p className="text-[13px] text-gray-800">{def.description}</p>
             <div className="mt-3 space-y-1">
               <InfoRow label="Utlöses av">{def.trigger}</InfoRow>
-              <InfoRow label="Fördröjning">{def.defaultDelayMinutes === null ? "Direkt" : formatDelay(state.delayMinutes)}</InfoRow>
+              <InfoRow label="Fördröjning">{def.defaultDelayMinutes === null ? "Direkt" : describeDelay(def, state.delayMinutes, state.customDelay)}</InfoRow>
               <InfoRow label="Typ">{def.isMarketing ? "Marknadsföring (kräver samtycke)" : "Transaktionellt"}</InfoRow>
             </div>
             {def.conditions.length > 0 && (
@@ -82,7 +82,7 @@ export default async function AutomationPage({ params }: { params: Promise<{ key
           </Card>
 
           <Card title="Inställningar">
-            <AutomationSettingsForm automationKey={key} delayEditable={def.delayEditable} delayMinutes={state.delayMinutes} delayUnit={def.delayUnit ?? "minutes"} fields={fields} config={state.config} />
+            <AutomationSettingsForm automationKey={key} delayEditable={def.delayEditable} statsDriven={def.statsDriven ?? null} delayMinutes={def.statsDriven && !state.customDelay ? null : state.delayMinutes} delayUnit={def.delayUnit ?? "minutes"} fields={fields} config={state.config} />
           </Card>
 
           <Card title="Kö och historik" padded={false}>

@@ -3,6 +3,9 @@ import { sendEmail } from "./send";
 import { deliveryCheckTemplate, type EmailTemplateContent } from "./templates";
 import { buildTrackingLinkUrl } from "@/lib/tracking/token";
 import { buildReviewItemsForOrder } from "@/lib/reviews/review-items";
+import { deliveryTiming, orderCategory, type DeliveryTiming } from "@/lib/email/system/delivery-stats";
+import { getEmailSettings } from "@/lib/email/system/settings";
+import { getAutomationState } from "@/lib/email/system/automation-state";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/delivery-check.ts must never be imported into client code");
@@ -24,8 +27,9 @@ export function deliveryCheckContactUrl(orderNumber: string): string {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Sent this long after the order was placed (orders.created_at). */
-const DELIVERY_CHECK_AFTER_DAYS = 25;
+/** Sent when 9 of 10 orders of the same category have been delivered (delivery statistics,
+ * recomputed daily), counted from the order date -- and only if tracking does not already show the
+ * order as delivered or late (the customer gets those e-mails instead). */
 /** ...and only considered for this long after that, so a scheduler that skipped a day still sends
  * it, but orders from weeks back are never emailed out of the blue. */
 const DELIVERY_CHECK_WINDOW_DAYS = 7;
@@ -40,6 +44,8 @@ const SUPPORT_EMAIL = "support@jawhara.se";
 
 type DueOrder = {
   id: string;
+  created_at: string;
+  fulfillments: Array<{ id: string; status: string | null; delivered_at: string | null; shipment_tracking_state: { status: string | null; stalled_alerted_at: string | null } | { status: string | null; stalled_alerted_at: string | null }[] | null }> | null;
   email: string | null;
   shipping_address_id: string | null;
   order_number: string;
@@ -68,12 +74,17 @@ export type DeliveryCheckRun = { due: number; sent: number; skipped: number; fai
  * subject and records nothing.
  */
 export async function sendDueDeliveryChecks(now: Date = new Date(), options: { testRecipient?: string } = {}): Promise<DeliveryCheckRun> {
-  const dueBefore = new Date(now.getTime() - DELIVERY_CHECK_AFTER_DAYS * DAY_MS).toISOString();
-  const notOlderThan = new Date(now.getTime() - (DELIVERY_CHECK_AFTER_DAYS + DELIVERY_CHECK_WINDOW_DAYS) * DAY_MS).toISOString();
+  const dueBefore = new Date(now.getTime() - 7 * DAY_MS).toISOString();
+  const notOlderThan = new Date(now.getTime() - 70 * DAY_MS).toISOString();
+  // Only skip delivered orders when the "delivered" e-mail actually reaches customers.
+  const [settings, deliveredState, stalledState] = await Promise.all([getEmailSettings(), getAutomationState("delivered"), getAutomationState("tracking_stalled")]);
+  const deliveredMailLive = !settings.testMode && !!deliveredState?.enabled;
+  const lateMailLive = !settings.testMode && !!stalledState?.enabled && settings.delivery.stalledCustomerEmail;
+  const timings = new Map<string, DeliveryTiming>();
 
   const { data, error } = await supabaseService
     .from("orders")
-    .select("id, email, order_number, cancelled_at, is_test_order, financial_status, shipping_address_id")
+    .select("id, email, order_number, created_at, cancelled_at, is_test_order, financial_status, shipping_address_id, fulfillments(id, status, delivered_at, shipment_tracking_state(status, stalled_alerted_at))")
     .gte("created_at", ORDERS_FROM)
     .lte("created_at", dueBefore)
     .gte("created_at", notOlderThan);
@@ -100,6 +111,17 @@ export async function sendDueDeliveryChecks(now: Date = new Date(), options: { t
 
   for (const [orderId, order] of byOrder) {
     if (alreadySent.has(orderId)) continue;
+    const category = await orderCategory(orderId);
+    if (!timings.has(category)) timings.set(category, await deliveryTiming(category));
+    const after = timings.get(category)!.deliveryCheckAfterDays;
+    const age = now.getTime() - new Date(order.created_at).getTime();
+    if (age < after * DAY_MS || age >= (after + DELIVERY_CHECK_WINDOW_DAYS) * DAY_MS) continue;
+    const ships = (order.fulfillments ?? []).filter((f) => (f.status ?? "").toUpperCase() !== "CANCELLED");
+    const st = (f: (typeof ships)[number]) => (Array.isArray(f.shipment_tracking_state) ? f.shipment_tracking_state[0] : f.shipment_tracking_state);
+    const deliveredByTracking = ships.length > 0 && ships.every((f) => f.delivered_at || st(f)?.status === "Delivered");
+    if (deliveredMailLive && deliveredByTracking) continue;
+    // Already told that the delivery is late, with the latest tracking: no second e-mail about it.
+    if (lateMailLive && ships.some((f) => st(f)?.stalled_alerted_at)) continue;
     run.due += 1;
     if (
       !order.email ||

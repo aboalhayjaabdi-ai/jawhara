@@ -408,18 +408,23 @@ export type ProductFeedItem = {
   // collection with a "contains <handle>" match recreates a per-collection product set in
   // Commerce Manager, which is how a specific collection gets imported for a Meta ad set.
   collectionHandles: string[];
+  // In the active "3 för 2" discount's collection scope (today: jewellery only) -- feed-only
+  // marker so the Meta catalog ad template can show its "3 FÖR 2" text on these products alone.
+  threeForTwo: boolean;
 };
 
 /** collection_products has well over 1000 rows, past PostgREST's default page cap -- paginates
  * explicitly instead of trusting one unbounded select to return everything, which would silently
  * truncate the feed's collection labels to whatever sorted into the first page. */
-async function fetchAllCollectionProductLinks(): Promise<{ product_id: string; collections: { handle: string } | null }[]> {
+async function fetchAllCollectionProductLinks(): Promise<
+  { product_id: string; collections: { handle: string; shopify_id: string | null } | null }[]
+> {
   const PAGE_SIZE = 1000;
-  const all: { product_id: string; collections: { handle: string } | null }[] = [];
+  const all: { product_id: string; collections: { handle: string; shopify_id: string | null } | null }[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data } = await supabase
       .from("collection_products")
-      .select("product_id, collections(handle)")
+      .select("product_id, collections(handle, shopify_id)")
       .range(offset, offset + PAGE_SIZE - 1);
     const page = (data ?? []) as any[];
     all.push(...page);
@@ -432,7 +437,7 @@ async function fetchAllCollectionProductLinks(): Promise<{ product_id: string; c
  * (app/feed/products.xml). Every value here is already-real Supabase data -- nothing is invented
  * for the feed. */
 export async function getProductFeedItems(): Promise<ProductFeedItem[]> {
-  const [{ data }, collectionLinks] = await Promise.all([
+  const [{ data }, collectionLinks, threeForTwoCollectionIds] = await Promise.all([
     supabase
       .from("products")
       .select(
@@ -441,10 +446,14 @@ export async function getProductFeedItems(): Promise<ProductFeedItem[]> {
       .eq("status", "active")
       .order("title", { ascending: true }),
     fetchAllCollectionProductLinks(),
+    getThreeForTwoCollectionIds(),
   ]);
 
   const collectionHandlesByProductId = new Map<string, string[]>();
+  const threeForTwoProductIds = new Set<string>();
   for (const link of collectionLinks) {
+    const shopifyId = link.collections?.shopify_id;
+    if (shopifyId && threeForTwoCollectionIds.has(shopifyId)) threeForTwoProductIds.add(link.product_id);
     const handle = link.collections?.handle;
     if (!handle) continue;
     const existing = collectionHandlesByProductId.get(link.product_id) ?? [];
@@ -466,6 +475,7 @@ export async function getProductFeedItems(): Promise<ProductFeedItem[]> {
       price: card.price,
       compareAtPrice: card.compareAtPrice,
       collectionHandles: collectionHandlesByProductId.get(p.id) ?? [],
+      threeForTwo: threeForTwoProductIds.has(p.id),
       currency: "SEK",
       available: card.available,
     };

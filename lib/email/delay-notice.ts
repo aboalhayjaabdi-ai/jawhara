@@ -4,6 +4,7 @@ import { orderStores, type StoreKey } from "@/lib/shopify/stores";
 import { sendEmail } from "./send";
 import { getOrderItemImages } from "@/lib/order-images";
 import { buildTrackingLinkUrl } from "@/lib/tracking/token";
+import { emailImageUrl } from "./system/design";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/delay-notice.ts must never be imported into client code");
@@ -143,7 +144,7 @@ export async function listDelayCandidates(now: Date = new Date()): Promise<Delay
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const small = (u: string | null) => (u ? u.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/") + "?width=160&height=160&resize=contain" : null);
+const small = (u: string | null) => emailImageUrl(u, 160);
 
 async function buildDelayNotice(orderId: string) {
   const { data: o } = await supabaseService

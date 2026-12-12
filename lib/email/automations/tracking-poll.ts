@@ -8,6 +8,7 @@ import { notify } from "@/lib/email/system/notifications";
 import { displayOrderNumber } from "@/lib/email/system/order-context";
 import { normalizeSearch } from "@/lib/email/system/format";
 import { swedishEventText, swedishLocation } from "@/lib/tracking/swedish-text";
+import { deliveryTiming, orderCategory, type DeliveryTiming } from "@/lib/email/system/delivery-stats";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/automations/tracking-poll.ts must never be imported into client code");
@@ -56,9 +57,15 @@ export async function pollShipments(opts: { limit?: number; budgetMs?: number; o
   const started = Date.now();
   const sinceShipped = new Date(Date.now() - d.pollMaxDays * DAY).toISOString();
   const staleBefore = Date.now() - (opts.maxAgeMinutes != null ? opts.maxAgeMinutes * 60_000 : d.pollIntervalHours * 3_600_000);
-  // The stalled threshold is the "Spårningen står still" automation's own delay when set there.
+  // Thresholds from the delivery statistics (per order category), unless the admin has set a
+  // fixed delay on "Spårningen står still" / "Påminnelse om uthämtning".
   const stalledState = await getAutomationState("tracking_stalled");
-  const stalledDays = stalledState?.delayMinutes ? stalledState.delayMinutes / 1440 : d.stalledTrackingDays;
+  const timings = new Map<string, DeliveryTiming>();
+  const timingFor = async (orderId: string) => {
+    const category = await orderCategory(orderId);
+    if (!timings.has(category)) timings.set(category, await deliveryTiming(category));
+    return timings.get(category)!;
+  };
 
   let query = supabaseService
     .from("fulfillments")
@@ -123,7 +130,7 @@ export async function pollShipments(opts: { limit?: number; budgetMs?: number; o
         if (status === "AvailableForPickup") {
           run.enqueued += Number(await enqueueIfEnabled("ready_for_pickup", `ready_for_pickup:${f.id}`, f.order_id, to, p));
           const reminder = await getAutomationState("pickup_reminder");
-          const days = reminder?.delayMinutes ? reminder.delayMinutes / 1440 : d.pickupReminderDays;
+          const days = reminder?.customDelay && reminder.delayMinutes ? reminder.delayMinutes / 1440 : (await timingFor(f.order_id)).pickupReminderDays;
           run.enqueued += Number(await enqueueIfEnabled("pickup_reminder", `pickup_reminder:${f.id}`, f.order_id, to, p, new Date(Date.now() + days * DAY)));
           await notify({ kind: "pickup_waiting", title: `Paket att hämta – ${orderNo}`, body: (patch.pickup_location as string) ?? null, link: `/admin/orders/${f.order_id}`, dedupeKey: `pickup:${f.id}` });
         }
@@ -145,14 +152,24 @@ export async function pollShipments(opts: { limit?: number; budgetMs?: number; o
         run.enqueued += Number(await enqueueIfEnabled("tracking_update", `tracking_update:${f.id}:${bucket}`, f.order_id, to, { fulfillmentId: f.id }));
       }
 
-      // Stalled: no carrier event for N days (or none at all N days after shipping).
-      const lastActivity = new Date((patch.last_event_at as string) ?? f.shipped_at ?? f.created_at).getTime();
-      if (status !== "Delivered" && !st?.stalled_alerted_at && Date.now() - lastActivity > stalledDays * DAY) {
-        await supabaseService.from("shipment_tracking_state").update({ stalled_alerted_at: now }).eq("fulfillment_id", f.id);
-        await notify({ kind: "tracking_stalled", title: `Spårningen står still – ${orderNo}`, body: `Ingen ny händelse på ${Math.round(stalledDays)} dagar (${f.tracking_number}).`, link: `/admin/orders/${f.order_id}`, dedupeKey: `stalled:${f.id}` });
-        run.alerts += 1;
-        if (d.stalledCustomerEmail && !firstObservation) {
-          run.enqueued += Number(await enqueueIfEnabled("tracking_stalled", `tracking_stalled:${f.id}`, f.order_id, to, { fulfillmentId: f.id, customerEmail: true }));
+      // Slower than 9 of 10 parcels, or no carrier event for longer than 9 of 10 gaps between
+      // updates (delivery statistics). The tracking was just re-read from the carrier above.
+      // One alert and at most one customer e-mail per shipment.
+      if (status !== "Delivered" && status !== "ReturnedToSender" && !st?.stalled_alerted_at) {
+        const t = await timingFor(f.order_id);
+        const gapDays = stalledState?.customDelay && stalledState.delayMinutes ? stalledState.delayMinutes / 1440 : t.stalledGapDays;
+        const lastActivity = new Date((patch.last_event_at as string) ?? f.shipped_at ?? f.created_at).getTime();
+        const shippedAt = new Date(f.shipped_at ?? f.created_at).getTime();
+        const late = Date.now() - shippedAt > t.lateAfterShippedDays * DAY;
+        const stalled = Date.now() - lastActivity > gapDays * DAY;
+        if (late || stalled) {
+          await supabaseService.from("shipment_tracking_state").update({ stalled_alerted_at: now }).eq("fulfillment_id", f.id);
+          const why = late ? `Paketet har varit på väg i ${Math.round((Date.now() - shippedAt) / DAY)} dagar (normalt högst ${t.lateAfterShippedDays}).` : `Ingen ny händelse på ${Math.round((Date.now() - lastActivity) / DAY)} dagar (normalt högst ${gapDays}).`;
+          await notify({ kind: "tracking_stalled", title: `${late ? "Försenad leverans" : "Spårningen står still"} – ${orderNo}`, body: `${why} ${f.tracking_number}`, link: `/admin/orders/${f.order_id}`, dedupeKey: `stalled:${f.id}` });
+          run.alerts += 1;
+          if (d.stalledCustomerEmail && !firstObservation) {
+            run.enqueued += Number(await enqueueIfEnabled("tracking_stalled", `tracking_stalled:${f.id}`, f.order_id, to, { fulfillmentId: f.id, customerEmail: true, reason: late ? "late" : "stalled" }));
+          }
         }
       }
     } catch (err) {
