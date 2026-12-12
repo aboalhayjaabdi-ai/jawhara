@@ -11,6 +11,8 @@ export type AutomationState = {
   delayMinutes: number | null;
   config: Record<string, unknown>;
   overridden: boolean;
+  /** The admin has set a fixed delay (otherwise the default, or the statistics for statsDriven). */
+  customDelay: boolean;
   updatedAt: string | null;
 };
 
@@ -32,6 +34,7 @@ function toState(def: AutomationDef, row: any | undefined): AutomationState {
     delayMinutes: row && row.delay_minutes !== null && row.delay_minutes !== undefined && def.delayEditable ? Number(row.delay_minutes) : def.defaultDelayMinutes,
     config: (row?.config as Record<string, unknown>) ?? {},
     overridden: !!row,
+    customDelay: !!(row && row.delay_minutes !== null && row.delay_minutes !== undefined && def.delayEditable),
     updatedAt: row?.updated_at ?? null,
   };
 }

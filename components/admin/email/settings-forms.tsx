@@ -239,8 +239,8 @@ export function DeliveryForm({ value }: { value: DeliverySettings }) {
       <label className="flex items-start gap-2 text-[13px]">
         <input type="checkbox" className="mt-0.5 h-4 w-4" checked={v.stalledCustomerEmail} onChange={(e) => setV({ ...v, stalledCustomerEmail: e.target.checked })} />
         <span>
-          Mejla även kunden när spårningen står still
-          <span className="adm-help block">Du får alltid en intern varning. Antal dagar ställs in på automationen ”Spårningen står still”.</span>
+          Mejla även kunden när leveransen är långsammare än normalt
+          <span className="adm-help block">Ett mejl per paket, när paketet tar längre tid än 9 av 10 paket eller spårningen står still längre än vanligt (leveransstatistiken). Spårningen kontrolleras först. Du får alltid en intern varning.</span>
         </span>
       </label>
       <div className="grid gap-3 sm:grid-cols-2">

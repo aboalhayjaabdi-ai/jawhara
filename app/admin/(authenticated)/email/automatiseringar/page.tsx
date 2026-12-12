@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeader, Banner, Badge } from "@/components/admin/ui";
 import { AutomationToggle } from "@/components/admin/email/automation-client";
 import { listAutomationStates } from "@/lib/email/system/automation-state";
-import { AUTOMATION_CATEGORIES, formatDelay, type AutomationCategory } from "@/lib/email/system/registry";
+import { AUTOMATION_CATEGORIES, describeDelay, type AutomationCategory } from "@/lib/email/system/registry";
 import { automationStats } from "@/lib/email/admin/queries";
 import { getEmailSettings } from "@/lib/email/system/settings";
 import { supabaseService } from "@/lib/supabase/service-client";
@@ -61,7 +61,7 @@ export default async function AutomationsPage() {
                         <div className="mt-0.5 line-clamp-2 text-xs text-gray-600">{s.def.description}</div>
                         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-gray-500">
                           <span>{s.def.trigger}</span>
-                          {s.def.defaultDelayMinutes !== null && <span>Fördröjning: {formatDelay(s.delayMinutes)}</span>}
+                          {s.def.defaultDelayMinutes !== null && <span>Fördröjning: {describeDelay(s.def, s.delayMinutes, s.customDelay)}</span>}
                           {st && <span>{st.sent} skickade{st.test_blocked ? ` · ${st.test_blocked} i test` : ""}{st.bounced ? ` · ${st.bounced} studsar` : ""}</span>}
                         </div>
                       </Link>

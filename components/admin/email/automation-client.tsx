@@ -40,6 +40,7 @@ export type ConfigField = { key: string; label: string; type: "text" | "textarea
 export function AutomationSettingsForm({
   automationKey,
   delayEditable,
+  statsDriven = null,
   delayMinutes,
   delayUnit,
   fields,
@@ -47,6 +48,7 @@ export function AutomationSettingsForm({
 }: {
   automationKey: string;
   delayEditable: boolean;
+  statsDriven?: string | null;
   delayMinutes: number | null;
   delayUnit: "minutes" | "hours" | "days";
   fields: ConfigField[];
@@ -60,7 +62,7 @@ export function AutomationSettingsForm({
   if (!delayEditable && fields.length === 0) return <p className="text-[13px] text-gray-600">Den här automationen har inga inställningar.</p>;
   function save() {
     const minutes = delay.trim() === "" ? null : Math.round(Number(delay.replace(",", ".")) * factor);
-    if (delayEditable && (minutes === null || !Number.isFinite(minutes) || minutes < 0)) return void toast("Ange en giltig fördröjning", { error: true });
+    if (delayEditable && (minutes === null ? !statsDriven : !Number.isFinite(minutes) || minutes < 0)) return void toast("Ange en giltig fördröjning", { error: true });
     start(async () => {
       const r = await updateAutomation(automationKey, { delayMinutes: delayEditable ? minutes : undefined, config: values });
       if (!r.ok) return void toast(r.error, { error: true });
@@ -74,7 +76,8 @@ export function AutomationSettingsForm({
       {delayEditable && (
         <label className="block">
           <span className="adm-label">Fördröjning ({unitLabel})</span>
-          <input className="adm-input w-full sm:w-40" inputMode="decimal" value={delay} onChange={(e) => setDelay(e.target.value)} />
+          <input className="adm-input w-full sm:w-40" inputMode="decimal" value={delay} placeholder={statsDriven ? "Automatisk" : undefined} onChange={(e) => setDelay(e.target.value)} />
+          {statsDriven && <span className="adm-help mt-1 block">Lämna tomt för automatisk tid: {statsDriven.charAt(0).toLowerCase() + statsDriven.slice(1)}. Räknas om varje dag.</span>}
         </label>
       )}
       {fields.map((f) =>

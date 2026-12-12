@@ -39,7 +39,7 @@ export default async function AdminDashboardPage({
   const { range: rangeParam, from, to } = await searchParams;
 
   const RANGES: DashboardRange[] = ["today", "yesterday", "7d", "30d", "month", "lastmonth", "all", "custom"];
-  const range: DashboardRange = RANGES.includes(rangeParam as DashboardRange) ? (rangeParam as DashboardRange) : "30d";
+  const range: DashboardRange = RANGES.includes(rangeParam as DashboardRange) ? (rangeParam as DashboardRange) : "today";
   const bounds = resolveRange(range, from, to);
 
   const [metrics, tasks, profit] = await Promise.all([
