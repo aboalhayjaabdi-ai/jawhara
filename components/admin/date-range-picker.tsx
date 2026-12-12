@@ -67,7 +67,7 @@ export function DateRangePicker({
   return (
     <Popover
       title="Period"
-      align="left"
+      align="right"
       panelClassName="sm:w-72 sm:p-1.5"
       label={
         <>
