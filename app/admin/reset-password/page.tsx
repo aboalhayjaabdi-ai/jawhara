@@ -34,7 +34,7 @@ export default function ResetPasswordPage() {
     // confirm a session actually exists before showing the form.
     supabase.auth.getSession().then(({ data }) => {
       setReady(!!data.session);
-      if (!data.session) setError("Länken är ogiltig eller har gått ut. Begär en ny länk från en administratör.");
+      if (!data.session) setError("Länken är ogiltig eller har gått ut. Begär en ny via \"Glömt lösenord?\" på inloggningssidan.");
     });
   }, [supabase]);
 

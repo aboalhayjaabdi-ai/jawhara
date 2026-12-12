@@ -212,7 +212,7 @@ export const TEMPLATES: TemplateDef[] = [
     name: "Påminnelse om spårning",
     group: "delivery",
     footer: "transactional",
-    description: "7 dagar efter skickat, om paketet inte är levererat.",
+    description: "Halvvägs genom den vanliga transporttiden (leveransstatistiken), om paketet inte har kommit fram.",
     variables: COMMON_VARS,
     sections: ["steps", "intro", "tracking", "button", "outro"],
     defaults: {
@@ -246,7 +246,7 @@ export const TEMPLATES: TemplateDef[] = [
     name: "Spårningen står still",
     group: "delivery",
     footer: "transactional",
-    description: "Valfritt kundmejl när spårningen inte har uppdaterats på flera dagar.",
+    description: "När leveransen är långsammare än normalt eller spårningen står still (leveransstatistiken). Spårningen kontrolleras först.",
     variables: COMMON_VARS,
     sections: ["intro", "tracking", "button", "outro"],
     defaults: {

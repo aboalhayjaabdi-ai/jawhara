@@ -64,6 +64,29 @@ Principer:
 - Etiketter i granskningsloggen för alla nya e-poståtgärder (`lib/admin/audit-labels.ts`).
 - `npx tsc --noEmit -p .` går rent.
 
+### Leveransstatistik och mejltider (2026-12-12, migrationerna 0075 och 0076 körda)
+
+- `lib/email/system/delivery-stats.ts` räknar på alla ordrar: beställning till skickat, skickat till
+  första skanning, tid mellan spårningshändelser, längsta uppehåll per paket, skickat till levererat och
+  beställning till full leverans. Den visar snitt, median och tiden som 9 av 10 håller sig inom, per
+  kategori (Väskor, Smycken, Övrigt), transportör och produkt (minst 10 levererade ordrar). Exkluderade
+  ordrar redovisas med skäl. E-postworkern räknar om en gång per dygn (tabellen `delivery_stats`).
+  Resultatet visas i admin → E-post → Inställningar → Leveransstatistik.
+- `deliveryTiming(kategori)` styr tiderna. Ägarens fasta fördröjning på en automation går alltid före.
+  - Beställningen behandlas: median beställning till skickat. Ägaren har satt 3 dagar.
+  - Tar längre tid: 9 av 10 till skickat.
+  - Påminnelse om spårning: halva mediantiden för transporten.
+  - Försenad leverans eller spårningen står still: 9 av 10 paket. Spårningen läses om först, och
+    kunden får ett mejl per paket.
+  - Har du fått ditt paket?: 9 av 10 till leverans. Hoppas över om spårningen visar levererat och
+    levererat-mejlet går ut, eller om ett försenad-mejl redan skickats.
+  - Påminnelse om uthämtning: median tid till uthämtning.
+- Recensionsförfrågan: 30 dagar efter köpet, men aldrig innan alla paket är levererade enligt
+  spårningen. Kontrolleras dagligen, och efter 90 dagar utan bekräftad leverans skickas den inte.
+- Kunskapsbasen fylldes med 15 poster (0076). Underlaget var köpvillkoren, frakt- och retursidan,
+  vanliga frågor, produktinformationen, statistiken och ägarens tidigare Gmail-svar. Där gamla svar
+  krockar med villkoren eller konsumentköplagen gäller villkoren och lagen. Posterna redigeras i admin.
+
 ## Kvar att göra (i den här ordningen)
 
 Klart (2026-12-10):

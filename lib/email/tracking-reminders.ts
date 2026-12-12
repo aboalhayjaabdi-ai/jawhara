@@ -3,14 +3,15 @@ import { sendEmail } from "./send";
 import { trackingReminderTemplate, type EmailTemplateContent } from "./templates";
 import { getLiveEmailTemplate } from "@/lib/admin/email-templates";
 import { buildTrackingLinkUrl } from "@/lib/tracking/token";
+import { deliveryTiming, orderCategory, type DeliveryTiming } from "@/lib/email/system/delivery-stats";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/tracking-reminders.ts must never be imported into client code");
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** A shipment gets its reminder this long after its tracking was added. */
-const REMINDER_AFTER_DAYS = 7;
+/** A shipment gets its reminder halfway through the typical transit time for its order's category
+ * (delivery statistics, recomputed daily), counted from when its tracking was added. */
 /** ...and is only considered for this long after that, so a scheduler that skipped a day (or the
  * first run after this feature shipped) never reminds customers about weeks-old parcels. */
 const REMINDER_WINDOW_DAYS = 7;
@@ -45,6 +46,8 @@ type DueRow = {
   tracking_number: string;
   tracking_company: string | null;
   delivered_at: string | null;
+  notification_sent_at: string;
+  shipment_tracking_state: { status: string | null } | { status: string | null }[] | null;
   tracking_cache: { raw_status: { status?: string } | null } | { raw_status: { status?: string } | null }[] | null;
   orders: { email: string | null; order_number: string; cancelled_at: string | null; is_test_order: boolean | null } | null;
 };
@@ -52,7 +55,10 @@ type DueRow = {
 function isDelivered(row: DueRow): boolean {
   if (row.delivered_at) return true;
   const cache = Array.isArray(row.tracking_cache) ? row.tracking_cache[0] : row.tracking_cache;
-  return cache?.raw_status?.status === "Delivered";
+  if (cache?.raw_status?.status === "Delivered") return true;
+  // Out for delivery, at a pickup point or delivered: the customer already gets that e-mail.
+  const st = Array.isArray(row.shipment_tracking_state) ? row.shipment_tracking_state[0] : row.shipment_tracking_state;
+  return ["Delivered", "OutForDelivery", "AvailableForPickup", "ReturnedToSender"].includes(st?.status ?? "");
 }
 
 export type TrackingReminderRun = { due: number; sent: number; skipped: number; failed: number };
@@ -70,13 +76,13 @@ export async function sendDueTrackingReminders(
   // to the customer, with a [TEST] subject, and records nothing -- the real run is unaffected.
   options: { testRecipient?: string } = {}
 ): Promise<TrackingReminderRun & { orders: string[] }> {
-  const dueBefore = new Date(now.getTime() - REMINDER_AFTER_DAYS * DAY_MS).toISOString();
-  const notOlderThan = new Date(now.getTime() - (REMINDER_AFTER_DAYS + REMINDER_WINDOW_DAYS) * DAY_MS).toISOString();
+  const dueBefore = new Date(now.getTime() - DAY_MS).toISOString();
+  const notOlderThan = new Date(now.getTime() - 45 * DAY_MS).toISOString();
 
   const { data, error } = await supabaseService
     .from("fulfillments")
     .select(
-      "id, order_id, tracking_number, tracking_company, delivered_at, tracking_cache(raw_status), orders!inner(email, order_number, cancelled_at, is_test_order)"
+      "id, order_id, tracking_number, tracking_company, delivered_at, notification_sent_at, tracking_cache(raw_status), shipment_tracking_state(status), orders!inner(email, order_number, cancelled_at, is_test_order)"
     )
     .not("tracking_number", "is", null)
     .not("notification_sent_at", "is", null)
@@ -100,7 +106,16 @@ export async function sendDueTrackingReminders(
       .in("entity_id", candidates.slice(i, i + 200).map((c) => c.id));
     for (const l of logged ?? []) if (l.entity_id) alreadySent.add(l.entity_id);
   }
-  const rows = candidates.filter((c) => !alreadySent.has(c.id));
+  const timings = new Map<string, DeliveryTiming>();
+  const rows: DueRow[] = [];
+  for (const c of candidates) {
+    if (alreadySent.has(c.id)) continue;
+    const category = await orderCategory(c.order_id);
+    if (!timings.has(category)) timings.set(category, await deliveryTiming(category));
+    const after = timings.get(category)!.midTransitAfterDays;
+    const sentAt = new Date(c.notification_sent_at).getTime();
+    if (now.getTime() - sentAt >= after * DAY_MS && now.getTime() - sentAt < (after + REMINDER_WINDOW_DAYS) * DAY_MS) rows.push(c);
+  }
   const run: TrackingReminderRun & { orders: string[] } = { due: rows.length, sent: 0, skipped: 0, failed: 0, orders: [] };
   const test = options.testRecipient;
 

@@ -239,6 +239,27 @@
 .adm-textarea {
   min-height: 5rem;
 }
+/* Date inputs: iOS Safari renders them with a native min-width wider than half a phone screen and
+   centred text, so in a two-column grid they ran past the card edge. Reset to a normal box. */
+.adm-date-input {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+.adm-date-input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+.adm-date-input::-webkit-datetime-edit {
+  padding: 0;
+}
+/* Empty + unfocused with our own translated hint drawn on top (see DateField). */
+.adm-date-input-hint-hidden,
+.adm-date-input-hint-hidden::-webkit-datetime-edit {
+  color: transparent;
+}
 /* Compact variant for inline table inputs (quantities, prices): small on desktop, still a full
    touch target on phones. */
 .adm-input-sm:where(.adm-input, .adm-select) {
