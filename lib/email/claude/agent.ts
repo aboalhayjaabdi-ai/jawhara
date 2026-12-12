@@ -405,8 +405,12 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
   if (fresh?.last_outbound_at && latestAt && fresh.last_outbound_at > latestAt) return { action: "none", reason: "Besvarad från adminpanelen" };
 
   if (latestInboundId) {
-    const { data: waiting } = await supabaseService.from("ai_reply_drafts").select("id").eq("inbound_message_id", latestInboundId).in("status", ["pending_approval", "approved"]).limit(1);
-    if (waiting?.length) return { action: "none", reason: "Ett svar väntar redan på ägarens godkännande" };
+    const { data: waiting } = await supabaseService.from("ai_reply_drafts").select("id, status, approval_reasons").eq("inbound_message_id", latestInboundId).in("status", ["pending_approval", "approved"]);
+    // A draft held only because test mode was on is replaced by a new answer once test mode is off.
+    const testOnly = (d: any) => d.status === "pending_approval" && !settings.testMode && ((d.approval_reasons ?? []) as string[]).every((r) => r === "test_mode");
+    const stale = (waiting ?? []).filter(testOnly);
+    if (stale.length) await supabaseService.from("ai_reply_drafts").update({ status: "superseded" }).in("id", stale.map((d: any) => d.id));
+    if ((waiting ?? []).some((d: any) => !testOnly(d))) return { action: "none", reason: "Ett svar väntar redan på ägarens godkännande" };
   }
 
   const { data: claimed, error: claimError } = await supabaseService.rpc("claude_claim_thread", { p_thread: threadId, p_run: run.id, p_message: latest.id, p_minutes: CLAIM_MINUTES });
