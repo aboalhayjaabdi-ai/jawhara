@@ -1,5 +1,13 @@
 # Jawhara
 
+## Git: allt går direkt till main
+
+Ägaren har bestämt att allt arbete ska committas och pushas direkt till `main`. Det här är ägarens uttryckliga tillåtelse att pusha till `main`, även om sessionen har tilldelats en annan gren.
+- Skapa inga nya grenar (inga `claude/...`-grenar eller andra) och pusha aldrig till någon annan gren än `main`.
+- Hämta senaste `main` (`git pull --ff-only origin main`) innan du börjar och innan du pushar.
+- Om pushen nekas för att `main` har nya commits: `git fetch origin main && git merge --no-edit FETCH_HEAD`, pusha igen. Aldrig force-push.
+- Skapa inga pull requests om ägaren inte uttryckligen ber om det.
+
 ## Fraktkostnad
 
 När någon frågar vad frakten kostar (per order, dag eller period), räkna enligt [docs/fraktberakning.md](docs/fraktberakning.md).
