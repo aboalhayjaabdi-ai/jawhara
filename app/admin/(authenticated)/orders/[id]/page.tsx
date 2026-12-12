@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { requireAdmin } from "@/lib/admin/auth";
 import { t } from "@/lib/admin/i18n";
-import { parseOrdersListFilters, resolveCarrierOrderIds, getAdjacentOrderIds } from "@/lib/admin/orders-filters";
+import { parseOrdersListFilters, getAdjacentOrderIds } from "@/lib/admin/orders-filters";
 import { financialStatusLabel, fulfillmentStatusLabel, shipmentStatusLabel, paymentLabels, STATUS_TONE_CLASSES } from "@/lib/admin/order-status-labels";
 import { OrderNotesCard } from "@/components/admin/order-notes-card";
 import { FulfillmentForm } from "@/components/admin/fulfillment-form";
@@ -138,13 +138,15 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
   // under (carried via `from`) -- so paging through orders from a filtered/sorted view stays
   // consistent with what's actually above/below the current order in that same list.
   const listFilters = parseOrdersListFilters(from ? Object.fromEntries(new URLSearchParams(from)) : {});
+  // Same as the list page: no channel/carrier filters, staff always on the paid, active list.
+  listFilters.carrier = undefined;
+  listFilters.provider = undefined;
   if (isFulfillmentStaff) {
     listFilters.view = "active";
-    listFilters.carrier = undefined;
-    listFilters.provider = undefined;
+    listFilters.paidOnly = true;
+    listFilters.status = undefined;
   }
-  const carrierOrderIds = listFilters.carrier ? await resolveCarrierOrderIds(listFilters.carrier) : undefined;
-  const { prevId, nextId } = await getAdjacentOrderIds(order.id, listFilters, carrierOrderIds);
+  const { prevId, nextId } = await getAdjacentOrderIds(order.id, listFilters);
   const navHref = (targetId: string) => `/admin/orders/${targetId}${from ? `?from=${encodeURIComponent(from)}` : ""}`;
 
   const fulfillmentLabel = fulfillmentStatusLabel(order.fulfillment_status);

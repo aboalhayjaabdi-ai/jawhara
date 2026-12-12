@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
-import { supabaseService } from "@/lib/supabase/service-client";
 import { requireAdmin } from "@/lib/admin/auth";
 import { t } from "@/lib/admin/i18n";
-import { parseOrdersListFilters, applyOrdersListFilters, resolveCarrierOrderIds, ordersListSource } from "@/lib/admin/orders-filters";
+import { parseOrdersListFilters, applyOrdersListFilters, ordersListSource } from "@/lib/admin/orders-filters";
 import { OrdersFilterBar } from "@/components/admin/orders-filter-bar";
 import { OrdersTable, type OrderRow } from "@/components/admin/orders-table";
 import { OrdersExportPanel } from "@/components/admin/orders-export-panel";
@@ -27,7 +26,6 @@ const FULL_TABS = [
   { label: "Alla", params: {} },
   { label: "Att fulfill", params: { status: "PAID", fulfillment: "UNFULFILLED" } },
   { label: "Ej fulfilled", params: { fulfillment: "UNFULFILLED" } },
-  { label: "Obetalda", params: { status: "UNPAID" } },
   { label: "Fulfilled", params: { fulfillment: "FULFILLED" } },
   { label: "Borttagna", params: { view: "hidden" } },
 ] as const;
@@ -35,7 +33,7 @@ const FULL_TABS = [
 function tabHref(sp: SP, params: Record<string, string>) {
   // A tab is a fresh view: keep the search text and sort order, reset every other filter.
   const next = new URLSearchParams();
-  for (const k of ["q", "sort", "dir"]) if (one(sp[k])) next.set(k, one(sp[k]));
+  for (const k of ["q", "dir"]) if (one(sp[k])) next.set(k, one(sp[k]));
   for (const [k, v] of Object.entries(params)) next.set(k, v);
   const qs = next.toString();
   return qs ? `/admin/orders?${qs}` : "/admin/orders";
@@ -68,11 +66,15 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   // The restricted role never sees hidden/cancelled-order management, exports, syncing, or manual
   // order creation (see lib/admin/permissions.ts + the per-action requireFullAdmin() guards) --
   // "view" is forced to the default "active" list regardless of any query string.
+  // The filter bar only offers fulfillment, dates and newest/oldest; old links with payment,
+  // channel or carrier filters are ignored. Only paid orders are listed (paidOnly, see
+  // lib/admin/orders-filters.ts) except in the owner's "Borttagna" view.
   const filters = parseOrdersListFilters(sp);
+  filters.carrier = undefined;
+  filters.provider = undefined;
   if (isFulfillmentStaff) {
     filters.view = "active";
-    filters.carrier = undefined;
-    filters.provider = undefined;
+    filters.paidOnly = true;
     filters.status = undefined;
   }
   const page = Math.max(1, Number(one(sp.page) || "1") || 1);
@@ -80,23 +82,15 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
 
   const supabase = await createAuthServerClient();
 
-  const [carrierOrderIds, carrierRows] = await Promise.all([
-    filters.carrier ? resolveCarrierOrderIds(filters.carrier) : Promise.resolve(undefined),
-    // Real carrier names seen in fulfillments, for the filter dropdown -- never a hardcoded list.
-    isFulfillmentStaff ? Promise.resolve({ data: [] as { tracking_company: string | null }[] }) : supabaseService.from("fulfillments").select("tracking_company").not("tracking_company", "is", null),
-  ]);
-
   let query = ordersListSource(
     supabase,
     filters,
     "id, order_number, email, currency_code, financial_status, fulfillment_status, total_price, created_at, source, cancelled_at, is_test_order, customers(first_name, last_name), shipping:addresses!orders_shipping_address_id_fkey(first_name, last_name), order_items(count), fulfillments(tracking_company)",
     { count: "exact" }
   );
-  query = applyOrdersListFilters(query, filters, carrierOrderIds);
+  query = applyOrdersListFilters(query, filters);
   const { data: orders, count, error } = await query.range(offset, offset + PAGE_SIZE - 1);
   if (error) console.error("[admin/orders] list query failed", error);
-
-  const carriers = [...new Set((carrierRows.data ?? []).map((r) => r.tracking_company as string))].sort();
 
   const total = count ?? 0;
   const hasNextPage = page * PAGE_SIZE < total;
@@ -128,7 +122,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   );
 
   const searching = !!filters.q;
-  const filtered = searching || ["status", "fulfillment", "provider", "carrier", "date", "from", "to", "customerId"].some((k) => one(sp[k]));
+  const filtered = searching || ["fulfillment", "date", "from", "to", "customerId"].some((k) => one(sp[k]));
   const emptyState = error ? (
     <div className="p-4">
       <Banner tone="critical" title="Ordrarna kunde inte hämtas">
@@ -158,7 +152,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         <div className="adm-card overflow-hidden">
           <Tabs tabs={staffTabs} sp={sp} />
           <OrdersFilterBar mode="fulfillment" locale={locale} />
-          <OrdersTable orders={rows} total={total} mode="fulfillment" locale={locale} returnQuery={returnQuery} emptyState={emptyState} groupByDate={filters.sort !== "total_price"} />
+          <OrdersTable orders={rows} total={total} mode="fulfillment" locale={locale} returnQuery={returnQuery} emptyState={emptyState} groupByDate />
         </div>
         {pagination}
       </div>
@@ -183,8 +177,8 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
 
       <div className="adm-card overflow-hidden">
         <Tabs tabs={FULL_TABS} sp={sp} />
-        <OrdersFilterBar carriers={carriers} />
-        <OrdersTable orders={rows} total={total} viewingHidden={filters.view === "hidden"} returnQuery={returnQuery} emptyState={emptyState} groupByDate={filters.sort !== "total_price"} />
+        <OrdersFilterBar />
+        <OrdersTable orders={rows} total={total} viewingHidden={filters.view === "hidden"} returnQuery={returnQuery} emptyState={emptyState} groupByDate />
       </div>
       {pagination}
     </div>
