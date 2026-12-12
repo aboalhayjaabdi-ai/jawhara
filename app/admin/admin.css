@@ -255,6 +255,11 @@
 .adm-date-input::-webkit-datetime-edit {
   padding: 0;
 }
+/* Empty + unfocused with our own translated hint drawn on top (see DateField). */
+.adm-date-input-hint-hidden,
+.adm-date-input-hint-hidden::-webkit-datetime-edit {
+  color: transparent;
+}
 /* Compact variant for inline table inputs (quantities, prices): small on desktop, still a full
    touch target on phones. */
 .adm-input-sm:where(.adm-input, .adm-select) {
