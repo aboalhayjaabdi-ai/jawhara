@@ -15,7 +15,7 @@ Kort version:
 
 ## Kinesiska spårningsnummer (för fraktpersonalen)
 
-När ägaren skriver produkter och kinesiska spårningsnummer för en period: lägg in dem i tabellen `china_tracking` (migration 0076), en rad per produkt (`order_item_id`, `order_id`, `tracking_number` i versaler utan mellanslag, `source = 'claude'`). Leta upp rätt `order_items`-rad via ordernummer, produktnamn och variant inom perioden. Fråga om det är oklart vilken produkt som avses. Visa vad du lade in.
+När ägaren skriver produkter och kinesiska spårningsnummer för en period: lägg in dem i tabellen `china_tracking` (migration 0076), en rad per produkt (`order_item_id`, `order_id`, `tracking_number` i versaler utan mellanslag, `source = 'claude'`). Leta upp rätt `order_items`-rad via produktnamn, färg och variant inom perioden (ordern lagd då, svensk tid). Färgen står oftast inte i varianten utan är en egen produkt (eget handle): titta på produktbilden om det behövs. Exakt samma produkt i flera ordrar under perioden får samma nummer: ägaren skriver den bara en gång. Fråga bara om det fortfarande är oklart vilken produkt som avses. Visa vad du lade in.
 - Numren syns bara för fraktpersonalen (rollen `fulfillment_staff`) under varje produkt på ordersidan, inte i ägarens admin och aldrig för kunder.
 - Det är inte kundspårning: skapa aldrig leveranser (fulfillments) och skicka inga mejl för dem.
 
