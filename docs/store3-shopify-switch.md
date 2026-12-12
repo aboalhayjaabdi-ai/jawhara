@@ -14,7 +14,7 @@ and Shopify must not be able to trace the checkout back to the site.
 | Checkout pixel | **None** installed in store3. Meta gets the Purchase from the server (CAPI) only. |
 | Webhooks | **None** registered in store3: a webhook URL would point Shopify at the site. Orders come in through the existing pg_cron sweep every 5 minutes (`/api/cron/sync-orders`, which pulls from every configured store) plus the daily Vercel cron and the admin "Synka från Shopify" button. |
 | Admin API (orders, fulfilments, discounts, invoices) | Server-to-server calls from Vercel. Manual invoices are tagged `admin-invoice` (not `jawhara-admin`). |
-| Catalog in store3 | Minimal: handle, title, status, options, variants (price, compare-at price, SKU, taxable, inventory settings, weight). No descriptions, SEO, vendor, tags, product type, images or barcodes. Collections (for discount scoping) have titles only and are on no channel. |
+| Catalog in store3 | Minimal: handle, title, status, options, variants (price, compare-at price, SKU, taxable, inventory settings, weight). No descriptions, SEO, vendor, tags, product type, images or barcodes. Products have random 8-character handles (2026-12-11). Collections: only those a discount scopes to (the jewelry collections of "3 för 2"), with random 8-character titles and handles, on no channel; all others are deleted (`scrub-collections.ts`). The discount sync finds them by `collections.store3_shopify_collection_id`, not by handle. |
 
 ## Scripts (`scripts/store3-shopify/`, write only to store3)
 
@@ -36,6 +36,17 @@ npx tsx scripts/store3-shopify/set-publications.ts --add="<Headless storefront n
 npx tsx scripts/store3-shopify/setup-sweden-shipping.ts --write
 ```
 
+After the handle change, `import-catalog.ts` refuses to run (it matches by handle and would recreate
+everything under the site's handles). Collections clean-up (dry run without `--write`):
+
+```bash
+npx tsx scripts/store3-shopify/scrub-collections.ts --write
+```
+
+Done 2026-12-11 (from a temporary admin page, since removed): 20 jewelry collections kept under random
+names, 22 others deleted (bags incl. brand-named ones, campaigns, "Startsida", "META", ...). Details in
+`audit_log` (`shopify.store3_collections`).
+
 Vercel production also needs `STORE3_SHOPIFY_STOREFRONT_PRIVATE_TOKEN` (Headless private token,
 sensitive). With it set the public token is not used.
 
@@ -49,3 +60,14 @@ Rollback: `SHOPIFY_ACTIVE_STORE=legacy` (the value before the switch), redeploy.
 
 Orders from the legacy store and the second store keep syncing, fulfilling and tracking in the store
 they were placed in, as long as their `SHOPIFY_*` / `NEW_SHOPIFY_*` variables stay set.
+
+## Product handles in store3 (2026-12-11)
+
+Every product in store3 got a random handle (e.g. `edojov50`) instead of the site's readable one;
+the full old/new list is in `docs/shopify-handles.csv`. Only the Shopify `handle` field changed:
+product and variant ids are the same, and the site (its URLs, `products.handle`, the Meta/Google
+feed, pixel/CAPI ids) was not touched. Nothing at runtime reads a store3 product handle (cart,
+checkout, order sync and discounts use ids; the gift line uses a fixed variant id), but the one-off
+scripts in `scripts/store3-shopify/` that match products by handle (`import-catalog.ts`,
+`verify-and-map.ts`) would no longer match: do not re-run them against store3 without changing
+that first. Read-only health check: `python3 scripts/monitoring/shopify-handle-check.py`.

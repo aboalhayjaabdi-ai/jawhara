@@ -141,7 +141,12 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   const destination = (await getRedirectsMap(event)).get(pathname);
   if (destination) {
-    return NextResponse.redirect(new URL(destination, request.url), 308);
+    // Keep the visitor's query string (?fbclid=, utm_*, gclid ...): an ad or catalog link to a
+    // redirected URL must reach the new page with its click id intact, or Meta/Google attribution
+    // for that visit is lost. A destination that has its own query string keeps it as is.
+    const target = new URL(destination, request.url);
+    if (!target.search && request.nextUrl.search) target.search = request.nextUrl.search;
+    return NextResponse.redirect(target, 308);
   }
 
   // A collection's default view is a statically generated page; another page number or sort order

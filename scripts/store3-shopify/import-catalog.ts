@@ -18,6 +18,15 @@
 import { readFileSync } from "node:fs";
 import { store3GraphQL as gql } from "./client.ts";
 
+// store3's products (2026-12-11) and collections (scrub-collections.ts) have since been given random
+// handles, and this script matches by handle: a rerun would recreate every product and collection
+// under the site's own handles, as duplicates. Refuse unless explicitly overridden.
+if (!process.argv.includes("--allow-site-handles")) {
+  throw new Error(
+    "store3's products and collections have random handles now; this script would recreate them under the site's handles. Not run. (Override: --allow-site-handles)"
+  );
+}
+
 const dumpPath = process.argv[2];
 if (!dumpPath) throw new Error("usage: import-catalog.ts <source-dump.json> [--publications=..] [--handles=a,b] [--skip-collections]");
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
