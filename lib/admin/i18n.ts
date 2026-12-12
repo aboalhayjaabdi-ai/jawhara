@@ -55,6 +55,7 @@ const DICTIONARY = {
   "order.shipments": { sv: "Leveranser", zh: "已发货包裹" },
   "order.carrier": { sv: "Transportör", zh: "承运商" },
   "order.trackingNumber": { sv: "Spårningsnummer", zh: "追踪号" },
+  "order.chinaTracking": { sv: "Spårningsnummer (Kina)", zh: "国内快递单号" },
   "order.alreadyCancelled": { sv: "Den här ordern är avbruten.", zh: "此订单已取消。" },
 
   "fulfillment.title": { sv: "Fulfill artiklar", zh: "创建发货单" },
