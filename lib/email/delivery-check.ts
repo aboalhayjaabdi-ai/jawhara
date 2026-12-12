@@ -13,12 +13,12 @@ if (typeof window !== "undefined") {
 
 /** Copy for the "Har du fått ditt paket?" email (lib/email/templates.ts deliveryCheckTemplate). */
 export const DELIVERY_CHECK_DEFAULT_CONTENT: EmailTemplateContent = {
-  subject: "Har du fått ditt paket? — order {{orderNumber}}",
+  subject: "Har du fått ditt paket? – order {{orderNumber}}",
   heading: "Hur gick det med din beställning?",
   introHtml:
-    '<p style="font-size: 14px; line-height: 1.6;">Hej {{firstName}}!</p><p style="font-size: 14px; line-height: 1.6;">Tack för att du handlade hos Jawhara! Vi vill gärna höra hur det gick med din beställning {{orderNumber}}.</p>',
+    "<p>Hej {{firstName}},</p><p>Tack för att du handlade hos Jawhara. Vi vill gärna höra hur det gick med din beställning {{orderNumber}}.</p>",
   outroHtml:
-    '<p style="font-size: 13px; line-height: 1.6; color: #666;">Om något inte är som det ska, oavsett vad, hör av dig till oss först – vi löser det alltid tillsammans med dig.</p>',
+    "<p>Om något inte är som det ska, oavsett vad, hör av dig till oss först – vi löser det tillsammans med dig.</p>",
 };
 
 /** Pre-filled email to support with the order number in the subject. */

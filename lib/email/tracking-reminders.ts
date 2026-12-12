@@ -4,6 +4,8 @@ import { trackingReminderTemplate, type EmailTemplateContent } from "./templates
 import { getLiveEmailTemplate } from "@/lib/admin/email-templates";
 import { buildTrackingLinkUrl } from "@/lib/tracking/token";
 import { deliveryTiming, orderCategory, type DeliveryTiming } from "@/lib/email/system/delivery-stats";
+import { getEmailSettings } from "@/lib/email/system/settings";
+import { getAutomationState } from "@/lib/email/system/automation-state";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/tracking-reminders.ts must never be imported into client code");
@@ -47,7 +49,7 @@ type DueRow = {
   tracking_company: string | null;
   delivered_at: string | null;
   notification_sent_at: string;
-  shipment_tracking_state: { status: string | null } | { status: string | null }[] | null;
+  shipment_tracking_state: { status: string | null; stalled_alerted_at?: string | null } | { status: string | null; stalled_alerted_at?: string | null }[] | null;
   tracking_cache: { raw_status: { status?: string } | null } | { raw_status: { status?: string } | null }[] | null;
   orders: { email: string | null; order_number: string; cancelled_at: string | null; is_test_order: boolean | null } | null;
 };
@@ -82,7 +84,7 @@ export async function sendDueTrackingReminders(
   const { data, error } = await supabaseService
     .from("fulfillments")
     .select(
-      "id, order_id, tracking_number, tracking_company, delivered_at, notification_sent_at, tracking_cache(raw_status), shipment_tracking_state(status), orders!inner(email, order_number, cancelled_at, is_test_order)"
+      "id, order_id, tracking_number, tracking_company, delivered_at, notification_sent_at, tracking_cache(raw_status), shipment_tracking_state(status, stalled_alerted_at), orders!inner(email, order_number, cancelled_at, is_test_order)"
     )
     .not("tracking_number", "is", null)
     .not("notification_sent_at", "is", null)
@@ -119,10 +121,18 @@ export async function sendDueTrackingReminders(
   const run: TrackingReminderRun & { orders: string[] } = { due: rows.length, sent: 0, skipped: 0, failed: 0, orders: [] };
   const test = options.testRecipient;
 
+  // The customer already got the "taking longer than usual" e-mail for this parcel: no second one.
+  const [settings, stalledState] = await Promise.all([getEmailSettings(), getAutomationState("tracking_stalled")]);
+  const lateMailLive = !settings.testMode && !!stalledState?.enabled && settings.delivery.stalledCustomerEmail;
+  const lateMailed = (row: DueRow) => {
+    const st = Array.isArray(row.shipment_tracking_state) ? row.shipment_tracking_state[0] : row.shipment_tracking_state;
+    return lateMailLive && !!st?.stalled_alerted_at;
+  };
+
   const byOrder = new Map<string, DueRow[]>();
   for (const row of rows) {
     const order = row.orders;
-    if (!order?.email || order.cancelled_at || order.is_test_order || isDelivered(row)) {
+    if (!order?.email || order.cancelled_at || order.is_test_order || isDelivered(row) || lateMailed(row)) {
       run.skipped += 1;
       continue;
     }

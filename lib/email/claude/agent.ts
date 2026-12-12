@@ -1,4 +1,6 @@
 import { supabaseService } from "@/lib/supabase/service-client";
+import { storeForNode } from "@/lib/shopify/client";
+import { syncSingleShopifyOrder } from "@/lib/shopify/order-sync-shared";
 import { getEmailSettings, AI_CATEGORIES, type AiCategory, type EmailSettings } from "@/lib/email/system/settings";
 import { notify } from "@/lib/email/system/notifications";
 import { ingestInbound, refreshConversation } from "@/lib/email/inbox/ingest";
@@ -11,7 +13,7 @@ import { cleanReply, guardReply } from "@/lib/email/ai/prompt";
 import { reasonLabel } from "@/lib/email/ai/rules";
 import { threadText } from "@/lib/email/ai/thread";
 import { decideGmail, GMAIL_SYSTEM_REASONS } from "./policy";
-import { agentInstructions } from "./instructions";
+import { agentInstructions, LOOKBACK_DAYS } from "./instructions";
 import { pollShipments } from "@/lib/email/automations/tracking-poll";
 import { deliveryTimeLines, deliveryTimesFor, describeDeliveryTime } from "@/lib/email/system/delivery-times";
 
@@ -183,9 +185,20 @@ export async function startRun() {
   const { data: run, error } = await supabaseService.from("claude_runs").insert({ status: "running" }).select("id").single();
   if (error || !run) throw new ToolError(`Kunde inte starta körningen: ${error?.message ?? "okänt fel"}`);
 
-  const [{ data: approved }, knowledge] = await Promise.all([
+  const [{ data: approved }, knowledge, { data: older }] = await Promise.all([
     supabaseService.from("ai_reply_drafts").select("id, gmail_thread_id, conversation_id").eq("channel", "gmail").eq("status", "approved").order("created_at").limit(20),
     loadKnowledge(),
+    // Customer threads still waiting for an answer that the Gmail search window no longer covers
+    // (a long backlog, or a test-mode draft): they are triaged too, so no case is forgotten.
+    supabaseService
+      .from("email_conversations")
+      .select("gmail_thread_id")
+      .eq("needs_reply", true)
+      .not("gmail_thread_id", "is", null)
+      .lt("last_inbound_at", new Date(now.getTime() - (LOOKBACK_DAYS - 1) * 86_400_000).toISOString())
+      .gte("last_inbound_at", new Date(now.getTime() - 120 * 86_400_000).toISOString())
+      .order("last_inbound_at")
+      .limit(50),
   ]);
   const own = ownAddresses(settings);
   return {
@@ -198,6 +211,7 @@ export async function startRun() {
     instructions: agentInstructions({ gmailAddress: settings.ai.gmailAddress, ownAddresses: own, testMode: settings.testMode, testRecipients: settings.testRecipients }),
     store_information: knowledge,
     approved_to_send: (approved ?? []).map((d) => ({ draft_id: d.id, gmail_thread_id: d.gmail_thread_id })),
+    older_open_threads: (older ?? []).map((c: any) => c.gmail_thread_id as string),
   };
 }
 
@@ -242,9 +256,14 @@ export async function triageThreads(runIdRaw: unknown, threads: unknown) {
   const knownBy = new Map((known ?? []).map((m: any) => [String(m.provider_id).slice(6), m]));
   const knownIds = (known ?? []).map((m: any) => m.id);
   const { data: waiting } = knownIds.length
-    ? await supabaseService.from("ai_reply_drafts").select("inbound_message_id").in("inbound_message_id", knownIds).in("status", ["pending_approval", "approved"])
+    ? await supabaseService.from("ai_reply_drafts").select("inbound_message_id, status, approval_reasons").in("inbound_message_id", knownIds).in("status", ["pending_approval", "approved"])
     : { data: [] as any[] };
-  const waitingFor = new Set((waiting ?? []).map((d: any) => d.inbound_message_id));
+  const settings = await getEmailSettings({ fresh: true });
+  // A draft that was only held because test mode was on is answered anew once test mode is off,
+  // so no customer is left waiting on a test-mode draft.
+  const testOnly = (d: any) => d.status === "pending_approval" && !settings.testMode && ((d.approval_reasons ?? []) as string[]).every((r) => r === "test_mode");
+  const waitingFor = new Set((waiting ?? []).filter((d: any) => !testOnly(d)).map((d: any) => d.inbound_message_id));
+  const staleTestDraft = new Set((waiting ?? []).filter(testOnly).map((d: any) => d.inbound_message_id));
 
   const out = list.map((t) => {
     const claim = claimBy.get(t.thread_id);
@@ -257,6 +276,7 @@ export async function triageThreads(runIdRaw: unknown, threads: unknown) {
     if (claim?.skipped && claim.gmail_message_id === t.latest_message_id) return { thread_id: t.thread_id, action: "none", reason: "Inget kundmejl (överhoppat tidigare)" };
     if (claim && !claim.skipped && claim.run_id !== run.id && claim.expires_at > nowIso) return { thread_id: t.thread_id, action: "none", reason: "Hanteras av en annan körning" };
     if (msg && waitingFor.has(msg.id)) return { thread_id: t.thread_id, action: "none", reason: "Svaret väntar på ägarens godkännande" };
+    if (msg && staleTestDraft.has(msg.id)) return { thread_id: t.thread_id, action: "handle", reason: "Utkast från testläget, inte skickat. Ta bort det gamla Gmail-utkastet i tråden (list_drafts med to:kundens adress, delete_draft för utkastet med samma threadId) och svara nu." };
     if (msg && conv?.last_outbound_at && conv.last_outbound_at > (msg.sent_at ?? msg.created_at)) return { thread_id: t.thread_id, action: "none", reason: "Besvarad från adminpanelen" };
     return { thread_id: t.thread_id, action: "handle", reason: "Obesvarat kundmejl" };
   });
@@ -685,10 +705,29 @@ export async function startApprovedSend(runIdRaw: unknown, draftIdRaw: unknown) 
 
 // ------------------------------------------------------------------ lookups
 
-/** Fresh carrier data for the order before Claude answers (checked within the last 30 minutes). */
+/**
+ * Fresh data before Claude answers: the order is re-read from Shopify (payment, refunds,
+ * cancellation, shipments -- in case a webhook was missed) and the carrier status is checked
+ * (within the last 30 minutes). Both are time-boxed and never block the answer.
+ */
 async function refreshOrderTracking(orderId: string | null) {
   if (!orderId) return;
+  await refreshOrderFromShopify(orderId);
   await pollShipments({ orderId, maxAgeMinutes: 30, limit: 5, budgetMs: 12_000 }).catch((e) => console.error("refreshOrderTracking failed", e));
+}
+
+async function refreshOrderFromShopify(orderId: string) {
+  try {
+    const { data: o } = await supabaseService.from("orders").select("shopify_id").eq("id", orderId).maybeSingle();
+    const sid = String(o?.shopify_id ?? "").replace(/\D/g, "");
+    if (!sid) return;
+    const gid = `gid://shopify/Order/${sid}`;
+    const store = await storeForNode(gid);
+    if (!store) return;
+    await Promise.race([syncSingleShopifyOrder(gid, store), new Promise((r) => setTimeout(r, 10_000))]);
+  } catch (e) {
+    console.error("refreshOrderFromShopify failed", e);
+  }
 }
 
 export async function orderDetails(runIdRaw: unknown, threadIdRaw: unknown, orderNumberRaw: unknown) {

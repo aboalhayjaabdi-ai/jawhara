@@ -246,7 +246,7 @@ export function deliveryCheckTemplate(
   params: { orderNumber: string; contactUrl: string; trackingPageUrl: string; reviewItems?: ReviewRequestItem[]; firstName?: string | null }
 ) {
   const { orderNumber, contactUrl, trackingPageUrl, reviewItems = [], firstName } = params;
-  // "Hej {{firstName}}!" becomes "Hej Sara!", or "Hej!" when the order has no name.
+  // "Hej {{firstName}}," becomes "Hej Sara,", or "Hej," when the order has no name.
   const intro = richText(
     content.introHtml.replace(/\{\{\s*orderNumber\s*\}\}/g, escapeHtml(orderNumber)).replace(/ ?\{\{\s*firstName\s*\}\}/g, firstName ? ` ${escapeHtml(firstName)}` : "")
   );

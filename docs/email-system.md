@@ -87,6 +87,26 @@ Principer:
   vanliga frågor, produktinformationen, statistiken och ägarens tidigare Gmail-svar. Där gamla svar
   krockar med villkoren eller konsumentköplagen gäller villkoren och lagen. Posterna redigeras i admin.
 
+### Slutlig kvalitetssäkring (2026-12-12, migration 0077 ska köras)
+
+- Inga dubbla mejl om samma sak:
+  - Påminnelsen om spårning skickas inte om kunden redan har fått mejlet om försenad leverans.
+  - Recensionsförfrågan väntar 21 dagar efter "Har du fått ditt paket?", som redan har
+    recensionslänkar.
+- Claude-kundservicen:
+  - Söker i inkorgen 30 dagar bakåt.
+  - Får dessutom äldre obesvarade ärenden från databasen (`older_open_threads` i start_run, upp till
+    120 dagar).
+  - Hinner en körning inte allt, tas resten vid nästa körning.
+  - Utkast som bara skapades för att testläget var på besvaras på nytt när testläget stängs av. Det
+    gamla Gmail-utkastet tas då bort.
+- Färska uppgifter: innan Claude svarar läses ordern om direkt från Shopify, så betalning,
+  återbetalningar, avbokning och leveranser stämmer även om en webhook har missats. Spårningen kontrolleras
+  också, högst 30 minuter gammal.
+- Övergivna varukorgar visar produktbilder: Shopify skickar inga bilder, så de hämtas via varianten.
+- Kunskapsbasen fick åtta nya poster (0077): ändra en order, rabattkoder och 3 för 2, lager, utlandsfrakt och avgifter vid leverans,
+  spårning som inte fungerar, betalning och kvitto, samarbeten, samt arga kunder och juridiska frågor.
+
 ## Kvar att göra (i den här ordningen)
 
 Klart (2026-12-10):

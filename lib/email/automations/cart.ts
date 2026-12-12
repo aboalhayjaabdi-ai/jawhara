@@ -5,6 +5,7 @@ import { getAutomationState } from "@/lib/email/system/automation-state";
 import { firstNameOf, normalizeEmail } from "@/lib/email/system/format";
 import { escapeHtml } from "@/lib/email/system/format";
 import type { EmailItem } from "@/lib/email/system/design";
+import { getOrderItemImages } from "@/lib/order-images";
 import type { AutomationHandler, HandlerContext, JobRow, PrepareResult } from "@/lib/email/system/types";
 
 if (typeof window !== "undefined") {
@@ -31,11 +32,15 @@ async function verifyLines(lines: CartLine[]): Promise<{ available: EmailItem[];
     for (const col of cols) {
       const { data } = await supabaseService
         .from("product_variants")
-        .select(`id, price, inventory_quantity, inventory_tracked, inventory_policy, ${col}, products!inner(status, handle)`)
+        .select(`id, product_id, price, inventory_quantity, inventory_tracked, inventory_policy, ${col}, products!inner(status, handle)`)
         .in(col, ids);
       for (const v of (data ?? []) as any[]) found.set(String(v[col]), v);
     }
   }
+  // Shopify checkouts carry no image, so the shop's own product photos are used (as in order e-mails).
+  const images = await getOrderItemImages(
+    [...found.values()].map((v) => ({ id: String(v.id), variantId: String(v.id), productId: v.product_id ?? null }))
+  ).catch(() => ({} as Record<string, { imageUrl: string | null }>));
   const available: EmailItem[] = [];
   let unavailable = 0;
   let total = 0;
@@ -53,7 +58,7 @@ async function verifyLines(lines: CartLine[]): Promise<{ available: EmailItem[];
     }
     const price = Number(v.price ?? l.price);
     total += price * l.quantity;
-    available.push({ title: l.title, variantTitle: l.variantTitle, qty: l.quantity, unitPrice: price, imageUrl: l.imageUrl, url: v.products?.handle ? `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://jawhara.se"}/products/${v.products.handle}` : null });
+    available.push({ title: l.title, variantTitle: l.variantTitle, qty: l.quantity, unitPrice: price, imageUrl: l.imageUrl ?? images[String(v.id)]?.imageUrl ?? null, url: v.products?.handle ? `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://jawhara.se"}/products/${v.products.handle}` : null });
   }
   return { available, unavailable, total };
 }

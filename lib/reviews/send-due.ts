@@ -11,6 +11,7 @@ const BATCH_SIZE = 100;
 const ELIGIBLE_FINANCIAL_STATUSES = ["paid", "partially_refunded"];
 /** Never before the order is delivered: checked again daily, given up this long after the order. */
 const GIVE_UP_DAYS = 90;
+const REVIEW_GAP_DAYS = 21;
 const DAY_MS = 86_400_000;
 
 /** Every shipment of the order delivered according to the carrier (or marked delivered). */
@@ -98,6 +99,24 @@ export async function sendDueReviewRequests(options: { now?: Date; testRecipient
       if ((order.fulfillment_status ?? "").toLowerCase() !== "fulfilled" || !(await orderDelivered(row.order_id))) {
         const tooOld = now.getTime() - new Date(order.created_at).getTime() > GIVE_UP_DAYS * DAY_MS;
         await setStatus(row.id, tooOld ? { status: "skipped", last_error: "Leveransen bekräftades aldrig i spårningen" } : { status: "scheduled", send_after: new Date(now.getTime() + DAY_MS).toISOString() });
+        run.skipped += 1;
+        continue;
+      }
+
+      // The delivery check (with review links) went out recently: wait, so the customer never gets
+      // two review requests within a few days.
+      const { data: check } = await supabaseService
+        .from("audit_log")
+        .select("created_at")
+        .eq("action", "email.delivery_check_sent")
+        .eq("entity_type", "order")
+        .eq("entity_id", row.order_id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const checkAt = check?.created_at ? new Date(check.created_at).getTime() : 0;
+      if (checkAt && now.getTime() - checkAt < REVIEW_GAP_DAYS * DAY_MS) {
+        await setStatus(row.id, { status: "scheduled", send_after: new Date(checkAt + REVIEW_GAP_DAYS * DAY_MS).toISOString() });
         run.skipped += 1;
         continue;
       }

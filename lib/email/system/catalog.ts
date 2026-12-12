@@ -216,7 +216,7 @@ export const TEMPLATES: TemplateDef[] = [
     variables: COMMON_VARS,
     sections: ["steps", "intro", "tracking", "button", "outro"],
     defaults: {
-      subject: "Ditt paket är på väg — order {{orderNumber}}",
+      subject: "Ditt paket är på väg – order {{orderNumber}}",
       preheader: "Följ ditt paket hela vägen fram.",
       heading: "Ditt paket är på väg till dig",
       introHtml: p("Hej!") + p("Vi ville bara påminna dig om att din beställning är på väg. Paketet har lämnat oss och rör sig mot dig – du kan följa hela resan via länken nedan."),
