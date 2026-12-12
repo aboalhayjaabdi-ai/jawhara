@@ -67,10 +67,11 @@ export async function GET() {
       // Ranked lists ("topp100-smycken": all-time best-selling jewellery) get their own field, so a
       // product set can always select them even when custom_label_0 is full for that product.
       const customLabel3 = p.collectionHandles.filter((h) => h.startsWith("topp")).sort().join(",");
-      // "3 FÖR 2" only on products in the active 3-för-2 discount (jewellery). The catalog ad
+      // "smycke" only on products in the active 3-för-2 discount (jewellery). The catalog ad
       // template shows its "3 FÖR 2" text with the condition "Custom label 4" -> "is equal to" ->
-      // "3 FÖR 2", so bags and wallets never get it. Empty when the discount is paused.
-      const customLabel4 = p.threeForTwo ? "3 FÖR 2" : "";
+      // "smycke", so bags and wallets never get it. Plain lowercase ASCII on purpose: "3 FÖR 2"
+      // never matched in Meta's template condition. Empty when the discount is paused.
+      const customLabel4 = p.threeForTwo ? "smycke" : "";
 
       return `
     <item>
