@@ -23,6 +23,7 @@ export const GMAIL_SYSTEM_REASONS = {
   unverified_fact: "Svaret nämner uppgifter som inte finns i underlaget",
   unverified_link: "Svaret innehåller en länk som inte är verifierad",
   chinese_text: "Svaret innehåller kinesisk text",
+  first_person: "Svaret skriver \"jag\" i stället för \"vi\"",
   empty_reply: "Svaret är tomt",
 } as const;
 
@@ -43,7 +44,7 @@ export type GmailDecisionInput = {
   identityVerified: boolean;
   firstContact: boolean;
   autoRepliesInThread: number;
-  guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text">;
+  guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person">;
   replyLength: number;
   /** 1 for the first proposal, 2 after one revision, ... */
   attempt: number;
