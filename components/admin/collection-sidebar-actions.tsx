@@ -6,6 +6,9 @@ import { updateCollectionHandle } from "@/app/admin/(authenticated)/collections/
 import { deleteCollection } from "@/app/admin/(authenticated)/collections/[id]/actions/delete";
 import { DiscountImpactWarning } from "@/components/admin/discount-impact-warning";
 import type { DiscountImpact } from "@/lib/admin/discount-guard";
+import { Card } from "./ui";
+import { Dialog } from "./dialog";
+import { toast } from "./confirm-dialog";
 
 export function CollectionSidebarActions({
   collectionId,
@@ -35,7 +38,11 @@ export function CollectionSidebarActions({
     setHandleError(null);
     startTransition(async () => {
       const result = await updateCollectionHandle(collectionId, handleValue, confirmed);
-      if (result.ok) setNeedsHandleConfirm(false);
+      if (result.ok) {
+        setNeedsHandleConfirm(false);
+        toast("Handle uppdaterad");
+        router.refresh();
+      }
       else if (result.needsConfirmation) {
         setNeedsHandleConfirm(true);
         setHandleError(result.error);
@@ -47,70 +54,87 @@ export function CollectionSidebarActions({
     setDeleteError(null);
     startTransition(async () => {
       const result = await deleteCollection(collectionId, deleteConfirmText === title);
-      if (result.ok) router.push("/admin/collections");
+      if (result.ok) {
+        toast("Kollektionen raderades");
+        router.push("/admin/collections");
+      }
       else setDeleteError(result.error);
     });
   }
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-lg border border-gray-200 bg-white p-5">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Källa</div>
-        <span className={`rounded-md px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${source === "shopify" ? "bg-gray-100 text-gray-700" : "text-gray-400"}`}>
-          {source === "shopify" ? "Shopify" : "Manuell"}
-        </span>
-      </div>
-
-      <div className="rounded-lg border border-gray-200 bg-white p-5">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Handle</div>
-        <div className="flex gap-2">
-          <input value={handleValue} onChange={(e) => setHandleValue(e.target.value)} className="flex-1 rounded-md border border-gray-200 px-3 py-2 text-sm" />
-          <button type="button" onClick={() => saveHandle(false)} disabled={isPending} className="rounded-md border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50">
-            Spara
-          </button>
-        </div>
-        {handleError && <div className="mt-2 text-xs text-rose-600">{handleError}</div>}
+    <div className="flex flex-col gap-4">
+      <Card title="Webbadress" bodyClassName="space-y-2">
+        <label className="block">
+          <span className="adm-label">Handle</span>
+          <div className="flex gap-2">
+            <input
+              value={handleValue}
+              onChange={(e) => {
+                setHandleValue(e.target.value);
+                setNeedsHandleConfirm(false);
+              }}
+              autoComplete="off"
+              spellCheck={false}
+              className="adm-input min-w-0 flex-1"
+            />
+            <button type="button" onClick={() => saveHandle(false)} disabled={isPending || handleValue.trim() === handle} className="adm-btn flex-shrink-0">
+              Spara
+            </button>
+          </div>
+        </label>
+        <p className="break-all text-xs text-gray-500">/collections/{handleValue || handle}</p>
+        {handleError && <div className="text-xs text-[#c70a24]">{handleError}</div>}
         {needsHandleConfirm && (
-          <button type="button" onClick={() => saveHandle(true)} className="mt-2 rounded-md bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700">
+          <button type="button" onClick={() => saveHandle(true)} disabled={isPending} className="adm-btn-critical adm-btn-sm">
             Byt ändå
           </button>
         )}
-      </div>
+        <p className="text-xs text-gray-500">Källa: {source === "shopify" ? "Importerad från Shopify" : "Skapad manuellt"}</p>
+      </Card>
 
       {discountImpact.length > 0 && <DiscountImpactWarning impact={discountImpact} />}
 
-      <div className="rounded-lg border border-rose-200 bg-rose-50 p-5">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-rose-700">Radera kollektion</div>
-        <p className="text-xs text-rose-700">
-          {productCount} produkt(er) tappar kopplingen till kollektionen (produkterna raderas inte). Övervägning: produkterna finns kvar, bara listningen tas bort.
+      <Card title="Radera kollektion" bodyClassName="space-y-3 text-[13px]">
+        <p className="text-gray-600">
+          {productCount} {productCount === 1 ? "produkt" : "produkter"} tappar kopplingen till kollektionen. Produkterna i sig raderas inte.
         </p>
-        {!showDelete ? (
-          <button type="button" onClick={() => setShowDelete(true)} className="mt-3 text-xs font-medium text-rose-700 underline hover:text-rose-900">
-            Radera permanent…
-          </button>
-        ) : (
-          <div className="mt-3 space-y-2">
-            <label className="text-xs text-rose-700">
-              Skriv <strong>{title}</strong> för att bekräfta
-            </label>
-            <input value={deleteConfirmText} onChange={(e) => setDeleteConfirmText(e.target.value)} className="w-full rounded-md border border-rose-300 px-3 py-2 text-sm" />
-            {deleteError && <div className="text-xs text-rose-700">{deleteError}</div>}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={confirmDelete}
-                disabled={isPending || deleteConfirmText !== title}
-                className="rounded-md bg-rose-600 px-3 py-2 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50"
-              >
-                Radera permanent
-              </button>
-              <button type="button" onClick={() => setShowDelete(false)} className="text-xs text-gray-500 hover:text-gray-900">
-                Avbryt
-              </button>
+        <button type="button" onClick={() => (setDeleteConfirmText(""), setDeleteError(null), setShowDelete(true))} className="adm-btn adm-btn-sm text-[#c70a24]">
+          Radera kollektion…
+        </button>
+      </Card>
+
+      <Dialog
+        open={showDelete}
+        onClose={() => !isPending && setShowDelete(false)}
+        role="alertdialog"
+        title="Radera kollektionen permanent?"
+        footer={
+          <>
+            <button type="button" onClick={() => setShowDelete(false)} disabled={isPending} className="adm-btn">
+              Avbryt
+            </button>
+            <button type="button" onClick={confirmDelete} disabled={isPending || deleteConfirmText !== title} className="adm-btn-critical">
+              {isPending ? "Raderar…" : "Radera permanent"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-[13px] text-gray-700">
+          <p>Kollektionen och dess sida i webbutiken tas bort. Det går inte att ångra.</p>
+          <label className="block">
+            <span className="adm-label">
+              Skriv <strong className="font-semibold text-gray-900">{title}</strong> för att bekräfta
+            </span>
+            <input value={deleteConfirmText} onChange={(e) => setDeleteConfirmText(e.target.value)} autoComplete="off" className="adm-input w-full" />
+          </label>
+          {deleteError && (
+            <div role="alert" className="rounded-lg bg-[#fee9e8] px-3 py-2 text-[#8e0b21]">
+              {deleteError}
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      </Dialog>
     </div>
   );
 }

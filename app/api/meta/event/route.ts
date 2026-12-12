@@ -1,3 +1,4 @@
+import { isIPv6 } from "node:net";
 import { NextRequest, NextResponse } from "next/server";
 import { getMarketingSettings } from "@/lib/admin/marketing-settings";
 import { postToMetaWithRetry, sha256 } from "@/lib/marketing/capi-purchase";
@@ -10,7 +11,9 @@ import { postToMetaWithRetry, sha256 } from "@/lib/marketing/capi-purchase";
  * the page navigating away to Shopify checkout before the pixel request finished).
  *
  * The client only calls this after cookie consent (same gate as the pixel itself). The request's
- * own IP and User-Agent are added here -- the two signals Meta weighs most for matching.
+ * own IP and User-Agent are added here -- the two signals Meta weighs most for matching. The site is
+ * IPv4-only, so that IP is always IPv4; when the browser found its own IPv6 address (client_ip, see
+ * meta-server-events.ts) that one is sent instead, matching what the pixel reports to Meta.
  *
  * Purchase is deliberately NOT accepted here: it is only ever reported from a confirmed Shopify
  * order (lib/marketing/capi-purchase.ts), never from untrusted browser input.
@@ -95,7 +98,9 @@ export async function POST(req: NextRequest) {
   if (!settings.metaPixelId || !settings.metaCapiAccessToken) return new NextResponse(null, { status: 204 });
 
   const userData: Record<string, unknown> = {};
-  const ip = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const headerIp = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const browserIpv6 = typeof body.client_ip === "string" && body.client_ip.length <= 45 && isIPv6(body.client_ip) ? body.client_ip : undefined;
+  const ip = browserIpv6 ?? headerIp;
   if (ip) userData.client_ip_address = ip;
   const ua = req.headers.get("user-agent");
   if (ua) userData.client_user_agent = ua.slice(0, 500);

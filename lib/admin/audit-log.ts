@@ -50,10 +50,14 @@ export async function listAuditLog(filters: AuditLogFilters, page: number): Prom
   const supabase = await createAuthServerClient();
   let query = supabase.from("audit_log").select("id, actor_id, action, entity_type, entity_id, detail, created_at", { count: "exact" });
 
-  if (filters.q) query = query.ilike("action", `%${filters.q}%`);
+  const q = filters.q?.trim().replace(/[\\%_]/g, "\\$&");
+  if (q) query = query.ilike("action", `%${q}%`);
   if (filters.entityType) query = query.eq("entity_type", filters.entityType);
-  if (filters.from) query = query.gte("created_at", filters.from);
-  if (filters.to) query = query.lt("created_at", filters.to);
+  // Dates come from <input type="date"> (YYYY-MM-DD); "to" is inclusive, so it ends at the start of
+  // the following day (it used to exclude the chosen day entirely).
+  const isDate = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+  if (isDate(filters.from)) query = query.gte("created_at", filters.from!);
+  if (isDate(filters.to)) query = query.lt("created_at", new Date(Date.parse(filters.to!) + 86400_000).toISOString().slice(0, 10));
 
   query = query.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 

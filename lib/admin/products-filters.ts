@@ -27,6 +27,18 @@ export function parseProductsListFilters(sp: SearchParams): ProductsListFilters 
   };
 }
 
+/** 2+ character searches use the admin search engine (migrations 0058/0059): title, SKU,
+ * barcode, variant options, handle, tags, type, vendor, product/variant ids, with typo tolerance. */
+export function usesProductSearchEngine(q?: string): boolean {
+  return !!q && q.trim().length >= 2;
+}
+
+/** `products`, or the `admin_search_products` row function when searching -- see ordersListSource. */
+export function productsListSource(client: any, filters: ProductsListFilters, columns: string, options?: { count?: "exact" }): any {
+  if (usesProductSearchEngine(filters.q)) return client.rpc("admin_search_products", { p_q: (filters.q ?? "").trim().slice(0, 120) }, options).select(columns);
+  return client.from("products").select(columns, options);
+}
+
 /** Applies the q/status/vendor/sort filters to a products-rooted query builder. `collectionId` and
  * `stockLevel` can't be expressed as a plain predicate on `products` alone (they depend on
  * `collection_products`/`product_variants`), so callers resolve those separately (see
@@ -38,7 +50,10 @@ export function applyProductsListFilters<T extends { or: Function; eq: Function;
   baseIds?: string[]
 ): T {
   let q: any = query;
-  if (filters.q) q = q.or(`title.ilike.%${filters.q}%,vendor.ilike.%${filters.q}%`);
+  if (filters.q && !usesProductSearchEngine(filters.q)) {
+    const term = filters.q.trim().replace(/[,()*%\\]/g, "");
+    if (term) q = q.or(`title.ilike.%${term}%,vendor.ilike.%${term}%`);
+  }
   if (filters.status) q = q.eq("status", filters.status);
   if (filters.vendor) q = q.eq("vendor", filters.vendor);
   if (baseIds) q = q.in("id", baseIds);

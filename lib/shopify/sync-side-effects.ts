@@ -63,5 +63,5 @@ export async function maybeSendCancellationEmail(orderId: string): Promise<void>
       variantTitleSnapshot: i.variant_title_snapshot,
     }))
   );
-  await sendOrderCancellationEmail({ to: order.email, orderNumber: order.order_number, items: lineItems, reason: order.cancel_reason || null });
+  await sendOrderCancellationEmail({ to: order.email, orderNumber: order.order_number, items: lineItems, reason: order.cancel_reason || null, orderId });
 }

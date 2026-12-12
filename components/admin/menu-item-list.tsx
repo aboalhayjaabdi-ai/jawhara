@@ -1,108 +1,108 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { reorderMenuItemsAction, addMenuItemAction, updateMenuItemAction, deleteMenuItemAction } from "@/app/admin/(authenticated)/storefront/menus/actions";
 import type { Menu, MenuItem } from "@/lib/admin/storefront-menus";
+import { confirmAction, toast } from "@/components/admin/confirm-dialog";
+import { Dialog } from "@/components/admin/dialog";
+import { IconDrag, IconEdit, IconPlus, IconTrash } from "@/components/admin/icons";
 
-function SortableItemRow({ item, onEdit, onDelete }: { item: MenuItem; onEdit: () => void; onDelete: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
+function SortableItemRow({ item, onEdit, onDelete, disabled }: { item: MenuItem; onEdit: () => void; onDelete: () => void; disabled: boolean }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   return (
-    <div ref={setNodeRef} style={style} className="flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-2">
-      <span {...attributes} {...listeners} className="cursor-grab select-none text-gray-400 active:cursor-grabbing">
-        ⠿
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="text-sm text-gray-900">{item.title}</div>
-        <div className="truncate text-xs text-gray-400">{item.href}</div>
-      </div>
-      <button type="button" onClick={onEdit} className="text-xs font-medium text-gray-700 underline hover:text-gray-900">
-        Redigera
+    <li ref={setNodeRef} style={style} className="flex items-center gap-1.5 bg-white py-1.5 pl-1 pr-2">
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        className="flex h-9 w-7 flex-shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 active:cursor-grabbing"
+        aria-label={`Flytta ${item.title}`}
+      >
+        <IconDrag className="h-4 w-4" />
       </button>
-      {!confirmDelete ? (
-        <button type="button" onClick={() => setConfirmDelete(true)} className="text-xs text-rose-600">
-          Ta bort
-        </button>
-      ) : (
-        <>
-          <button type="button" onClick={onDelete} className="text-xs font-medium text-rose-700">
-            Bekräfta
-          </button>
-          <button type="button" onClick={() => setConfirmDelete(false)} className="text-xs text-gray-400">
-            Avbryt
-          </button>
-        </>
-      )}
-    </div>
+      <button type="button" onClick={onEdit} className="min-w-0 flex-1 py-0.5 text-left">
+        <div className="truncate text-[13px] font-medium text-gray-900">{item.title}</div>
+        <div className="truncate text-xs text-gray-500">{item.href}</div>
+      </button>
+      <button type="button" onClick={onEdit} aria-label={`Redigera ${item.title}`} title="Redigera" className="adm-btn-plain adm-btn-icon flex-shrink-0">
+        <IconEdit className="h-4 w-4" />
+      </button>
+      <button type="button" onClick={onDelete} disabled={disabled} aria-label={`Ta bort ${item.title}`} title="Ta bort" className="adm-btn-plain adm-btn-icon flex-shrink-0 hover:text-[#8e0b21]">
+        <IconTrash className="h-4 w-4" />
+      </button>
+    </li>
   );
 }
 
+/** One storefront menu: drag to reorder, add/edit in a dialog, delete with confirmation. Changes
+ * are live immediately (menus have no draft step), so every failed save is rolled back and said. */
 export function MenuItemList({ menu }: { menu: Menu }) {
+  const router = useRouter();
   const [items, setItems] = useState(menu.items);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editHref, setEditHref] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newHref, setNewHref] = useState("");
+  const [editing, setEditing] = useState<{ id: string | null; title: string; href: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const [isPending, startTransition] = useTransition();
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  // Follow the server after refreshes (new items get their real ids from the database).
+  useEffect(() => setItems(menu.items), [menu.items]);
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    setItems((prev) => {
-      const oldIndex = prev.findIndex((i) => i.id === active.id);
-      const newIndex = prev.findIndex((i) => i.id === over.id);
-      const next = arrayMove(prev, oldIndex, newIndex);
-      startTransition(() => {
-        reorderMenuItemsAction(menu.id, next.map((i) => i.id));
-      });
-      return next;
-    });
-  }
-
-  function startEdit(item: MenuItem) {
-    setEditingId(item.id);
-    setEditTitle(item.title);
-    setEditHref(item.href);
-  }
-
-  function saveEdit() {
-    setError(null);
+    const previous = items;
+    const next = arrayMove(items, items.findIndex((i) => i.id === active.id), items.findIndex((i) => i.id === over.id));
+    setItems(next);
     startTransition(async () => {
-      const result = await updateMenuItemAction(editingId!, editTitle, editHref);
-      if (result.ok) {
-        setItems((prev) => prev.map((i) => (i.id === editingId ? { ...i, title: editTitle, href: editHref } : i)));
-        setEditingId(null);
-      } else {
-        setError(result.error);
+      const result = await reorderMenuItemsAction(menu.id, next.map((i) => i.id));
+      if (!result.ok) {
+        setItems(previous);
+        toast(result.error || "Ordningen kunde inte sparas", { error: true });
       }
     });
   }
 
-  function handleDelete(id: string) {
-    setItems((prev) => prev.filter((i) => i.id !== id));
-    startTransition(() => {
-      deleteMenuItemAction(id);
+  async function handleDelete(item: MenuItem) {
+    const ok = await confirmAction({ title: `Ta bort ”${item.title}”?`, message: "Länken försvinner från webbutikens meny direkt.", confirmLabel: "Ta bort", destructive: true });
+    if (!ok) return;
+    const previous = items;
+    setItems(items.filter((i) => i.id !== item.id));
+    startTransition(async () => {
+      const result = await deleteMenuItemAction(item.id);
+      if (result.ok) toast("Länken togs bort");
+      else {
+        setItems(previous);
+        toast(result.error || "Länken kunde inte tas bort", { error: true });
+      }
     });
   }
 
-  function handleAdd() {
+  function save() {
+    if (!editing) return;
+    const title = editing.title.trim();
+    const href = editing.href.trim();
+    if (!title || !href) {
+      setError("Ange både titel och länk.");
+      return;
+    }
     setError(null);
     startTransition(async () => {
-      const result = await addMenuItemAction(menu.id, newTitle, newHref);
+      const result = editing.id ? await updateMenuItemAction(editing.id, title, href) : await addMenuItemAction(menu.id, title, href);
       if (result.ok) {
-        setItems((prev) => [...prev, { id: crypto.randomUUID(), title: newTitle, href: newHref, position: prev.length }]);
-        setNewTitle("");
-        setNewHref("");
-        setAdding(false);
+        if (editing.id) setItems((prev) => prev.map((i) => (i.id === editing.id ? { ...i, title, href } : i)));
+        toast(editing.id ? "Länken sparades" : "Länken lades till");
+        setEditing(null);
+        router.refresh();
       } else {
         setError(result.error);
       }
@@ -110,56 +110,94 @@ export function MenuItemList({ menu }: { menu: Menu }) {
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-      <div className="mb-3 text-sm font-semibold text-gray-900">{menu.label}</div>
-      <div className="space-y-2">
-        {/* Explicit id -- without it dnd-kit's auto-generated aria-describedby counter drifts
-            between the server render and the client hydration pass whenever more than one
-            DndContext mounts on a page (e.g. two menus here), causing a hydration warning. */}
+    <section className="adm-card overflow-hidden">
+      <div className="adm-card-header">
+        <h2 className="adm-card-title">{menu.label}</h2>
+        <span className="text-xs text-gray-500">{items.length} länkar</span>
+      </div>
+      {items.length === 0 ? (
+        <p className="px-4 py-6 text-center text-[13px] text-gray-500">Menyn är tom.</p>
+      ) : (
+        /* Explicit id – without it dnd-kit's auto-generated aria-describedby counter drifts
+           between the server render and the client hydration pass whenever more than one
+           DndContext mounts on a page (e.g. two menus here), causing a hydration warning. */
         <DndContext id={`menu-${menu.id}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-            {items.map((item) =>
-              editingId === item.id ? (
-                <div key={item.id} className="rounded-md border border-gray-300 bg-white p-2">
-                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Titel" className="mb-1 w-full rounded-md border border-gray-200 px-2 py-1 text-sm" />
-                  <input value={editHref} onChange={(e) => setEditHref(e.target.value)} placeholder="Länk" className="mb-1 w-full rounded-md border border-gray-200 px-2 py-1 text-sm" />
-                  <div className="flex gap-2">
-                    <button type="button" onClick={saveEdit} className="rounded-md bg-gray-900 px-2 py-1 text-xs text-white">
-                      Spara
-                    </button>
-                    <button type="button" onClick={() => setEditingId(null)} className="text-xs text-gray-500">
-                      Avbryt
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <SortableItemRow key={item.id} item={item} onEdit={() => startEdit(item)} onDelete={() => handleDelete(item.id)} />
-              )
-            )}
+            <ul className="divide-y divide-gray-100">
+              {items.map((item) => (
+                <SortableItemRow
+                  key={item.id}
+                  item={item}
+                  disabled={isPending}
+                  onEdit={() => {
+                    setError(null);
+                    setEditing({ id: item.id, title: item.title, href: item.href });
+                  }}
+                  onDelete={() => handleDelete(item)}
+                />
+              ))}
+            </ul>
           </SortableContext>
         </DndContext>
+      )}
+      <div className="border-t border-gray-100 px-3 py-2">
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setEditing({ id: null, title: "", href: "" });
+          }}
+          className="adm-btn-plain adm-btn-sm"
+        >
+          <IconPlus className="h-4 w-4" /> Lägg till länk
+        </button>
       </div>
 
-      {error && <div className="mt-2 text-xs text-rose-600">{error}</div>}
-
-      {adding ? (
-        <div className="mt-2 rounded-md border border-gray-300 bg-white p-2">
-          <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Titel" className="mb-1 w-full rounded-md border border-gray-200 px-2 py-1 text-sm" />
-          <input value={newHref} onChange={(e) => setNewHref(e.target.value)} placeholder="Länk (t.ex. /collections/armband)" className="mb-1 w-full rounded-md border border-gray-200 px-2 py-1 text-sm" />
-          <div className="flex gap-2">
-            <button type="button" onClick={handleAdd} className="rounded-md bg-gray-900 px-2 py-1 text-xs text-white">
-              Lägg till
-            </button>
-            <button type="button" onClick={() => setAdding(false)} className="text-xs text-gray-500">
+      <Dialog
+        open={editing !== null}
+        onClose={() => !isPending && setEditing(null)}
+        title={editing?.id ? "Redigera länk" : `Ny länk i ${menu.label}`}
+        size="sm"
+        footer={
+          <>
+            <button type="button" onClick={() => setEditing(null)} disabled={isPending} className="adm-btn">
               Avbryt
             </button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setAdding(true)} className="mt-2 w-full rounded-md border border-dashed border-gray-300 py-1.5 text-xs font-medium text-gray-600 hover:border-gray-400">
-          + Lägg till länk
-        </button>
-      )}
-    </div>
+            <button type="button" onClick={save} disabled={isPending} className="adm-btn-primary">
+              {isPending ? "Sparar…" : "Spara"}
+            </button>
+          </>
+        }
+      >
+        {editing && (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save();
+            }}
+          >
+            <label className="block">
+              <span className="adm-label">Titel</span>
+              <input value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} className="adm-input w-full" />
+            </label>
+            <label className="block">
+              <span className="adm-label">Länk</span>
+              <input
+                value={editing.href}
+                onChange={(e) => setEditing({ ...editing, href: e.target.value })}
+                placeholder="/collections/armband"
+                autoComplete="off"
+                spellCheck={false}
+                className="adm-input w-full"
+              />
+              <span className="adm-help">En sökväg i butiken (t.ex. /collections/armband) eller en hel adress.</span>
+            </label>
+            {error && <div className="adm-banner adm-banner-critical">{error}</div>}
+            <button type="submit" hidden />
+          </form>
+        )}
+      </Dialog>
+    </section>
   );
 }

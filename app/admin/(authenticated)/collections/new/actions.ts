@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type CreateCollectionResult = { ok: true; collectionId: string } | { ok: false; error: string };
@@ -15,7 +15,7 @@ function slugify(title: string): string {
 }
 
 export async function createCollection(input: { title: string; handle?: string; templateSuffix?: string | null }): Promise<CreateCollectionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const title = input.title.trim();
   if (!title) return { ok: false, error: "Titel krävs." };
 

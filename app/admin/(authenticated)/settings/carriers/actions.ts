@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult<T = undefined> = (T extends undefined ? { ok: true } : { ok: true; data: T }) | { ok: false; error: string };
@@ -11,7 +11,7 @@ export async function createShippingCarrier(
   trackingUrlTemplate: string,
   trackingApiCarrierCode: number | null
 ): Promise<ActionResult<{ id: string }>> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!name.trim()) return { ok: false, error: "Namn krävs." };
 
   const { data: existing } = await supabaseService.from("shipping_carriers").select("id").order("position", { ascending: false }).limit(1);
@@ -40,7 +40,7 @@ export async function updateShippingCarrier(
   trackingUrlTemplate: string,
   trackingApiCarrierCode: number | null
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!name.trim()) return { ok: false, error: "Namn krävs." };
 
   const { error } = await supabaseService
@@ -55,7 +55,7 @@ export async function updateShippingCarrier(
 }
 
 export async function deleteShippingCarrier(id: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { error } = await supabaseService.from("shipping_carriers").delete().eq("id", id);
   if (error) return { ok: false, error: error.message };
 

@@ -1,6 +1,5 @@
 import { getProductFeedItems } from "@/lib/queries";
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://jawhara.se";
+import { SITE_URL } from "@/lib/seo";
 
 function escapeXml(value: string): string {
   return value
@@ -35,6 +34,11 @@ function buildCustomLabel0(handles: string[]): string {
   return kept.join(",");
 }
 
+/** "1699 kr": whole kronor, no decimals, no thousands separator. */
+function formatKr(amount: number): string {
+  return `${Math.round(amount)} kr`;
+}
+
 /**
  * Public, Google Shopping / Meta Catalog-compatible product feed -- RSS 2.0 with the standard
  * <g:*> namespace both platforms accept. Generated entirely from real, active Supabase product
@@ -47,14 +51,33 @@ export async function GET() {
     .map((p) => {
       const link = `${SITE_URL}/products/${p.handle}`;
       const availability = p.available ? "in stock" : "out of stock";
-      const salePriceXml =
-        p.compareAtPrice != null && p.compareAtPrice > p.price ? `<g:sale_price>${p.price.toFixed(2)} ${p.currency}</g:sale_price>` : "";
-      const regularPrice = p.compareAtPrice != null && p.compareAtPrice > p.price ? p.compareAtPrice : p.price;
+      const onSale = p.compareAtPrice != null && p.compareAtPrice > p.price;
+      // brand carries the discount text ("-49%") for the catalog ad template's "Varumärke" field --
+      // every custom_label slot is already taken (see below). Rounded down so the ad never claims
+      // more than the real discount. Meta requires a brand, so a product not on sale keeps "Jawhara".
+      const brand = onSale
+        ? `-${Math.floor(((p.compareAtPrice! - p.price) / p.compareAtPrice!) * 100)}%`
+        : "Jawhara";
+      const salePriceXml = onSale ? `<g:sale_price>${p.price.toFixed(2)} ${p.currency}</g:sale_price>` : "";
+      const regularPrice = onSale ? p.compareAtPrice! : p.price;
+      // Ready-made price texts for the catalog ad template ("329 kr" instead of Meta's own
+      // "SEK329" formatting of price/sale_price): custom_label_1 = what the customer pays,
+      // custom_label_2 = the ordinary price, only when on sale (the struck-through layer).
+      const customLabel1 = formatKr(p.price);
+      const customLabel2 = onSale ? formatKr(p.compareAtPrice!) : "";
       const description = stripHtml(p.descriptionHtml).slice(0, 5000);
       // Commerce Manager product-set rules match this with "Custom label 0" -> "Contains" ->
       // "<handle>", which selects a product that's in multiple collections for every matching set
       // (a single-value field couldn't).
       const customLabel0 = buildCustomLabel0(p.collectionHandles);
+      // Ranked lists ("topp100-smycken": all-time best-selling jewellery) get their own field, so a
+      // product set can always select them even when custom_label_0 is full for that product.
+      const customLabel3 = p.collectionHandles.filter((h) => h.startsWith("topp")).sort().join(",");
+      // "smycke" only on products in the active 3-för-2 discount (jewellery). The catalog ad
+      // template shows its "3 FÖR 2" text with the condition "Custom label 4" -> "is equal to" ->
+      // "smycke", so bags and wallets never get it. Plain lowercase ASCII on purpose: "3 FÖR 2"
+      // never matched in Meta's template condition. Empty when the discount is paused.
+      const customLabel4 = p.threeForTwo ? "smycke" : "";
 
       return `
     <item>
@@ -67,9 +90,13 @@ export async function GET() {
       <g:price>${regularPrice.toFixed(2)} ${p.currency}</g:price>
       ${salePriceXml}
       <g:condition>new</g:condition>
-      <g:brand>Jawhara</g:brand>
+      <g:brand>${brand}</g:brand>
       <g:identifier_exists>false</g:identifier_exists>
       ${customLabel0 ? `<g:custom_label_0>${escapeXml(customLabel0)}</g:custom_label_0>` : ""}
+      <g:custom_label_1>${customLabel1}</g:custom_label_1>
+      ${customLabel2 ? `<g:custom_label_2>${customLabel2}</g:custom_label_2>` : ""}
+      ${customLabel3 ? `<g:custom_label_3>${escapeXml(customLabel3)}</g:custom_label_3>` : ""}
+      ${customLabel4 ? `<g:custom_label_4>${customLabel4}</g:custom_label_4>` : ""}
     </item>`;
     })
     .join("");

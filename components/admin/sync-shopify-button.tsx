@@ -2,42 +2,43 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { IconRefresh } from "./icons";
+import { toast } from "./confirm-dialog";
 
 export function SyncShopifyButton() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
 
   async function sync() {
     setLoading(true);
-    setMessage(null);
     try {
       const res = await fetch("/api/admin/orders/sync", { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
-        setMessage(data.error ?? "Synkning misslyckades.");
+        toast(data.error ?? "Synkning misslyckades.", { error: true });
       } else {
-        setMessage(`${data.importedCount} av ${data.pulledCount} ordrar synkade.`);
+        toast(`${data.importedCount} av ${data.pulledCount} ordrar synkade`);
         router.refresh();
       }
     } catch {
-      setMessage("Synkning misslyckades.");
+      toast("Synkning misslyckades", { error: true });
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <>
       <button
         type="button"
         onClick={sync}
         disabled={loading}
-        className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+        className="adm-btn"
       >
-        {loading ? "Synkar…" : "Synka från Shopify"}
+        <IconRefresh size={16} className={loading ? "animate-spin" : undefined} />
+        <span className="sm:hidden">{loading ? "Synkar…" : "Synka"}</span>
+        <span className="hidden sm:inline">{loading ? "Synkar…" : "Synka från Shopify"}</span>
       </button>
-      {message && <span className="text-xs text-gray-500">{message}</span>}
-    </div>
+    </>
   );
 }

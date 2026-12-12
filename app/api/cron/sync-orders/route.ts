@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { syncOrdersFromShopify } from "@/lib/shopify/sync-orders";
 import { logIntegrationError } from "@/lib/monitoring/log-integration-error";
+import { recoverShipmentIntents } from "@/lib/fulfillment/shipment-intents";
+import { syncDiscountStatuses } from "@/lib/admin/discount-scheduler";
+import { syncDiscountToShopify } from "@/lib/shopify/discount-sync";
+import { pruneCheckoutAttribution } from "@/lib/marketing/checkout-attribution";
 
 /**
  * Reconciliation safety net, hit by three independent schedulers:
@@ -52,5 +56,28 @@ export async function GET(req: NextRequest) {
     await logIntegrationError("cron_sync", result.errors.join("; "), { source, pulledCount: result.pulledCount });
   }
 
-  return NextResponse.json(result);
+  // Shipments that Shopify accepted but whose remaining steps (Supabase rows, 17TRACK, shipping
+  // email) did not finish -- finished here, right after Shopify's shipments were brought in.
+  // Never throws, never repeats a step that is already done.
+  const shipments = await recoverShipmentIntents();
+
+  // Discount scheduling: flips scheduled -> active and active/scheduled -> expired by their dates
+  // and pushes exactly those changes to Shopify -- the same sweep Admin -> Rabatter runs on page
+  // load, here so it no longer depends on someone opening that page (an ended code kept showing as
+  // active). Never fails the order sync.
+  let discounts: { activated: number; expired: number } | { error: string };
+  try {
+    const { activated, expired, changedIds } = await syncDiscountStatuses();
+    await Promise.all(changedIds.map((id) => syncDiscountToShopify(id)));
+    discounts = { activated, expired };
+  } catch (err) {
+    discounts = { error: (err as Error).message };
+    await logIntegrationError("cron_sync", `discount schedule: ${(err as Error).message}`, { source });
+  }
+
+  // Data minimisation: a checkout's Meta matching data (fbp/fbc/visitor id/user agent) is only
+  // needed until its Purchase is reported; older rows are deleted.
+  const attributionPruned = await pruneCheckoutAttribution();
+
+  return NextResponse.json({ ...result, shipments, discounts, attributionPruned });
 }

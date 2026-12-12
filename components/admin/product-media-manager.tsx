@@ -27,7 +27,7 @@ function SortableImage({
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
 
   return (
-    <div ref={setNodeRef} style={style} className="rounded-lg border border-gray-200 bg-white p-2">
+    <div ref={setNodeRef} style={style} className="adm-card p-2">
       <div {...attributes} {...listeners} className="relative mb-2 aspect-square w-full cursor-grab overflow-hidden rounded bg-gray-100 active:cursor-grabbing">
         <Image src={item.url} alt={item.altText ?? ""} fill className="object-cover" sizes="160px" />
       </div>
@@ -35,12 +35,12 @@ function SortableImage({
         defaultValue={item.altText ?? ""}
         onBlur={(e) => onAltChange(item.id, e.target.value)}
         placeholder="Alt-text"
-        className="mb-1 w-full rounded border border-gray-200 px-1.5 py-1 text-xs"
+        className="adm-input adm-input-sm mb-1 w-full"
       />
       <select
         value={item.variantId ?? ""}
         onChange={(e) => onAssign(item.id, e.target.value || null)}
-        className="mb-1 w-full rounded border border-gray-200 px-1.5 py-1 text-xs"
+        className="adm-select adm-input-sm mb-1 w-full"
       >
         <option value="">Ingen variant</option>
         {variants.map((v) => (
@@ -49,7 +49,7 @@ function SortableImage({
           </option>
         ))}
       </select>
-      <button type="button" onClick={() => onDelete(item.id)} className="w-full text-xs text-rose-600 hover:text-rose-700">
+      <button type="button" onClick={() => onDelete(item.id)} className="w-full text-xs text-[#c70a24] hover:text-[#8e0b21]">
         Ta bort
       </button>
     </div>
@@ -119,15 +119,15 @@ export function ProductMediaManager({ productId, initialMedia, variants }: { pro
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
+    <div className="adm-card adm-card-pad">
       <div className="mb-3 flex items-center justify-between">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Bilder</div>
-        <label className="cursor-pointer text-xs font-medium text-gray-700 underline hover:text-gray-900">
+        <div className="adm-card-title">Bilder</div>
+        <label className="adm-link cursor-pointer text-[13px] font-medium">
           {uploading ? "Laddar upp…" : "+ Ladda upp"}
           <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleUpload(e.target.files)} disabled={uploading} />
         </label>
       </div>
-      {error && <div className="mb-2 text-xs text-rose-600">{error}</div>}
+      {error && <div className="mb-2 text-xs text-[#c70a24]">{error}</div>}
 
       {items.length === 0 ? (
         <p className="text-sm text-gray-400">Inga bilder uppladdade.</p>

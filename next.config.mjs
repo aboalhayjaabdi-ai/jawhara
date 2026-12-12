@@ -6,6 +6,31 @@ const nextConfig = {
   experimental: {
     nodeMiddleware: true,
   },
+  // No "X-Powered-By: Next.js" on every response.
+  poweredByHeader: false,
+  // Baseline security headers on every route (storefront, admin, API). Deliberately no script/
+  // style CSP: the Meta Pixel, GA4 and the IPv6 lookup load third-party scripts after consent, and a
+  // script allowlist that misses one would silently break tracking or checkout. The CSP below only
+  // carries directives that can't break anything the site does:
+  //   frame-ancestors 'self' -- no other site can put jawhara.se (admin included) in a frame
+  //                             (clickjacking); the admin's own same-origin previews still work
+  //   base-uri 'self', object-src 'none' -- no injected <base> or plugin content
+  // X-Frame-Options says the same as frame-ancestors for older browsers.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // same-origin: no other site (Shopify checkout, image CDNs, payment pages) is told the visitor came from jawhara.se.
+          { key: "Referrer-Policy", value: "same-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       // Old Shopify URL preservation. Product/collection/page paths already match
@@ -14,6 +39,10 @@ const nextConfig = {
       // order-tracking app isn't migrated yet (later-phase work), so its old URL
       // would otherwise 404 -- send it to Contact in the meantime.
       { source: "/apps/parcelpanel", destination: "/pages/contact", permanent: false },
+      // The terms pages were reorganised (migration 0055): the old Shopify handle for Köpvillkor
+      // and the old "Startsida" page (a link back to the homepage) keep working for old links.
+      { source: "/pages/aterbetalningspolicy", destination: "/pages/kopvillkor", permanent: true },
+      { source: "/pages/startsida", destination: "/", permanent: true },
     ];
   },
   images: {

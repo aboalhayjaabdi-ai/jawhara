@@ -11,8 +11,6 @@ import type { GiftBoxOffer } from "@/lib/gift-box";
 import { CartOffers } from "./cart-offers";
 import { CartAddedPopup } from "./cart-added-popup";
 import { CartRecommendations } from "./cart-recommendations";
-import { CartLineDeliveryNote } from "./cart-delivery-note";
-import { useCartDeliveryGroups } from "./use-cart-delivery-groups";
 
 function formatSek(amount: number) {
   return `${Math.round(amount)} kr`;
@@ -21,16 +19,15 @@ function formatSek(amount: number) {
 const CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHECKOUT_ENABLED === "true";
 
 export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null }) {
-  const { items, isOpen, close, addItem, removeItem, setQty, discountCode, setDiscountCode, shopifyWarnings, goToCheckout, warmCheckout, subtotal, lastAdded } =
+  const { items, isOpen, close, addItem, removeItem, setQty, discountCode, discountFromLink, setDiscountCode, shopifyWarnings, goToCheckout, warmCheckout, subtotal, lastAdded } =
     useCart();
 
   useEffect(() => {
     if (isOpen) warmCheckout();
   }, [isOpen, warmCheckout]);
-  const { totals, loading, fetchError } = useCartTotals();
-  // Longer-delivery bags (lib/delivery-time.ts) get a delivery-time note under their name.
-  const cartProductIds = items.map((i) => i.productId);
-  const deliveryGroup = useCartDeliveryGroups(cartProductIds);
+  // totals: this exact cart's (prices, errors, checkout). lastTotals: the latest for any cart
+  // state -- keeps the 3 för 2 strip and the suggestions on screen while a change recalculates.
+  const { totals, lastTotals, loading, fetchError } = useCartTotals();
 
   // "✓ Tillagd i varukorgen!" is a short-lived confirmation: shown for each new add, then it
   // fades out (the item itself stays visible in the list below).
@@ -44,10 +41,12 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
 
   // The cart no longer has a discount-code field (codes can still be entered in Shopify's own
   // checkout). A code saved earlier in this browser would otherwise keep applying invisibly, with
-  // no way to see or remove it here -- so it's cleared.
+  // no way to see or remove it here -- so it's cleared. Exception: a code that came with a
+  // saved-cart link (the abandoned-cart e-mail), which is shown below with a remove button.
   useEffect(() => {
-    if (discountCode) setDiscountCode(null);
-  }, [discountCode, setDiscountCode]);
+    if (discountCode && !discountFromLink) setDiscountCode(null);
+  }, [discountCode, discountFromLink, setDiscountCode]);
+  const linkCodeLine = discountCode && discountFromLink && totals?.codeDiscountId ? totals.appliedDiscounts.find((d) => d.discountId === totals.codeDiscountId) ?? null : null;
 
   // While the cart is open, the page behind it must not scroll -- only the cart's own list does.
   useEffect(() => {
@@ -175,7 +174,16 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
   // The gift box upsell is only offered alongside jewelry -- "jewelry" = anything the live
   // "3 för 2" jewelry promotion covers (eligibleDiscountsByVariant comes from the same discount
   // data, independent of whether a code currently blocks the promotion).
-  const hasJewelry = items.some((i) => totals?.eligibleDiscountsByVariant[i.variantId]?.includes("3 för 2"));
+  // (The gift box itself never counts as jewelry.)
+  const hasJewelry = items.some(
+    (i) => i.variantId !== giftBoxOffer?.variantId && totals?.eligibleDiscountsByVariant[i.variantId]?.includes("3 för 2")
+  );
+  // A gift box ticked earlier goes again once the last piece of jewelry has been removed (bags,
+  // wallets etc. alone never come with one). Only acted on with `totals` for exactly this cart --
+  // never while it is still loading, when hasJewelry would read false for every cart.
+  useEffect(() => {
+    if (giftBoxOffer && totals && giftBoxInCart && !hasJewelry) removeItem(giftBoxOffer.variantId);
+  }, [giftBoxOffer, totals, giftBoxInCart, hasJewelry, removeItem]);
 
   const blockingErrors = totals?.errors.filter((e) => !e.toLowerCase().includes("rabattkod")) ?? [];
   const displayLines = buildDisplayLines(items, totals);
@@ -212,7 +220,7 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
         <CartAddedPopup key={lastAdded.at} item={lastAdded.item} qty={lastAdded.qty} onDismiss={() => setConfirmAt(null)} />
       )}
 
-      {items.length > 0 && <CartOffers totals={totals} onNavigate={close} />}
+      {items.length > 0 && <CartOffers totals={totals ?? lastTotals} onNavigate={close} />}
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto flex max-w-xl flex-col gap-6 px-6 py-6">
@@ -237,7 +245,7 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
                 <Link
                   href={`/products/${line.productHandle}`}
                   onClick={close}
-                  className="relative aspect-square h-24 w-24 flex-shrink-0 bg-[#f4f4f4]"
+                  className="relative aspect-square h-24 w-24 flex-shrink-0 bg-[#f0efeb]"
                 >
                   {line.image && <Image src={line.image} alt={line.title} fill sizes="96px" className="object-contain" />}
                 </Link>
@@ -247,9 +255,6 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
                       {line.title}
                     </Link>
                     {variantTitle && <div className="text-xs uppercase tracking-wide text-muted">{variantTitle}</div>}
-                    {deliveryGroup(items.find((i) => i.variantId === line.variantId)?.productId ?? "") === "long" && (
-                      <CartLineDeliveryNote />
-                    )}
                     {line.isFree && (
                       <div className="mt-1 block w-fit bg-fg px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-bg">
                         Gratis{line.freeLabel ? ` (${line.freeLabel})` : ""}
@@ -310,7 +315,7 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
             </div>
           )}
 
-          <CartRecommendations items={items} totals={totals} />
+          <CartRecommendations items={items} totals={totals ?? lastTotals} />
         </div>
       </div>
 
@@ -326,6 +331,18 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
               />
               <span>Lägg till en presentask för {formatSek(giftBoxOffer.price)}</span>
             </label>
+          )}
+
+          {items.length > 0 && discountCode && discountFromLink && (
+            <div className="mb-2 flex items-center justify-between gap-3 border border-line bg-[#f4f4f4] px-3 py-2 text-sm">
+              <span>
+                Rabattkod <strong className="tracking-wide">{discountCode}</strong>
+                {linkCodeLine ? <span className="text-muted"> · −{formatSek(linkCodeLine.amountOff)}</span> : null}
+              </span>
+              <button type="button" onClick={() => setDiscountCode(null)} className="text-xs text-muted underline">
+                Ta bort
+              </button>
+            </div>
           )}
 
           {items.length > 0 && (
@@ -357,7 +374,8 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
                 ) : (
                   // Until the authoritative totals arrive (a fraction of a second), show the cart's
                   // own subtotal right away instead of "Beräknar..." -- discounts, if any, are
-                  // applied as soon as the real totals land. Checkout stays disabled meanwhile.
+                  // applied as soon as the real totals land. "Till kassan" can already be clicked:
+                  // it checks the exact cart's price itself before leaving for checkout.
                   <>
                     <div className="flex items-center justify-between text-sm text-muted">
                       <span>Delsumma</span>
@@ -377,7 +395,9 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
           {checkoutError && <p className="mb-2 text-xs text-red-700">{checkoutError}</p>}
 
           <button
-            disabled={items.length === 0 || !CHECKOUT_ENABLED || loading || blockingErrors.length > 0 || isCheckingOut}
+            // Not held back while totals are still loading: goToCheckout fetches/validates the
+            // exact cart's totals itself (and Shopify's price parity) before navigating anywhere.
+            disabled={items.length === 0 || !CHECKOUT_ENABLED || blockingErrors.length > 0 || isCheckingOut}
             onClick={handleCheckout}
             onPointerEnter={warmCheckout}
             onPointerDown={warmCheckout}

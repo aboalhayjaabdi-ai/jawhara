@@ -1,8 +1,12 @@
 import { supabaseService } from "@/lib/supabase/service-client";
 import { registerFulfillmentsForTracking } from "@/lib/tracking/lookup";
+import { scheduleReviewRequest } from "@/lib/reviews/schedule";
 import { getOrderItemImages } from "@/lib/order-images";
 import { shopifyGraphQL } from "./client";
 import { activeStore, ID_COLUMNS, type StoreKey } from "./stores";
+import { giftVariantIdFromAttributes } from "./gift-line";
+import { recomputeFulfilledQuantities } from "./fulfilled-quantities";
+import { logIntegrationError } from "@/lib/monitoring/log-integration-error";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/shopify/order-sync-shared.ts must never be imported into client code");
@@ -18,6 +22,8 @@ export type ShopifyOrderNode = {
   email: string | null;
   phone: string | null;
   createdAt: string;
+  /** Last time anything on the order changed in Shopify (absent on payloads fetched before this field was added). */
+  updatedAt?: string | null;
   processedAt: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
@@ -28,6 +34,19 @@ export type ShopifyOrderNode = {
   tags: string[];
   test: boolean;
   customer: { id: string } | null;
+  shippingAddress?: {
+    firstName: string | null;
+    lastName: string | null;
+    address1: string | null;
+    address2: string | null;
+    city: string | null;
+    province: string | null;
+    provinceCode: string | null;
+    zip: string | null;
+    country: string | null;
+    countryCodeV2: string | null;
+    phone: string | null;
+  } | null;
   subtotalPriceSet: { shopMoney: { amount: string } } | null;
   totalShippingPriceSet: { shopMoney: { amount: string } } | null;
   totalTaxSet: { shopMoney: { amount: string } } | null;
@@ -42,6 +61,7 @@ export type ShopifyOrderNode = {
         sku: string | null;
         variant: { id: string } | null;
         product: { id: string } | null;
+        customAttributes?: { key: string; value: string | null }[];
         originalUnitPriceSet: { shopMoney: { amount: string } };
         discountedUnitPriceSet: { shopMoney: { amount: string } } | null;
       };
@@ -69,17 +89,50 @@ export type ShopifyOrderNode = {
   }[];
 };
 
+export async function upsertOrderShippingAddress(orderId: string, orderShopifyId: string, a: ShopifyOrderNode["shippingAddress"] | null): Promise<void> {
+  if (!a) return;
+  const { data: address, error } = await supabaseService
+    .from("addresses")
+    .upsert(
+      {
+        shopify_id: `order-ship:${orderShopifyId}`,
+        order_id: orderId,
+        first_name: a.firstName || null,
+        last_name: a.lastName || null,
+        address1: a.address1 || null,
+        address2: a.address2 || null,
+        city: a.city || null,
+        province: a.province || null,
+        province_code: a.provinceCode || null,
+        zip: a.zip || null,
+        country: a.country || null,
+        country_code: a.countryCodeV2 || null,
+        phone: a.phone || null,
+        is_default: false,
+      },
+      { onConflict: "shopify_id" }
+    )
+    .select("id")
+    .single();
+  if (error || !address) {
+    console.error(`Could not save shipping address for order ${orderId}:`, error?.message);
+    return;
+  }
+  await supabaseService.from("orders").update({ shipping_address_id: address.id }).eq("id", orderId);
+}
+
 export const ORDER_FIELDS_FRAGMENT = `
-  id name email phone createdAt processedAt cancelledAt cancelReason
+  id name email phone createdAt updatedAt processedAt cancelledAt cancelReason
   displayFinancialStatus displayFulfillmentStatus currencyCode note tags test
   customer { id }
+  shippingAddress { firstName lastName address1 address2 city province provinceCode zip country countryCodeV2 phone }
   subtotalPriceSet { shopMoney { amount currencyCode } }
   totalShippingPriceSet { shopMoney { amount currencyCode } }
   totalTaxSet { shopMoney { amount currencyCode } }
   totalDiscountsSet { shopMoney { amount currencyCode } }
   totalPriceSet { shopMoney { amount currencyCode } }
   lineItems(first: 100) {
-    edges { node { id title quantity sku variant { id } product { id } originalUnitPriceSet { shopMoney { amount currencyCode } } discountedUnitPriceSet { shopMoney { amount currencyCode } } } }
+    edges { node { id title quantity sku variant { id } product { id } customAttributes { key value } originalUnitPriceSet { shopMoney { amount currencyCode } } discountedUnitPriceSet { shopMoney { amount currencyCode } } } }
   }
   transactions(first: 10) { id kind status gateway amountSet { shopMoney { amount currencyCode } } processedAt }
   fulfillments(first: 10) { id status createdAt trackingInfo { number url company } }
@@ -137,6 +190,17 @@ export async function upsertShopifyOrder(o: ShopifyOrderNode, store: StoreKey = 
       ? supabaseService.from("products").select(`id, shopify_product_id:${cols.product}`).in(cols.product, productGids)
       : Promise.resolve({ data: [] as any[] }),
   ]);
+  // Gift lines ("Gåva – valfritt smycke", lib/shopify/gift-line.ts) name the real piece the
+  // customer chose in a hidden line attribute -- the order item then points at that piece.
+  const giftVariantOf = (li: ShopifyOrderNode["lineItems"]["edges"][number]["node"]) =>
+    giftVariantIdFromAttributes(li.customAttributes);
+  const giftVariantIds = [...new Set(o.lineItems.edges.map((e) => giftVariantOf(e.node)).filter((v): v is string => !!v))];
+  const { data: giftVariants } = giftVariantIds.length
+    ? await supabaseService.from("product_variants").select("id, product_id, products(title)").in("id", giftVariantIds)
+    : { data: [] as any[] };
+  const giftProductByVariant = new Map(
+    ((giftVariants ?? []) as any[]).map((v) => [v.id as string, { id: v.product_id as string, title: (Array.isArray(v.products) ? v.products[0] : v.products)?.title as string | undefined }])
+  );
   const customerIdByShopify = new Map((customers ?? []).map((c) => [c.shopify_id, c.id]));
   const variantIdByGid = new Map((variants ?? []).map((v) => [v.shopify_variant_id, v.id]));
   const productIdByGid = new Map((products ?? []).map((p) => [p.shopify_product_id, p.id]));
@@ -146,6 +210,9 @@ export async function upsertShopifyOrder(o: ShopifyOrderNode, store: StoreKey = 
     .upsert(
       {
         shopify_id: sid,
+        // The store this order was read from: storeForNode (lib/shopify/client.ts) reads it back so
+        // later calls for this order go straight to its own store.
+        shopify_store: store,
         source: "shopify",
         customer_id: o.customer ? customerIdByShopify.get(idTail(o.customer.id)!) ?? null : null,
         order_number: o.name,
@@ -175,8 +242,28 @@ export async function upsertShopifyOrder(o: ShopifyOrderNode, store: StoreKey = 
   if (orderError || !upsertedOrder) throw new Error(orderError?.message ?? "upsert failed");
   const orderId = upsertedOrder.id;
 
+  // The order's shipping address (and the customer's name on it), same row shape as the original
+  // order import (addresses.shopify_id "order-ship:<order id>", linked by order_id). Used by the
+  // shipping email, packing slip, admin order page and review "Verifierat köp" name matching.
+  await upsertOrderShippingAddress(orderId, sid, o.shippingAddress ?? null);
+
   const itemRows = o.lineItems.edges.map((edge) => {
     const li = edge.node;
+    const giftVariantId = giftVariantOf(li);
+    const giftProduct = giftVariantId ? giftProductByVariant.get(giftVariantId) : undefined;
+    if (giftVariantId && giftProduct) {
+      return {
+        shopify_id: idTail(li.id),
+        order_id: orderId,
+        variant_id: giftVariantId,
+        product_id: giftProduct.id,
+        title: giftProduct.title ? `${giftProduct.title} (gåva)` : li.title,
+        sku: li.sku || null,
+        quantity: li.quantity,
+        unit_price: Number(li.originalUnitPriceSet.shopMoney.amount),
+        discounted_unit_price: li.discountedUnitPriceSet ? Number(li.discountedUnitPriceSet.shopMoney.amount) : null,
+      };
+    }
     return {
       shopify_id: idTail(li.id),
       order_id: orderId,
@@ -251,9 +338,10 @@ export async function upsertShopifyOrder(o: ShopifyOrderNode, store: StoreKey = 
   if (fulfillmentRows.length) {
     const { data: existingFulfillments } = await supabaseService
       .from("fulfillments")
-      .select("shopify_id")
+      .select("shopify_id, status")
       .in("shopify_id", fulfillmentRows.map((f) => f.shopify_id!).filter(Boolean));
     const alreadyKnown = new Set((existingFulfillments ?? []).map((f) => f.shopify_id));
+    const knownStatus = new Map((existingFulfillments ?? []).map((f) => [f.shopify_id, f.status]));
 
     const { data: upserted } = await supabaseService
       .from("fulfillments")
@@ -261,7 +349,32 @@ export async function upsertShopifyOrder(o: ShopifyOrderNode, store: StoreKey = 
       .select("id, shopify_id, tracking_number, tracking_company");
     newFulfillmentIds = (upserted ?? []).filter((f) => !alreadyKnown.has(f.shopify_id)).map((f) => f.id);
 
+    // Shipped quantity per line (what the ERP API and admin count "left to ship" from), taken from
+    // Shopify itself, so a (partial) shipment created directly in Shopify counts too. Only when a
+    // shipment is new or changed status in Shopify, or the order is partially shipped there -- an
+    // unchanged order costs no extra Shopify call. A failure here never stops the order sync.
+    const fulfillmentsChanged = fulfillmentRows.some((f) => !alreadyKnown.has(f.shopify_id) || knownStatus.get(f.shopify_id) !== f.status);
+    if (fulfillmentsChanged || o.displayFulfillmentStatus === "PARTIALLY_FULFILLED") {
+      try {
+        await recomputeFulfilledQuantities(orderId, { store });
+      } catch (err) {
+        console.error(`Shipped quantities for order ${o.name} not updated:`, (err as Error).message);
+        await logIntegrationError("webhook", `fulfilled_quantity not updated: ${(err as Error).message}`, { order: o.name }, orderId);
+      }
+    }
+
     const withTracking = (upserted ?? []).filter((f) => f.tracking_number);
+
+    // A shipment with tracking that was created in Shopify itself (not via Jawhara's admin, which
+    // schedules this when it sends the shipping email) still gets the review-request email 30 days
+    // later. Only recent shipments, so a re-sync of an old order never schedules one; a no-op when
+    // the order already has one (lib/reviews/schedule.ts).
+    const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
+    const recentShipped = fulfillmentRows.some(
+      (f) => f.tracking_number && (f.status ?? "").toUpperCase() === "SUCCESS" && Date.now() - new Date(f.created_at).getTime() < RECENT_MS
+    );
+    if (recentShipped) await scheduleReviewRequest(orderId);
+
     if (withTracking.length) {
       const { data: alreadyCached } = await supabaseService
         .from("tracking_cache")
@@ -316,6 +429,11 @@ export async function upsertShopifyOrder(o: ShopifyOrderNode, store: StoreKey = 
 
   const isNewlyPaid = o.displayFinancialStatus === "PAID" && existing?.financial_status !== "PAID";
   const isNewlyCancelled = !!o.cancelledAt && !existing?.cancelled_at;
+
+  // Recorded last, once everything above has been saved: lib/shopify/sync-orders.ts's frequent
+  // sweeps skip an order whose Shopify updatedAt still equals this, so a failure part-way through
+  // leaves it unrecorded and the next sweep redoes the order.
+  if (o.updatedAt) await supabaseService.from("orders").update({ shopify_updated_at: o.updatedAt }).eq("id", orderId);
 
   return { orderId, isNewlyPaid, isNewlyCancelled, newFulfillmentIds, newRefundIds };
 }

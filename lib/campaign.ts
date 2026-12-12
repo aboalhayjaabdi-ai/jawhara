@@ -1,5 +1,6 @@
 /**
- * Black Month campaign -- the ONE place campaign-specific copy and switches live.
+ * Offers campaign (was Black Month, then Cyber Week; the code names and the /black-month URL are kept so links
+ * and ads keep working) -- the ONE place campaign-specific copy and switches live.
  *
  * Turning the campaign off later:
  *   1. Set `BLACK_MONTH.active` to false. That alone:
@@ -21,64 +22,66 @@
  */
 export const BLACK_MONTH = {
   active: true,
-  name: "Black Month",
+  name: "Erbjudanden",
   path: "/black-month",
   collectionHandle: "black-month",
 
   /** Product-card / product-page label for products with a compare-at price (replaces "Rea"). */
-  saleLabel: "Black Month",
+  saleLabel: "Rea",
 
-  announcements: ["BLACK MONTH – UPPTÄCK VÅRA ERBJUDANDEN", "3 FÖR 2 PÅ ALLA SMYCKEN", "FRI FRAKT PÅ ALLA BESTÄLLNINGAR INOM SVERIGE"],
+  announcements: ["3 FÖR 2 PÅ ALLA SMYCKEN", "FRI FRAKT PÅ ALLA BESTÄLLNINGAR INOM SVERIGE"],
 
   threeForTwo: {
     heading: "3 FÖR 2 PÅ ALLA SMYCKEN",
-    pdpHeading: "BLACK MONTH – 3 FÖR 2",
+    pdpHeading: "3 FÖR 2 PÅ ALLA SMYCKEN",
     body: "Köp 3 smycken och få det billigaste på köpet.",
     pdpBody: "Köp 3 smycken och få det billigaste på köpet. Rabatten dras automatiskt i varukorgen.",
   },
 
   /** Short line under the price on bag product pages (only shown when the product has a compare-at price). */
-  bagPriceNote: "Black Month-pris · Fri frakt inom Sverige",
+  bagPriceNote: "Fri frakt inom Sverige",
+  /** The offer ends at the end of 30 November (Swedish time): the red countdown under bagPriceNote counts down to this. */
+  saleEndsAt: "2026-11-30T23:59:59+01:00",
   /** products.template_suffix values that identify a bag product page. */
   bagTemplateKeys: ["vaskor", "erbjudande-vaskor", "gift-sets"],
 
   page: {
-    title: "BLACK MONTH",
-    subtitle: "Smycken och väskor till kampanjpriser – och 3 för 2 på alla smycken.",
-    seoTitle: "Black Month – smycken och väskor till kampanjpris",
-    seoDescription: "Upptäck Jawharas Black Month: 3 för 2 på alla smycken, smycken och väskor till kampanjpriser och fri frakt inom Sverige.",
-    /** Order on the page: jewelry first, bags second (see app/(storefront)/black-month/page.tsx). */
+    title: "ERBJUDANDEN",
+    subtitle: "Våra mest sålda väskor och smycken till kampanjpriser – och 3 för 2 på alla smycken.",
+    seoTitle: "Erbjudanden – väskor och smycken till kampanjpris",
+    seoDescription: "Upptäck Jawharas erbjudanden: våra mest sålda väskor och smycken till kampanjpriser, 3 för 2 på alla smycken och fri frakt inom Sverige.",
+    /** Order on the page: best-selling bags first, then jewelry (see app/(storefront)/black-month/page.tsx). */
+    bestBags: {
+      heading: "Våra mest sålda väskor",
+      intro: "Kundernas favoriter – nu till kampanjpris.",
+      collectionHandle: "vaskor-och-tillbehor",
+      limit: 12,
+      buttonText: "Shoppa alla väskor",
+      buttonHref: "/collections/vaskor-och-tillbehor",
+    },
     jewelryOffers: {
       heading: "Smycken till kampanjpris",
-      intro: "Armband, halsband, örhängen och ringar – nu till Black Month-pris. Köp 3 och få det billigaste på köpet.",
+      intro: "Armband, halsband, örhängen och ringar – nu till kampanjpris. Köp 3 och få det billigaste på köpet.",
       collectionHandle: "alla-smycken",
       limit: 12,
       buttonText: "Se alla smycken",
     },
-    /** H bags, Noélle Väska and Noélle Väska Mini first. */
-    hBagOffers: {
-      heading: "Noélle-väskor till kampanjpris",
-      intro: "Noélle och Noélle Mini – tidlösa favoriter, nu till Black Month-pris.",
-      limit: 8,
-      buttonText: "Se alla H väskor",
-      buttonHref: "/collections/h-vaskor",
-    },
-    moreJewelry: { heading: "Fler smycken att älska", collectionHandle: "alla-smycken", limit: 12, buttonText: "Visa fler smycken" },
-    /** The Black Month collection's other bags, as a compact carousel further down. */
+    /** The next best-selling bags after the first section. */
     bagOffers: {
       heading: "Fler väskor till kampanjpris",
-      limit: 8,
+      limit: 12,
       buttonText: "Shoppa alla väskor",
       buttonHref: "/collections/vaskor-och-tillbehor",
     },
+    moreJewelry: { heading: "Fler smycken att älska", collectionHandle: "alla-smycken", limit: 12, buttonText: "Visa fler smycken" },
     categories: {
       heading: "Shoppa efter kategori",
-      handles: ["armband", "halsband", "orhangen", "ringar", "vaskor-och-tillbehor", "gift-sets"],
+      handles: ["vaskor-och-tillbehor", "gift-sets", "armband", "halsband", "orhangen", "ringar"],
     },
   },
 } as const;
 
-/** Label for the "has a compare-at price" badge -- "Black Month" during the campaign, "Rea" otherwise. */
+/** Label for the "has a compare-at price" badge. */
 export const SALE_LABEL: string = BLACK_MONTH.active ? BLACK_MONTH.saleLabel : "Rea";
 
 /** Announcement-bar messages used when the campaign is off (the bar's previous content). */

@@ -1,0 +1,150 @@
+# E-postsystemet (admin → E-post)
+
+Status: **under utveckling, inte godkänt för produktion.** Testläget är på som standard
+(`email_settings.test_mode`, standard `true`). Det får inte stängas av, och helautomatisk
+AI-kundservice får inte aktiveras, förrän ägaren har granskat och godkänt systemet.
+
+Den här filen är också **överlämningen** till nästa Claude-session. Läs avsnittet
+"Kvar att göra" först.
+
+## Översikt
+
+| Del | Var |
+|---|---|
+| Databas | `supabase/migrations/0063`–`0066` (applicerade på projekt `jghzjdirxdxtshywezxz`), `0070` (Claude via Gmail, ska köras av ägaren; 0067–0069 är vinstberäkningen) |
+| Inställningar, mallkatalog, design, variabler, kö, worker | `lib/email/system/*` |
+| Automationer (order, leverans, returer, varukorg, marknadsföring) | `lib/email/automations/*`, register i `lib/email/system/registry.ts` |
+| Inkommande mejl och trådar | `lib/email/inbox/*`, `app/api/webhooks/resend`, `app/api/email/inbound`, kontaktformuläret (`app/api/contact`) |
+| Claude-kundservice (Claude Pro via Gmail) | `lib/email/claude/*`, `app/api/mcp`, admin → E-post → Claude. Se [claude-kundservice.md](claude-kundservice.md) |
+| Gamla AI-flödet (API, används inte) | `lib/email/ai/*`; facts.ts, prompt.ts, thread.ts och rules.ts används även av Claude-flödet |
+| Returer och reklamationer | `lib/email/cases.ts` (tabell `support_cases`) |
+| Adminsidor | `app/admin/(authenticated)/email/*`, komponenter i `components/admin/email/*` |
+| Adminfrågor och statistik | `lib/email/admin/*` (RPC:erna `email_overview_stats`, `email_automation_stats`, `email_search_conversations`) |
+| Ordersidan | `components/admin/email/order-email-card.tsx` (dold för `fulfillment_staff`) |
+| Cron | `app/api/cron/email-worker` (kön, väntande varukorgar, spårningspollning) |
+| Avregistrering utan inloggning | `app/api/email/unsubscribe`, signerade länkar i `lib/email/system/links.ts` |
+| Klickspårade och återställningslänkar | `app/r/[token]` |
+
+Principer:
+- Alla utskick går genom kön (`email_jobs`) och `deliverEmail`. Villkoren kontrolleras igen
+  före utskick, och idempotensnyckeln förhindrar dubbletter.
+- Spärrar (`email_suppressions`), global paus och testläge kontrolleras i workern.
+- Ordermejl använder aldrig AI.
+- Mallarna har utkast och publicerad version. Riktiga utskick använder alltid den publicerade
+  versionen. `renderTemplate` vägrar skicka om något är oersatt, `null` eller en trasig länk.
+- Shopify skickar i dag orderbekräftelsen och mejlen om övergivna kassor. Jawharas versioner av
+  dessa automationer kan bara slås på efter att admin bekräftat att Shopifys mall är avstängd
+  (`config.shopifyDisabledConfirmed`). Annars får kunden dubbla mejl.
+- Recensionsförfrågan använder det befintliga systemet (`lib/reviews`). Brytaren synkas med
+  `store_settings.review_request_emails_enabled`.
+
+## Gjort
+
+- Schema, kö, worker, loggning, återförsök, idempotens, spärrar, testläge, global paus och
+  notifikationer.
+- 41 mallar i ett gemensamt designsystem utan emojis och gradienter, med textversion. Mallredigeraren
+  har variabler, förhandsvisning för mobil och dator, testmejl (bara till godkända testadresser) och
+  återställning till original.
+- Alla automationer enligt specifikationen. Standardlägen: transaktionella mejl har märket
+  "Aktiveras efter verifiering", och marknadsföring är av.
+- Inkorg med trådar, sökning, filter, massåtgärder, anteckningar, koppling till order och säkra
+  bilagor (signerade URL:er, farliga typer spärras).
+- AI-utkast med tre lägen (globalt och per kategori). Standardläget är "Godkännande krävs".
+  Godkännandereglerna kan ändras i admin. Systemet har kostnadsloggning (uppskattad och faktisk),
+  dags- och månadsbudget, paus, skydd mot prompt injection, maskning av personuppgifter och kontroll
+  av påhittade ordernummer och länkar. Kunskapsbasen redigeras i admin.
+- Adminsidorna: Översikt, Inkorg, Godkännande, Automatiseringar, Mallar, Varukorgar, Historik
+  (med `?order=`-filter) och Inställningar (inklusive en skrivskyddad DNS-kontroll).
+- E-postkort på ordersidan: historik, kundens trådar, skicka mall eller meddelande, skicka igen
+  (originalet ligger kvar) och returer/reklamationer.
+- "E-post" i adminmenyn med räknare för olästa. De gamla sidorna `/admin/email-templates`
+  omdirigerar hit. Den gamla redigeraren är borttagen.
+- Nya standardtexter ligger som **utkast** på de fem befintliga mallraderna i `email_templates`.
+  De publicerade versionerna är orörda.
+- Etiketter i granskningsloggen för alla nya e-poståtgärder (`lib/admin/audit-labels.ts`).
+- `npx tsc --noEmit -p .` går rent.
+
+### Leveransstatistik och mejltider (2026-12-12, migrationerna 0075 och 0076 körda)
+
+- `lib/email/system/delivery-stats.ts` räknar på alla ordrar: beställning till skickat, skickat till
+  första skanning, tid mellan spårningshändelser, längsta uppehåll per paket, skickat till levererat och
+  beställning till full leverans. Den visar snitt, median och tiden som 9 av 10 håller sig inom, per
+  kategori (Väskor, Smycken, Övrigt), transportör och produkt (minst 10 levererade ordrar). Exkluderade
+  ordrar redovisas med skäl. E-postworkern räknar om en gång per dygn (tabellen `delivery_stats`).
+  Resultatet visas i admin → E-post → Inställningar → Leveransstatistik.
+- `deliveryTiming(kategori)` styr tiderna. Ägarens fasta fördröjning på en automation går alltid före.
+  - Beställningen behandlas: median beställning till skickat. Ägaren har satt 3 dagar.
+  - Tar längre tid: 9 av 10 till skickat.
+  - Påminnelse om spårning: halva mediantiden för transporten.
+  - Försenad leverans eller spårningen står still: 9 av 10 paket. Spårningen läses om först, och
+    kunden får ett mejl per paket.
+  - Har du fått ditt paket?: 9 av 10 till leverans. Hoppas över om spårningen visar levererat och
+    levererat-mejlet går ut, eller om ett försenad-mejl redan skickats.
+  - Påminnelse om uthämtning: median tid till uthämtning.
+- Recensionsförfrågan: 30 dagar efter köpet, men aldrig innan alla paket är levererade enligt
+  spårningen. Kontrolleras dagligen, och efter 90 dagar utan bekräftad leverans skickas den inte.
+- Kunskapsbasen fylldes med 15 poster (0076). Underlaget var köpvillkoren, frakt- och retursidan,
+  vanliga frågor, produktinformationen, statistiken och ägarens tidigare Gmail-svar. Där gamla svar
+  krockar med villkoren eller konsumentköplagen gäller villkoren och lagen. Posterna redigeras i admin.
+
+## Kvar att göra (i den här ordningen)
+
+Klart (2026-12-10):
+- **Bygg:** `npm run build` går igenom. Felet var att admins klientkomponenter via
+  `components/admin/email/labels.ts` drog in `lib/email/system/settings.ts` (service-klienten). Kategorierna
+  ligger nu i `lib/email/system/ai-categories.ts`. Lokalt kräver bygget Supabase-variabler (även
+  dummy-värden) eftersom befintliga API-rutter läser dem vid bygget.
+- **Enhetstester:** `npm run test:email` (171 tester, cirka 1 s). `tests/email/env.ts` sätter
+  dummy-värden och ersätter `fetch` så att inget test når nätverket. Testerna hittade och rättade:
+  `guardReply` godkände `https://jawhara.se.evil.example` och missade fyrsiffriga ordernummer,
+  `redactPersonalData` märkte IBAN som kortnummer och `stripQuoted` missade svenska
+  Gmail-/Apple Mail-citat.
+- **Visuell granskning av mallarna:** alla 41 mallar i 375 och 680 px, ljust och simulerat mörkt läge
+  (full invertering som i Gmail-appen och Outlook). Ingen horisontell scroll och inga trasiga bilder.
+- **Befintliga utskick:** `send.ts`, `order-cancellation.ts`, `refund-notification.ts` och
+  `shipping-confirmation.ts` skickar som förut. Testläget påverkar dem inte, och deras automationer
+  är på som standard. Skillnader: Reply-To blir support@, en textversion följer med, adresser som
+  studsat hårt spärras, och den nya designen saknar "Med vänliga hälsningar" och styckepriser i
+  leverans- och återbetalningsmejlet.
+
+Kvar:
+1. **Adminsidorna på mobil:** de är granskade i koden (radbrytande meny, inga tabeller eller fasta
+   bredder) men inte med skärmdumpar, eftersom det krävs inloggning och Supabase-nycklar. Gör det
+   på en förhandsversion från Vercel eller lokalt med `.env.local`.
+2. **Lint:** ESLint är inte konfigurerat (`next lint` frågar interaktivt). Lägg inte till någon
+   konfiguration utan att fråga ägaren.
+3. **Claude-kundservicen:** följ [claude-kundservice.md](claude-kundservice.md). Ta bort den gamla API-koden först när testet där är godkänt.
+4. ~~Driftsättning~~ Klart 2026-12-11: `/api/cron/email-worker` körs var 5:e minut via `vercel.json` (inte pg_cron).
+
+Klart (2026-12-11):
+- **Ingen kinesiska i mejl:** transportörens spårningstexter översätts till svenska i
+  `lib/tracking/swedish-text.ts` (handskrivna fraser, aldrig maskinöversättning; okänd text blir
+  statusens svenska etikett, orter i Kina visas aldrig). Pollern sparar svensk text, äldre rader
+  översätts när de läses. `deliverEmail` tar bort kvarvarande kinesiska tecken ur alla automatiska
+  mejl och loggar det, och Claudes svar skickas tillbaka för omskrivning om de innehåller kinesiska.
+- **Leveranstider per produkt:** tabellen `delivery_time_rules` (migration 0074), redigeras under
+  E-post → Inställningar → Leveranstider per produkt. Produktens egen tid gäller före kollektionens,
+  kollektionens före standard. Hanteringstid + leveranstid i arbetsdagar. Claude får tiden och
+  beräknat leveransdatum per artikel i fakta och i `product_info` (`lib/email/system/delivery-times.ts`).
+- **Färsk spårning:** Claude hämtar spårningen från 17TRACK för orderns paket innan den svarar, om
+  senaste kontrollen är äldre än 30 minuter.
+- **Recensionsförfrågan** skickas 30 dagar efter skickad order (`lib/reviews/schedule.ts`).
+
+## Vad ägaren behöver göra (nycklar, DNS, inställningar)
+
+- AI-kundservicen körs på ägarens Claude Pro via Gmail, utan API-nyckel. Se [claude-kundservice.md](claude-kundservice.md): `CLAUDE_MCP_SECRET` i Vercel, migration 0070, kopplingarna och den schemalagda uppgiften i Claude.
+- I Resend: en webhook till `https://www.jawhara.se/api/webhooks/resend` (händelserna
+  `email.received`, `email.delivered`, `email.delivery_delayed`, `email.bounced`,
+  `email.complained`, `email.opened` och `email.clicked`). Lägg dess signeringsnyckel i
+  `RESEND_WEBHOOK_SECRET`.
+- `RESEND_RECEIVING_API_KEY` (en nyckel med läsrätt för mottagna mejl).
+- Inkommande mejl: MX-post för en subdomän (till exempel `inbox.jawhara.se`) enligt Resend, och
+  `INBOUND_EMAIL_DOMAIN`. Alternativt vidarebefordran från Gmail till den adressen. Valfritt:
+  `INBOUND_EMAIL_SECRET` för `/api/email/inbound`. Ändra inte befintliga MX-poster på roten.
+- Stäng av Shopifys mejl för övergivna kassor (och orderbekräftelsen, om Jawharas version ska
+  användas). Bekräfta det sedan i automationen.
+- Fyll i returadress och instruktioner i automationen `return_approved`.
+- Granska och publicera mallutkasten. Stäng sedan av testläget.
+- Valfritt senare: skärp DMARC från `p=none` efter att ha granskat rapporterna.
+- Shopify-appen behöver åtkomst till skyddade kunddata före 2027-01-01 för
+  `abandonedCheckoutUrl`.

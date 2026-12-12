@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { getStoreSettings } from "@/lib/admin/store-settings";
+import { ingestInbound } from "@/lib/email/inbox/ingest";
 
 // Public contact form on /pages/contact. Each submission is emailed to the store's support inbox
 // (store_settings.support_email, falling back to support@jawhara.se) with Reply-To set to the
@@ -56,6 +57,18 @@ export async function POST(req: NextRequest) {
     .from("contact_submissions")
     .insert({ name: name || null, email, phone: phone || null, body });
   if (insertError) console.error("contact_submissions insert failed:", insertError.message);
+
+  // Also file the message in the admin inbox (E-post > Inkorg) so it can be answered and tracked
+  // there. Additive: the notification e-mail below is sent exactly as before, and a failure here
+  // never blocks the form.
+  await ingestInbound({
+    from: email,
+    fromName: name || null,
+    subject: `Kontaktformulär${name ? `: ${name}` : ""}`,
+    text: body,
+    phone: phone || null,
+    source: "contact_form",
+  }).catch((e) => console.error("contact form inbox ingest failed:", (e as Error).message));
 
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {

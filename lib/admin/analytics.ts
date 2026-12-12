@@ -1,6 +1,8 @@
+import { applyToFulfillFilter } from "./orders-filters";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
+import { addDays, stockholmDate, stockholmDayStart } from "@/lib/stockholm-time";
 
-export type DashboardRange = "today" | "yesterday" | "7d" | "30d" | "month" | "custom";
+export type DashboardRange = "today" | "yesterday" | "7d" | "30d" | "month" | "lastmonth" | "all" | "custom";
 
 export type DashboardMetrics = {
   range: { start: string; end: string };
@@ -23,35 +25,38 @@ export type DashboardMetrics = {
   trend: { date: string; total: number }[];
 };
 
-function startOfUtcDay(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-}
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Resolves a DashboardRange (+ optional custom from/to) into [start, end) UTC-day boundaries. */
+/** Resolves a DashboardRange (+ optional custom from/to) into [start, end) boundaries of
+ * Stockholm calendar days, so "Idag"/"Igår" match the Swedish day (not UTC midnight). */
 export function resolveRange(range: DashboardRange, from?: string, to?: string): { start: Date; end: Date } {
-  const now = new Date();
-  const todayStart = startOfUtcDay(now);
-  const tomorrowStart = new Date(todayStart.getTime() + 86400_000);
+  const today = stockholmDate();
+  const tomorrowStart = stockholmDayStart(addDays(today, 1));
 
   switch (range) {
     case "today":
-      return { start: todayStart, end: tomorrowStart };
-    case "yesterday": {
-      const start = new Date(todayStart.getTime() - 86400_000);
-      return { start, end: todayStart };
-    }
+      return { start: stockholmDayStart(today), end: tomorrowStart };
+    case "yesterday":
+      return { start: stockholmDayStart(addDays(today, -1)), end: stockholmDayStart(today) };
     case "7d":
-      return { start: new Date(todayStart.getTime() - 7 * 86400_000), end: tomorrowStart };
+      return { start: stockholmDayStart(addDays(today, -6)), end: tomorrowStart };
     case "30d":
-      return { start: new Date(todayStart.getTime() - 30 * 86400_000), end: tomorrowStart };
-    case "month": {
-      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-      return { start, end: tomorrowStart };
+      return { start: stockholmDayStart(addDays(today, -29)), end: tomorrowStart };
+    case "month":
+      return { start: stockholmDayStart(`${today.slice(0, 8)}01`), end: tomorrowStart };
+    case "lastmonth": {
+      const firstOfMonth = `${today.slice(0, 8)}01`;
+      const lastMonthDay = addDays(firstOfMonth, -1);
+      return { start: stockholmDayStart(`${lastMonthDay.slice(0, 8)}01`), end: stockholmDayStart(firstOfMonth) };
     }
+    case "all":
+      // "Totalt": everything since before the store opened.
+      return { start: stockholmDayStart("2020-01-01"), end: tomorrowStart };
     case "custom": {
-      const start = from ? startOfUtcDay(new Date(from)) : new Date(todayStart.getTime() - 30 * 86400_000);
-      const end = to ? new Date(startOfUtcDay(new Date(to)).getTime() + 86400_000) : tomorrowStart;
-      return { start, end };
+      const fromDate = from && DATE_RE.test(from) ? from : addDays(today, -29);
+      const toDate = to && DATE_RE.test(to) ? to : today;
+      const [lo, hi] = fromDate <= toDate ? [fromDate, toDate] : [toDate, fromDate];
+      return { start: stockholmDayStart(lo), end: stockholmDayStart(addDays(hi, 1)) };
     }
   }
 }
@@ -75,12 +80,14 @@ export async function getDashboardMetrics(range: DashboardRange, from?: string, 
       .from("orders")
       .select("id, customer_id, total_price, total_discounts, total_shipping, total_tax, created_at, cancelled_at")
       .is("hidden_at", null)
+      .not("is_test_order", "is", true)
       .gte("created_at", start.toISOString())
       .lt("created_at", end.toISOString()),
     supabase
       .from("orders")
       .select("total_price, cancelled_at")
       .is("hidden_at", null)
+      .not("is_test_order", "is", true)
       .gte("created_at", prevStart.toISOString())
       .lt("created_at", prevEnd.toISOString()),
     supabase.from("orders").select("customer_id").is("hidden_at", null).lt("created_at", start.toISOString()).not("customer_id", "is", null),
@@ -124,13 +131,9 @@ export async function getDashboardMetrics(range: DashboardRange, from?: string, 
   const bucketDays = spanDays > 45 ? 7 : 1;
   const buckets = new Map<string, number>();
   for (const o of activeOrders) {
-    const d = new Date(o.created_at);
-    const bucketStart = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-    if (bucketDays === 7) {
-      const dayOfWeek = bucketStart.getUTCDay();
-      bucketStart.setUTCDate(bucketStart.getUTCDate() - dayOfWeek);
-    }
-    const key = bucketStart.toISOString().slice(0, 10);
+    // Stockholm calendar day of the order (weeks start on Sunday, as before).
+    let key = stockholmDate(new Date(o.created_at));
+    if (bucketDays === 7) key = addDays(key, -new Date(`${key}T12:00:00Z`).getUTCDay());
     buckets.set(key, (buckets.get(key) ?? 0) + (o.total_price ?? 0));
   }
   const trend = Array.from(buckets.entries())
@@ -164,6 +167,7 @@ export type DashboardTasks = {
 
 export type LowStockVariant = {
   variantId: string;
+  productId: string;
   productHandle: string;
   title: string;
   option: string | null;
@@ -180,18 +184,21 @@ export async function getLowStockVariants(threshold: number, limit: number, offs
   const supabase = await createAuthServerClient();
   const { data, count } = await supabase
     .from("product_variants")
-    .select("id, title, option1, option2, option3, inventory_quantity, products!inner(handle, title, status)", { count: "exact" })
+    .select("id, product_id, title, option1, option2, option3, inventory_quantity, products!inner(handle, title, status)", { count: "exact" })
     .eq("inventory_tracked", true)
     .eq("products.status", "active")
     .lte("inventory_quantity", threshold)
     .order("inventory_quantity", { ascending: true })
+    .order("id", { ascending: true }) // stable paging among equal quantities
     .range(offset, offset + limit - 1);
 
   const rows = ((data ?? []) as any[]).map((v) => ({
     variantId: v.id,
+    productId: v.product_id,
     productHandle: v.products.handle,
     title: v.products.title,
-    option: [v.option1, v.option2, v.option3].filter(Boolean).join(" / ") || null,
+    // Shopify's placeholder option for single-variant products carries no information.
+    option: [v.option1, v.option2, v.option3].filter((o) => o && o !== "Default Title").join(" / ") || null,
     quantity: v.inventory_quantity,
   }));
 
@@ -208,12 +215,9 @@ export async function getDashboardTasks(): Promise<DashboardTasks> {
   const LOW_STOCK_THRESHOLD = 5;
 
   const [{ count: unfulfilledCount }, { rows: lowStock, count: lowStockCount }] = await Promise.all([
-    supabase
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .is("cancelled_at", null)
-      .is("hidden_at", null)
-      .or("fulfillment_status.is.null,fulfillment_status.eq.unfulfilled,fulfillment_status.eq.partial"),
+    // Previously matched lowercase "unfulfilled"/"partial", values the data never holds (it is
+    // stored uppercase), so the tile only ever counted Stripe orders with a null status.
+    applyToFulfillFilter(supabase.from("orders").select("id", { count: "exact", head: true })),
     getLowStockVariants(LOW_STOCK_THRESHOLD, 6, 0),
   ]);
 

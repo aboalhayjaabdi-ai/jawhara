@@ -1,5 +1,7 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { isIP } from "node:net";
 import { ProxyAgent, setGlobalDispatcher } from "undici";
-import { activeStore, storeConfig } from "./stores";
+import { activeStore, storeConfig, storeEnvName } from "./stores";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/shopify/storefront.ts must never be imported into client code");
@@ -25,15 +27,36 @@ export class StorefrontConfigError extends Error {}
 function getDomain(): string {
   const store = activeStore();
   const domain = storeConfig(store).storefrontDomain;
-  if (!domain) throw new StorefrontConfigError(store === "new" ? "Missing NEW_SHOPIFY_STORE_DOMAIN." : "Missing SHOPIFY_STORE_DOMAIN.");
+  if (!domain) throw new StorefrontConfigError(`Missing ${storeEnvName(store, "STORE_DOMAIN")}.`);
   return domain;
 }
 
-function getToken(): string {
+// The buyer's IP for the request being served (set by the cart sync route with withBuyerIp).
+const buyerIpStore = new AsyncLocalStorage<string | null>();
+
+/**
+ * Runs fn with the buyer's IP attached to every Storefront call it makes. Only sent with a Headless
+ * private token (Shopify-Storefront-Buyer-IP): Shopify uses it for per-buyer bot protection and
+ * throttling instead of treating all carts as one server IP. Invalid values are dropped.
+ */
+export function withBuyerIp<T>(ip: string | null | undefined, fn: () => Promise<T>): Promise<T> {
+  const clean = ip && isIP(ip.trim()) ? ip.trim() : null;
+  return buyerIpStore.run(clean, fn);
+}
+
+// With a Headless channel private token (STOREFRONT_PRIVATE_TOKEN) the server authenticates as a
+// private client and forwards the buyer's IP; otherwise the public token, exactly as before.
+function getAuthHeaders(): Record<string, string> {
   const store = activeStore();
-  const token = storeConfig(store).storefrontToken;
-  if (!token) throw new StorefrontConfigError(store === "new" ? "Missing NEW_SHOPIFY_STOREFRONT_ACCESS_TOKEN." : "Missing SHOPIFY_STOREFRONT_ACCESS_TOKEN.");
-  return token;
+  const { storefrontToken, storefrontPrivateToken } = storeConfig(store);
+  if (storefrontPrivateToken) {
+    const buyerIp = buyerIpStore.getStore();
+    return { "Shopify-Storefront-Private-Token": storefrontPrivateToken, ...(buyerIp ? { "Shopify-Storefront-Buyer-IP": buyerIp } : {}) };
+  }
+  if (!storefrontToken) {
+    throw new StorefrontConfigError(`Missing ${storeEnvName(store, "STOREFRONT_ACCESS_TOKEN")} or ${storeEnvName(store, "STOREFRONT_PRIVATE_TOKEN")}.`);
+  }
+  return { "X-Shopify-Storefront-Access-Token": storefrontToken };
 }
 
 interface GraphQLResponse<T> {
@@ -49,11 +72,11 @@ interface GraphQLResponse<T> {
  */
 export async function storefrontGraphQL<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
   const domain = getDomain();
-  const token = getToken();
+  const auth = getAuthHeaders();
 
   const res = await fetch(`https://${domain}/api/${API_VERSION}/graphql.json`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Shopify-Storefront-Access-Token": token },
+    headers: { "Content-Type": "application/json", ...auth },
     body: JSON.stringify({ query, variables }),
   });
 
@@ -71,6 +94,8 @@ export type StorefrontCartLine = {
   id: string;
   quantity: number;
   merchandiseId: string;
+  // Line-level attributes (e.g. the gift line's chosen piece, lib/shopify/gift-line.ts).
+  attributes: { key: string; value: string }[];
 };
 
 export type StorefrontCart = {
@@ -87,6 +112,11 @@ export type StorefrontCart = {
   // visible to the checkout's custom web pixel as checkout.attributes. Keys starting with "_" are
   // hidden from the customer. Used for Meta tracking: see lib/marketing/cart-tracking-attributes.ts.
   attributes: { key: string; value: string }[];
+  // Shipping already chosen for this cart in Shopify's checkout (e.g. Express Frakt), summed over
+  // its delivery groups -- 0 until the customer has picked a paid option. cost.totalAmount includes
+  // it, so the "Till kassan" price check (lib/shopify/cart-sync.ts) takes it off before comparing
+  // with the Jawhara cart, which never includes shipping.
+  selectedShippingAmount: number;
 };
 
 export type CartUserError = { field: string[] | null; message: string; code?: string | null };
@@ -101,11 +131,13 @@ const CART_FIELDS = `
   }
   discountCodes { code applicable }
   attributes { key value }
+  deliveryGroups(first: 10) { edges { node { selectedDeliveryOption { estimatedCost { amount } } } } }
   lines(first: 100) {
     edges {
       node {
         id
         quantity
+        attributes { key value }
         merchandise {
           ... on ProductVariant {
             id
@@ -125,15 +157,20 @@ function toCart(raw: any): StorefrontCart | null {
     cost: raw.cost,
     discountCodes: (raw.discountCodes ?? []).map((d: any) => ({ code: d.code, applicable: d.applicable })),
     attributes: (raw.attributes ?? []).map((a: any) => ({ key: a.key, value: a.value ?? "" })),
+    selectedShippingAmount: (raw.deliveryGroups?.edges ?? []).reduce(
+      (sum: number, e: any) => sum + Number(e.node?.selectedDeliveryOption?.estimatedCost?.amount ?? 0),
+      0
+    ),
     lines: (raw.lines?.edges ?? []).map((e: any) => ({
       id: e.node.id,
       quantity: e.node.quantity,
       merchandiseId: e.node.merchandise?.id,
+      attributes: (e.node.attributes ?? []).map((a: any) => ({ key: a.key, value: a.value ?? "" })),
     })),
   };
 }
 
-export type CartLineInput = { merchandiseId: string; quantity: number };
+export type CartLineInput = { merchandiseId: string; quantity: number; attributes?: { key: string; value: string }[] };
 
 /** `extras` lets the cart be created with its discount code and attributes in the SAME call
  * (lib/shopify/cart-sync.ts's one-call path) instead of separate follow-up mutations. */

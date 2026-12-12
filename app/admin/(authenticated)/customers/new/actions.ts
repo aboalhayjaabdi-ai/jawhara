@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type CreateCustomerResult = { ok: true; customerId: string } | { ok: false; error: string };
@@ -12,7 +12,7 @@ export async function createCustomer(input: {
   phone?: string;
   acceptsMarketing: boolean;
 }): Promise<CreateCustomerResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const email = input.email?.trim() || null;
   const firstName = input.firstName?.trim() || null;
   const lastName = input.lastName?.trim() || null;

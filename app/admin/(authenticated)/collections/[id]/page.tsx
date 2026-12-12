@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { supabaseService } from "@/lib/supabase/service-client";
@@ -11,8 +10,11 @@ import { CollectionImageUploader } from "@/components/admin/collection-image-upl
 import { CollectionProductsManager } from "@/components/admin/collection-products-manager";
 import { CollectionTileGroupEditor } from "@/components/admin/collection-tile-group-editor";
 import { CollectionSidebarActions } from "@/components/admin/collection-sidebar-actions";
+import { PageHeader } from "@/components/admin/ui";
+import { IconExternal } from "@/components/admin/icons";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Kollektion" };
 
 export default async function AdminCollectionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -57,32 +59,35 @@ export default async function AdminCollectionDetailPage({ params }: { params: Pr
   }
 
   return (
-    <div className="max-w-6xl">
-      <div className="mb-6">
-        <Link href="/admin/collections" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
-          ← Kollektioner
-        </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-gray-900">{collection.title}</h1>
-      </div>
+    <div className="adm-page">
+      <PageHeader
+        title={collection.title}
+        backHref="/admin/collections"
+        backLabel="Tillbaka till kollektioner"
+        subtitle={`${memberProducts.length} ${memberProducts.length === 1 ? "produkt" : "produkter"}`}
+        actions={
+          <a href={`/collections/${collection.handle}`} target="_blank" rel="noreferrer" className="adm-btn">
+            <IconExternal size={16} />
+            <span className="hidden sm:inline">Visa i webbutiken</span>
+          </a>
+        }
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-6">
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-col gap-4">
           <CollectionCoreForm
             collectionId={collection.id}
             initial={{ title: collection.title, descriptionHtml: collection.description_html, templateSuffix: collection.template_suffix }}
             templateOptions={templates ?? []}
           />
-
           <CollectionProductsManager collectionId={collection.id} initialMembers={memberProducts} />
-
           {collection.template_suffix && (
             <CollectionTileGroupEditor templateSuffix={collection.template_suffix} initialItems={tileItems} allCollections={allCollections ?? []} />
           )}
-
           <CollectionSeoForm collectionId={collection.id} initial={{ seoTitle: collection.seo_title, seoDescription: collection.seo_description }} />
         </div>
 
-        <div className="space-y-6">
+        <div className="flex flex-col gap-4">
           <CollectionImageUploader collectionId={collection.id} initialUrl={collection.image_url} />
           <CollectionSidebarActions
             collectionId={collection.id}

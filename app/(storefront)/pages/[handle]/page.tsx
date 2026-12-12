@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getPageContent } from "@/lib/pages-content";
+import { clip, openGraphFor, stripHtml } from "@/lib/seo";
 import { FaqAccordion } from "@/components/pages/faq-accordion";
 import { ContactForm } from "@/components/pages/contact-form";
 
@@ -8,14 +9,27 @@ import { ContactForm } from "@/components/pages/contact-form";
 // products/[handle]) -- without this, Next statically caches the page indefinitely (no dynamic
 // API is otherwise called here), so an admin edit would never show up without a full rebuild.
 // The content actions also call revalidatePath() for immediate consistency after a save.
-export const revalidate = 60;
+export const revalidate = 3600; // admin edits refresh these pages at once (revalidatePath); this only bounds staleness from other changes (e.g. stock after orders)
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
   const { handle } = await params;
   const content = await getPageContent(handle);
-  // No real SEO title/description exists in the Shopify export for any page (verified during
-  // extraction) -- falling back to the real page title rather than inventing meta copy.
-  return { title: content?.title ?? "Jawhara" };
+  if (!content) return { title: "Sidan hittades inte" };
+  // No page has its own SEO text: the description is the start of the page's own text (or, for the
+  // FAQ/contact pages, their own intro), never invented copy.
+  const text =
+    content.type === "html"
+      ? stripHtml(content.bodyHtml)
+      : content.type === "faq"
+        ? content.items.map((i) => i.q).join(" · ")
+        : content.intro;
+  const description = text ? clip(text) : undefined;
+  return {
+    title: content.title,
+    description,
+    alternates: { canonical: `/pages/${handle}` },
+    openGraph: openGraphFor({ title: content.title, description, path: `/pages/${handle}` }),
+  };
 }
 
 export default async function StaticPage({ params }: { params: Promise<{ handle: string }> }) {

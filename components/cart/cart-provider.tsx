@@ -67,6 +67,10 @@ type CartState = {
   // any form: admin-managed discounts aren't connected to the Shopify side of checkout until
   // Phase 4, so Shopify's own checkout total can disagree with this (see cart-drawer.tsx).
   discountCode: string | null;
+  // True when discountCode came from a saved-cart link (e.g. the abandoned-cart e-mail's
+  // "?rabatt=") -- the only kind of code the cart keeps and shows (with a remove button); any
+  // other stored code is cleared by the cart drawer, which has no code field.
+  discountFromLink: boolean;
   // Customer-safe, Swedish warnings from the most recent background Shopify cart sync (e.g. a
   // variant that couldn't be matched, or a quantity that got clamped to real stock) -- informational
   // only, never blocks adding/removing/checking out, since Supabase (not this) is what prices and
@@ -115,10 +119,14 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = DEFA
 
 const STORAGE_KEY = "jawhara_cart";
 const DISCOUNT_CODE_STORAGE_KEY = "jawhara_discount_code";
+const DISCOUNT_FROM_LINK_STORAGE_KEY = "jawhara_discount_code_from_link";
 // The real Shopify Storefront API cart id this Jawhara cart is mirrored into (lib/shopify/cart-
 // sync.ts) -- kept in its own key so a customer's visible cart (STORAGE_KEY, unchanged since
 // Phase 1) never depends on whether the Shopify side of the sync has ever succeeded.
 const SHOPIFY_CART_ID_STORAGE_KEY = "jawhara_shopify_cart_id";
+// Same per-line cap the server enforces (lib/discounts.ts MAX_LINE_QTY -- that module is
+// server-only, so the number is repeated here): a line above it would be rejected by the cart APIs.
+const MAX_LINE_QTY = 99;
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -126,6 +134,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [bump, setBump] = useState(0);
   const [discountCode, setDiscountCodeState] = useState<string | null>(null);
+  const [discountFromLink, setDiscountFromLink] = useState(false);
   const [shopifyCartId, setShopifyCartId] = useState<string | null>(null);
   const [shopifyWarnings, setShopifyWarnings] = useState<string[]>([]);
   const [lastAdded, setLastAdded] = useState<CartState["lastAdded"]>(null);
@@ -136,6 +145,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (raw) setItems(JSON.parse(raw));
       const code = localStorage.getItem(DISCOUNT_CODE_STORAGE_KEY);
       if (code) setDiscountCodeState(code);
+      if (code && localStorage.getItem(DISCOUNT_FROM_LINK_STORAGE_KEY) === "1") setDiscountFromLink(true);
       const shopifyId = localStorage.getItem(SHOPIFY_CART_ID_STORAGE_KEY);
       if (shopifyId) setShopifyCartId(shopifyId);
     } catch {
@@ -143,6 +153,48 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     setHydrated(true);
   }, []);
+
+  // A saved-cart link (e.g. the abandoned-cart e-mail): "?varukorg=<variantId>*<qty>,...&rabatt=CODE".
+  // Replaces the cart with those lines (today's price and image), adds the code, opens the cart so
+  // the customer can change it before going to checkout, then removes the parameters from the URL.
+  useEffect(() => {
+    if (!hydrated) return;
+    let params: URLSearchParams;
+    try {
+      params = new URLSearchParams(window.location.search);
+    } catch {
+      return;
+    }
+    const saved = params.get("varukorg");
+    if (!saved) return;
+    const code = params.get("rabatt")?.trim().toUpperCase().slice(0, 64) || null;
+    const lines = saved.split(",").map((part) => {
+      const [variantId, qty] = part.split("*");
+      return { variantId, qty: Math.min(Math.max(1, Math.floor(Number(qty)) || 1), MAX_LINE_QTY) };
+    });
+    params.delete("varukorg");
+    params.delete("rabatt");
+    const rest = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+    fetchWithTimeout("/api/cart/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines }) })
+      .then((res) => (res.ok ? res.json() : { items: [] }))
+      .then((data: { items?: CartItem[] }) => {
+        if (!data.items?.length) return;
+        setItems(data.items);
+        if (code) {
+          setDiscountCodeState(code);
+          setDiscountFromLink(true);
+          try {
+            localStorage.setItem(DISCOUNT_CODE_STORAGE_KEY, code);
+            localStorage.setItem(DISCOUNT_FROM_LINK_STORAGE_KEY, "1");
+          } catch {
+            // ignore
+          }
+        }
+        setIsOpen(true);
+      })
+      .catch(() => {});
+  }, [hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -172,6 +224,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // cart unchanged since the last sync (almost always true: the background effect keeps this warm
   // as the customer shops) can reuse it instead of paying for another round trip to Shopify's API.
   const lastShopifySyncRef = useRef<{ fingerprint: string; data: ShopifySyncResponse } | null>(null);
+
+  // Server functions that sat idle start cold (often 1-3 s on a phone connection). Wake the cart's
+  // two price endpoints with an empty, side-effect-free request soon after a page loads -- at most
+  // every few minutes per tab -- so the first real add-to-cart/price check doesn't pay that wait.
+  useEffect(() => {
+    const WARM_KEY = "jawhara_cart_api_warmed_at";
+    const WARM_EVERY_MS = 4 * 60_000;
+    try {
+      const last = Number(sessionStorage.getItem(WARM_KEY) ?? 0);
+      if (Date.now() - last < WARM_EVERY_MS) return;
+      sessionStorage.setItem(WARM_KEY, String(Date.now()));
+    } catch {
+      // storage unavailable -- warm anyway, it's only two tiny requests
+    }
+    const timer = window.setTimeout(() => {
+      const empty = { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true } as const;
+      fetch("/api/cart/totals", { ...empty, body: JSON.stringify({ cart: [] }) }).catch(() => {});
+      fetch("/api/shopify-cart/sync", { ...empty, body: JSON.stringify({ lines: [] }) }).catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Browsers drop an unused preconnected socket after ~10s, so this re-warms at most every 8s
   // instead of once: the TLS handshake to the checkout domain then happens while the customer is
@@ -331,7 +404,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
             return data;
           })
           .catch(() => null);
-    const [shopifyData, jawharaRes] = await Promise.all([shopifyDataPromise, jawharaPromise]);
+    // One ceiling for the whole click. The click's sync waits its turn behind a background sync that
+    // may already be in flight (syncWithShopify's queue), so with Shopify not answering the two
+    // per-request timeouts used to add up to ~20 s before the customer saw an error. Past this the
+    // click gives up (the queued sync finishes or times out on its own in the background).
+    const deadline = new Promise<[null, null]>((resolve) => setTimeout(() => resolve([null, null]), DEFAULT_FETCH_TIMEOUT_MS));
+    const [shopifyData, jawharaRes] = await Promise.race([Promise.all([shopifyDataPromise, jawharaPromise]), deadline]);
 
     if (!shopifyData) {
       return { ok: false, error: "Kunde inte synkronisera varukorgen med Shopify just nu. Försök igen." };
@@ -358,7 +436,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const setDiscountCode = useCallback((code: string | null) => {
     setDiscountCodeState(code);
+    setDiscountFromLink(false);
     try {
+      localStorage.removeItem(DISCOUNT_FROM_LINK_STORAGE_KEY);
       if (code) localStorage.setItem(DISCOUNT_CODE_STORAGE_KEY, code);
       else localStorage.removeItem(DISCOUNT_CODE_STORAGE_KEY);
     } catch {
@@ -374,9 +454,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         // otherwise a cart line added before productId existed on CartItem stays stuck with
         // productId undefined forever, since it would never go through the `return [...prev,
         // { ...item, qty }]` branch below again for the same variant.
-        return prev.map((i) => (i.variantId === item.variantId ? { ...i, ...item, qty: i.qty + qty } : i));
+        return prev.map((i) => (i.variantId === item.variantId ? { ...i, ...item, qty: Math.min(i.qty + qty, MAX_LINE_QTY) } : i));
       }
-      return [...prev, { ...item, qty }];
+      return [...prev, { ...item, qty: Math.min(qty, MAX_LINE_QTY) }];
     });
     setBump((b) => b + 1);
     // Every add opens the side cart (instead of a separate toast) so the customer immediately
@@ -393,7 +473,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const setQty = useCallback(
     (variantId: string, qty: number) => {
       if (qty <= 0) return removeItem(variantId);
-      setItems((prev) => prev.map((i) => (i.variantId === variantId ? { ...i, qty } : i)));
+      setItems((prev) => prev.map((i) => (i.variantId === variantId ? { ...i, qty: Math.min(Math.floor(qty), MAX_LINE_QTY) } : i)));
     },
     [removeItem]
   );
@@ -427,8 +507,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [open, close, addItem, removeItem, setQty, setDiscountCode, syncPrices, goToCheckout, warmCheckout]
   );
   const state = useMemo<CartState>(
-    () => ({ items, isOpen, subtotal, count, hydrated, bump, discountCode, shopifyWarnings, lastAdded }),
-    [items, isOpen, subtotal, count, hydrated, bump, discountCode, shopifyWarnings, lastAdded]
+    () => ({ items, isOpen, subtotal, count, hydrated, bump, discountCode, discountFromLink, shopifyWarnings, lastAdded }),
+    [items, isOpen, subtotal, count, hydrated, bump, discountCode, discountFromLink, shopifyWarnings, lastAdded]
   );
 
   return (
@@ -528,9 +608,40 @@ function writeCachedTotals(fingerprint: string, totals: CheckoutTotals) {
   }
 }
 
-export function useCartTotals(): { totals: CheckoutTotals | null; loading: boolean; fetchError: string | null } {
+/** One /api/cart/totals request, retried on a network failure, timeout or server error (a phone
+ * connection dropping a request, or a server that's still starting up) before giving up -- an
+ * invalid cart (4xx) is never retried. Resolves with the parsed body and whether it was ok. */
+const TOTALS_ATTEMPTS = [
+  { timeoutMs: 6000, waitBeforeMs: 0 },
+  { timeoutMs: 8000, waitBeforeMs: 500 },
+  { timeoutMs: 10000, waitBeforeMs: 1500 },
+];
+async function fetchTotalsWithRetry(body: string, isStale: () => boolean): Promise<{ ok: boolean; data: any } | null> {
+  for (const attempt of TOTALS_ATTEMPTS) {
+    if (attempt.waitBeforeMs) await new Promise((r) => setTimeout(r, attempt.waitBeforeMs));
+    if (isStale()) return null;
+    try {
+      const res = await fetchWithTimeout("/api/cart/totals", { method: "POST", headers: { "Content-Type": "application/json" }, body }, attempt.timeoutMs);
+      if (res.status >= 500) continue;
+      return { ok: res.ok, data: await res.json() };
+    } catch {
+      // network failure or timeout -- try again
+    }
+  }
+  throw new Error("totals unavailable");
+}
+
+export function useCartTotals(): {
+  totals: CheckoutTotals | null;
+  /** The most recent totals for any cart state -- for the offer strip and suggestions, which would
+   * otherwise disappear and reappear on every change while the new totals load. Never for prices. */
+  lastTotals: CheckoutTotals | null;
+  loading: boolean;
+  fetchError: string | null;
+} {
   const { items, discountCode, syncPrices } = useCart();
   const [totals, setTotals] = useState<CheckoutTotals | null>(null);
+  const [lastTotals, setLastTotals] = useState<CheckoutTotals | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const requestId = useRef(0);
@@ -550,6 +661,7 @@ export function useCartTotals(): { totals: CheckoutTotals | null; loading: boole
   useEffect(() => {
     if (items.length === 0) {
       setTotals(null);
+      setLastTotals(null);
       setLoading(false);
       setFetchError(null);
       return;
@@ -560,9 +672,14 @@ export function useCartTotals(): { totals: CheckoutTotals | null; loading: boole
     if (cached) {
       // Instant: show the known totals and only re-validate quietly (no "loading" state).
       setTotals(cached);
+      setLastTotals(cached);
       setFetchError(null);
       setLoading(false);
     } else {
+      // A different cart than the last totals were for: never keep showing those (e.g. the
+      // previous cart's discount next to a swapped item) -- the drawer shows the plain subtotal
+      // until this cart's real totals land.
+      setTotals(null);
       setLoading(true);
     }
     const timeout = setTimeout(async () => {
@@ -573,22 +690,19 @@ export function useCartTotals(): { totals: CheckoutTotals | null; loading: boole
         // was the real cause of the button going permanently grey after an ordinary add/remove/
         // qty change: no logic bug in the state transitions themselves, just no ceiling on how
         // long one was ever allowed to take.
-        const res = await fetchWithTimeout("/api/cart/totals", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            cart: items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
-            discountCode,
-          }),
-        });
-        const data = await res.json();
-        if (id !== requestId.current) return; // a newer request superseded this one
-        if (!res.ok) {
+        const result = await fetchTotalsWithRetry(
+          JSON.stringify({ cart: items.map((i) => ({ variantId: i.variantId, qty: i.qty })), discountCode }),
+          () => id !== requestId.current
+        );
+        if (!result || id !== requestId.current) return; // a newer request superseded this one
+        const { ok, data } = result;
+        if (!ok) {
           setFetchError(data.error ?? "Kunde inte beräkna totalsumman.");
           setTotals(null);
         } else {
           writeCachedTotals(fingerprint, data as CheckoutTotals);
           setTotals(data as CheckoutTotals);
+          setLastTotals(data as CheckoutTotals);
           setFetchError(null);
           syncPrices((data as CheckoutTotals).lines);
         }
@@ -605,5 +719,5 @@ export function useCartTotals(): { totals: CheckoutTotals | null; loading: boole
     return () => clearTimeout(timeout);
   }, [items, discountCode, refreshNonce]);
 
-  return { totals, loading, fetchError };
+  return { totals, lastTotals, loading, fetchError };
 }
