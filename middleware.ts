@@ -121,6 +121,12 @@ async function handleAdminApiAuth(request: NextRequest): Promise<NextResponse> {
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const { pathname } = request.nextUrl;
 
+  // Signing out must work for every role (and even with a broken/expired session), so it skips
+  // the admin and role gates entirely -- otherwise fulfillment_staff's page allowlist redirected
+  // the sign-out POST to /admin/orders before the route ever ran, and they could never log out.
+  if (pathname === "/admin/signout") {
+    return NextResponse.next();
+  }
   if (pathname.startsWith("/admin")) {
     return handleAdminAuth(request);
   }
