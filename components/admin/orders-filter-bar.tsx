@@ -17,6 +17,36 @@ function shortDate(iso: string, locale: AdminLocale) {
 }
 
 /**
+ * A native date input. Its empty-state hint ("åååå-mm-dd", "yyyy-mm-dd") comes from the browser's
+ * own language, not the page, so for Chinese-speaking staff it is hidden while the field is empty
+ * and unfocused and our own hint is drawn over it instead.
+ */
+function DateField({ locale, value, min, max, onChange }: { locale: AdminLocale; value: string; min?: string; max?: string; onChange: (value: string) => void }) {
+  const [focused, setFocused] = useState(false);
+  const ownHint = locale === "zh" && !value && !focused;
+  return (
+    <span className="relative block">
+      <input
+        type="date"
+        lang={locale === "zh" ? "zh-CN" : "sv-SE"}
+        value={value}
+        min={min || undefined}
+        max={max || undefined}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        className={`adm-input adm-date-input w-full min-w-0 ${ownHint ? "adm-date-input-hint-hidden" : ""}`}
+      />
+      {ownHint && (
+        <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500">
+          {t(locale, "orders.filter.datePlaceholder")}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * Search + filters for the order list, the same for the owner and fulfillment staff: fulfillment
  * status, an exact day or a from/to range (Swedish calendar days, both ends included) and newest/
  * oldest first. The list is always sorted by date. The search is live (debounced; the URL is the
@@ -151,32 +181,15 @@ export function OrdersFilterBar({ mode = "full", locale = "sv" }: { mode?: "full
           </label>
           <label className="block min-w-0">
             <span className="adm-label">{t(locale, "orders.filter.exactDate")}</span>
-            <input
-              type="date"
-              value={get("date")}
-              onChange={(e) => navigate({ date: e.target.value || null, from: null, to: null })}
-              className="adm-input adm-date-input w-full min-w-0"
-            />
+            <DateField locale={locale} value={get("date")} onChange={(v) => navigate({ date: v || null, from: null, to: null })} />
           </label>
           <label className="block min-w-0">
             <span className="adm-label">{t(locale, "orders.filter.from")}</span>
-            <input
-              type="date"
-              value={get("from").slice(0, 10)}
-              max={get("to").slice(0, 10) || undefined}
-              onChange={(e) => navigate({ from: e.target.value || null, date: null })}
-              className="adm-input adm-date-input w-full min-w-0"
-            />
+            <DateField locale={locale} value={get("from").slice(0, 10)} max={get("to").slice(0, 10)} onChange={(v) => navigate({ from: v || null, date: null })} />
           </label>
           <label className="block min-w-0">
             <span className="adm-label">{t(locale, "orders.filter.to")}</span>
-            <input
-              type="date"
-              value={get("to").slice(0, 10)}
-              min={get("from").slice(0, 10) || undefined}
-              onChange={(e) => navigate({ to: e.target.value || null, date: null })}
-              className="adm-input adm-date-input w-full min-w-0"
-            />
+            <DateField locale={locale} value={get("to").slice(0, 10)} min={get("from").slice(0, 10)} onChange={(v) => navigate({ to: v || null, date: null })} />
           </label>
           <label className="block min-w-0">
             <span className="adm-label">{t(locale, "orders.filter.sort")}</span>

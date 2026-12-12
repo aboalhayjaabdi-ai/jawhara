@@ -48,6 +48,7 @@ const DICTIONARY = {
   "orders.filter.newest": { sv: "Senaste först", zh: "最新优先" },
   "orders.filter.oldest": { sv: "Äldsta först", zh: "最早优先" },
   "orders.filter.date": { sv: "Datum", zh: "日期" },
+  "orders.filter.datePlaceholder": { sv: "åååå-mm-dd", zh: "年-月-日" },
   "orders.filter.remove": { sv: "Ta bort filter", zh: "移除筛选" },
   "orders.filter.clearAll": { sv: "Rensa alla", zh: "全部清除" },
 
