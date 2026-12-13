@@ -25,7 +25,7 @@ update knowledge_base_entries set content = $kb$
 $kb$ where title = 'Ångerrätt och retur';
 
 update knowledge_base_entries set content = $kb$
-Erbjud eller lova aldrig rabatt, delåterbetalning, kompensation, gratis produkt eller prisavdrag, med ett undantag: erbjudandet i "Erbjudande när kunden vill returnera", exakt som det står där. Ber kunden om något annat, säg att du har tagit med önskemålet och att vi återkommer, och fyll i owner_action.
+Erbjud eller lova aldrig rabatt, delåterbetalning, kompensation, gratis produkt eller prisavdrag, med ett undantag: erbjudandet i "Erbjudande när kunden vill returnera", exakt som det står där. Ber kunden om något annat, säg att vi har tagit med önskemålet och att vi återkommer, och fyll i owner_action.
 Priset i butiken är slutpriset: frakt, moms och avgifter ingår, och frakten är alltid fri inom Sverige.
 $kb$ where title = 'Rabatter, kompensation och priser';
 
