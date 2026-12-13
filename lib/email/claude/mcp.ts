@@ -120,6 +120,7 @@ export const TOOLS: ToolDef[] = [
         owner_action: { type: "string" },
         raised_rules: { type: "array", items: { type: "string" } },
         missing_info: { type: "array", items: { type: "string" } },
+        owner_replied_recently: { type: "boolean", description: "true om ägaren själv har svarat kunden de senaste 14 dagarna i någon tråd" },
         attempt: { type: "integer", minimum: 1 },
       },
       required: ["run_id", "thread_id", "category", "language", "sentiment", "confidence", "reply", "internal_summary"],

@@ -553,10 +553,18 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
 
   const facts = await gatherFacts(conv);
   const guards = guardReply(reply, facts.allowedRefs);
-  const [{ count: autoCount }, { count: humanReplies }] = await Promise.all([
+  const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+  const lookback = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString();
+  const [{ count: autoCount }, { count: humanReplies }, { data: customerConvs }, { count: ownerReplies }] = await Promise.all([
     supabaseService.from("ai_reply_drafts").select("id", { count: "exact", head: true }).eq("conversation_id", conv.id).eq("status", "auto_sent"),
     supabaseService.from("email_messages").select("id", { count: "exact", head: true }).eq("direction", "outbound").ilike("to_email", conv.customer_email).in("sent_by", ["manual", "ai"]),
+    supabaseService.from("email_conversations").select("id").ilike("customer_email", conv.customer_email).limit(50),
+    supabaseService.from("email_messages").select("id", { count: "exact", head: true }).eq("direction", "outbound").ilike("to_email", conv.customer_email).eq("sent_by", "manual").gte("created_at", lookback),
   ]);
+  const convIds = (customerConvs ?? []).map((c: any) => c.id as string);
+  const { count: customerAuto24h } = convIds.length
+    ? await supabaseService.from("ai_reply_drafts").select("id", { count: "exact", head: true }).in("conversation_id", convIds).eq("status", "auto_sent").gte("decided_at", dayAgo)
+    : { count: 0 };
   const decision = decideGmail({
     ai,
     testMode: settings.testMode,
@@ -570,6 +578,8 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
     identityVerified: facts.identityVerified,
     firstContact: (humanReplies ?? 0) === 0,
     autoRepliesInThread: autoCount ?? 0,
+    autoRepliesToCustomer24h: customerAuto24h ?? 0,
+    ownerRepliedRecently: (ownerReplies ?? 0) > 0 || input.owner_replied_recently === true,
     guardReasons: guards,
     replyLength: reply.length,
     attempt,

@@ -242,3 +242,13 @@ test("MCP route: also reads the key from CLAUDE_MCP_SECRET_NEW", async () => {
   assert.equal((await POST(req(`Bearer ${key}`))).status, 200);
   delete process.env.CLAUDE_MCP_SECRET_NEW;
 });
+
+test("a customer gets at most two automatic replies a day, and never one over the owner's head", () => {
+  assert.equal(decideGmail(input({ autoRepliesToCustomer24h: 1 })).action, "send");
+  const a = decideGmail(input({ autoRepliesToCustomer24h: 2 }));
+  assert.equal(a.action, "draft");
+  assert.ok(a.reasons.includes("customer_limit"));
+  const b = decideGmail(input({ ownerRepliedRecently: true }));
+  assert.equal(b.action, "draft");
+  assert.ok(b.reasons.includes("owner_handling"));
+});

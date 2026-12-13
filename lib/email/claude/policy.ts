@@ -20,6 +20,8 @@ export const GMAIL_SYSTEM_REASONS = {
   mode_approval: "Läget för den här ärendetypen kräver godkännande",
   test_mode: "Testläge: skickas bara till testadresserna",
   auto_limit: "Max antal automatiska svar i tråden är nått",
+  customer_limit: "Kunden har redan fått två automatiska svar det senaste dygnet",
+  owner_handling: "Ägaren har själv svarat kunden de senaste 14 dagarna",
   unverified_fact: "Svaret nämner uppgifter som inte finns i underlaget",
   unverified_link: "Svaret innehåller en länk som inte är verifierad",
   chinese_text: "Svaret innehåller kinesisk text",
@@ -28,6 +30,7 @@ export const GMAIL_SYSTEM_REASONS = {
 } as const;
 
 export const MAX_REVISIONS = 2;
+export const MAX_AUTO_REPLIES_PER_CUSTOMER_DAY = 2;
 
 const ORDER_CATEGORIES = new Set<AiCategory>(["delivery", "order", "return", "complaint", "payment"]);
 
@@ -44,6 +47,10 @@ export type GmailDecisionInput = {
   identityVerified: boolean;
   firstContact: boolean;
   autoRepliesInThread: number;
+  /** Replies Claude has sent to this customer (all threads) in the last 24 hours. */
+  autoRepliesToCustomer24h?: number;
+  /** The owner has answered this customer by hand in the last 14 days. */
+  ownerRepliedRecently?: boolean;
   guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person">;
   replyLength: number;
   /** 1 for the first proposal, 2 after one revision, ... */
@@ -93,6 +100,10 @@ export function decideGmail(input: GmailDecisionInput): GmailDecision {
   const reasons = new Set<string>(input.guardReasons);
   for (const r of detected) if (input.ai.holdRules?.[r]) reasons.add(r);
   if (input.autoRepliesInThread >= input.ai.maxAutoRepliesPerThread) reasons.add("auto_limit");
+  // The customer must not be flooded: after two automatic replies in a day the owner decides.
+  if ((input.autoRepliesToCustomer24h ?? 0) >= MAX_AUTO_REPLIES_PER_CUSTOMER_DAY) reasons.add("customer_limit");
+  // The owner is handling this customer: Claude only proposes, it never overrides the owner.
+  if (input.ownerRepliedRecently) reasons.add("owner_handling");
   if (mode === "approval") reasons.add("mode_approval");
   if (input.testMode && !isTestRecipient(input.recipient, input.testRecipients)) reasons.add("test_mode");
 

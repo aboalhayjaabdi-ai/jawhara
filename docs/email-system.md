@@ -116,6 +116,9 @@ Principer:
   action merge, prepare_thread med mirror_only registrerar dem). Svaret ser alla kundens trådar.
 - Väljer kunden retur trots trappan: kunden får veta att returinstruktioner med QR-kod kommer via mejl
   och ska invänta dem. Ägaren flaggas för att skicka QR-koden (migration 0079).
+- Högst två automatiska svar per kund och dygn (alla trådar). Fler blir utkast till ägaren
+  (customer_limit). Har ägaren själv svarat kunden de senaste 14 dagarna blir svaret ett utkast
+  (owner_handling); Claude söker i Gmail efter kundens andra trådar och följer ägarens beslut.
 
 ## Kvar att göra (i den här ordningen)
 
