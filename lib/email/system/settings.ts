@@ -59,6 +59,10 @@ export type AiSettings = {
   holdRules: Record<ApprovalRule, boolean>;
   /** The Gmail address Claude reads and answers from (identifies our own messages in a thread). */
   gmailAddress: string;
+  /** Customers Claude never answers: the owner handles them by hand. */
+  noReplyCustomers: string[];
+  /** Replies Claude may send to one customer within 14 days; after that the owner takes over. */
+  maxAutoRepliesPerCustomer: number;
   /** The schedule the owner set for the Claude task, as the owner wrote it (shown in admin, never guessed). */
   scheduleNote: string;
 };
@@ -157,6 +161,8 @@ export const DEFAULT_AI: AiSettings = {
   draftOnInbound: true,
   holdRules: Object.fromEntries(APPROVAL_RULES.map(([k]) => [k, false])) as Record<ApprovalRule, boolean>,
   gmailAddress: "",
+  noReplyCustomers: [],
+  maxAutoRepliesPerCustomer: 3,
   scheduleNote: "Varje timme",
 };
 
@@ -206,6 +212,8 @@ export function parseEmailSettings(row: Record<string, any> | null): EmailSettin
   ai.holdRules = { ...DEFAULT_AI.holdRules, ...(r.ai?.holdRules ?? {}) };
   ai.gmailAddress = String(ai.gmailAddress ?? "").trim().toLowerCase();
   ai.maxAutoRepliesPerThread = Math.round(num(ai.maxAutoRepliesPerThread, DEFAULT_AI.maxAutoRepliesPerThread, 0, 50));
+  ai.noReplyCustomers = (Array.isArray(ai.noReplyCustomers) ? ai.noReplyCustomers : []).map((s) => String(s).trim().toLowerCase()).filter(Boolean);
+  ai.maxAutoRepliesPerCustomer = Math.round(num(ai.maxAutoRepliesPerCustomer, DEFAULT_AI.maxAutoRepliesPerCustomer, 0, 50));
   ai.minConfidenceForAuto = num(ai.minConfidenceForAuto, 0.85, 0, 1);
   if (!AI_MODELS.some((m) => m.id === ai.model)) ai.model = DEFAULT_AI.model;
   if (!["auto", "approval", "manual"].includes(ai.mode)) ai.mode = DEFAULT_AI.mode;

@@ -379,6 +379,17 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
     await recordSkip(run.id, threadId, latest.id, "Automatisk avsändare");
     return { action: "none", reason: "Automatisk avsändare, inget kundmejl" };
   }
+  // Customers the owner handles by hand are never answered.
+  if (settings.ai.noReplyCustomers.includes(customer)) {
+    await recordSkip(run.id, threadId, latest.id, "Ägaren svarar själv");
+    return { action: "none", reason: "Ägaren svarar den här kunden själv. Svara inte." };
+  }
+  // A conversation cannot go on forever: after maxAutoRepliesPerCustomer replies in LOOKBACK_DAYS
+  // the owner takes over (the thread stays unanswered in the admin inbox).
+  if (await customerReplyCount(customer) >= settings.ai.maxAutoRepliesPerCustomer) {
+    await recordSkip(run.id, threadId, latest.id, "Taket för svar till kunden är nått");
+    return { action: "none", reason: `Kunden har redan fått ${settings.ai.maxAutoRepliesPerCustomer} svar de senaste ${LOOKBACK_DAYS} dagarna. Ägaren tar över. Svara inte.` };
+  }
   // The owner's rule: customer e-mails unanswered for more than LOOKBACK_DAYS are left as they are.
   const latestMs = Date.parse(str(latest.date, 100));
   if (Number.isFinite(latestMs) && Date.now() - latestMs > LOOKBACK_DAYS * 86_400_000) {
@@ -480,6 +491,16 @@ async function siblingThreads(c: ConvRow): Promise<string> {
   return `KUNDENS ANDRA MEJLTRÅDAR (senaste ${LOOKBACK_DAYS} dagarna). Besvara allt kunden har frågat i ett enda svar, och upprepa inte det vi redan har svarat i en annan tråd:\n\n${parts.join("\n\n")}`;
 }
 
+/** Replies Claude has sent to this customer (every thread) in the last LOOKBACK_DAYS. */
+async function customerReplyCount(customer: string): Promise<number> {
+  const { data: convs } = await supabaseService.from("email_conversations").select("id").ilike("customer_email", customer).limit(100);
+  const ids = (convs ?? []).map((c: any) => c.id as string);
+  if (!ids.length) return 0;
+  const since = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString();
+  const { count } = await supabaseService.from("ai_reply_drafts").select("id", { count: "exact", head: true }).in("conversation_id", ids).in("status", ["auto_sent", "sent"]).gte("decided_at", since);
+  return count ?? 0;
+}
+
 /** Like syncOurMessages, but for a thread where the customer has written again (stays open). */
 async function syncOurMessagesKeepOpen(conv: ConvRow, threadId: string, ours: GmailMessageInput[], settings: EmailSettings) {
   const ids = ours.map((m) => `gmail:${m.id}`);
@@ -553,18 +574,13 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
 
   const facts = await gatherFacts(conv);
   const guards = guardReply(reply, facts.allowedRefs);
-  const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
   const lookback = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString();
-  const [{ count: autoCount }, { count: humanReplies }, { data: customerConvs }, { count: ownerReplies }] = await Promise.all([
+  const [{ count: autoCount }, { count: humanReplies }, { count: ownerReplies }] = await Promise.all([
     supabaseService.from("ai_reply_drafts").select("id", { count: "exact", head: true }).eq("conversation_id", conv.id).eq("status", "auto_sent"),
     supabaseService.from("email_messages").select("id", { count: "exact", head: true }).eq("direction", "outbound").ilike("to_email", conv.customer_email).in("sent_by", ["manual", "ai"]),
-    supabaseService.from("email_conversations").select("id").ilike("customer_email", conv.customer_email).limit(50),
     supabaseService.from("email_messages").select("id", { count: "exact", head: true }).eq("direction", "outbound").ilike("to_email", conv.customer_email).eq("sent_by", "manual").gte("created_at", lookback),
   ]);
-  const convIds = (customerConvs ?? []).map((c: any) => c.id as string);
-  const { count: customerAuto24h } = convIds.length
-    ? await supabaseService.from("ai_reply_drafts").select("id", { count: "exact", head: true }).in("conversation_id", convIds).eq("status", "auto_sent").gte("decided_at", dayAgo)
-    : { count: 0 };
+
   const decision = decideGmail({
     ai,
     testMode: settings.testMode,
@@ -578,7 +594,6 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
     identityVerified: facts.identityVerified,
     firstContact: (humanReplies ?? 0) === 0,
     autoRepliesInThread: autoCount ?? 0,
-    autoRepliesToCustomer24h: customerAuto24h ?? 0,
     ownerRepliedRecently: (ownerReplies ?? 0) > 0 || input.owner_replied_recently === true,
     guardReasons: guards,
     replyLength: reply.length,
