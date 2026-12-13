@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
 const handlers: Record<string, ToolHandler> = {
   start_run: () => startRun(),
   triage_threads: (a) => triageThreads(a.run_id, a.threads),
-  prepare_thread: (a) => prepareThread(a.run_id, a.thread_id, a.messages),
+  prepare_thread: (a) => prepareThread(a.run_id, a.thread_id, a.messages, a.mirror_only === true),
   order_details: (a) => orderDetails(a.run_id, a.thread_id, a.order_number),
   product_info: (a) => productInfo(a.run_id, a.query),
   submit_reply: (a) => submitReply(a.run_id, a),

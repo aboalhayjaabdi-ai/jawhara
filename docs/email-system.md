@@ -112,6 +112,10 @@ Principer:
   kunden behåller produkterna. Aldrig mer, och inget steg hoppas över. Efter nej till 50 % får kunden
   returanvisning och ärendet flaggas. Accepterar kunden flaggas återbetalningen till ägaren.
 - Inga länkar till hemsidan utom när länken är svaret (spårning), inga standardfraser.
+- Samma kund med flera öppna Gmail-trådar får ett enda svar, i den nyaste tråden (triage ger de äldre
+  action merge, prepare_thread med mirror_only registrerar dem). Svaret ser alla kundens trådar.
+- Väljer kunden retur trots trappan: kunden får veta att returinstruktioner med QR-kod kommer via mejl
+  och ska invänta dem. Ägaren flaggas för att skicka QR-koden (migration 0079).
 
 ## Kvar att göra (i den här ordningen)
 

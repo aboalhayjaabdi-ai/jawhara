@@ -231,7 +231,13 @@ export async function reportProblem(runIdRaw: unknown, message: unknown) {
 export async function triageThreads(runIdRaw: unknown, threads: unknown) {
   const run = await touchRun(runIdRaw);
   if (!Array.isArray(threads)) throw new ToolError("threads måste vara en lista");
-  const list = threads.slice(0, 100).map((t: any) => ({ thread_id: gmailId(t?.thread_id), latest_message_id: gmailId(t?.latest_message_id), latest_from_us: t?.latest_from_us === true }));
+  const list = threads.slice(0, 100).map((t: any) => ({
+    thread_id: gmailId(t?.thread_id),
+    latest_message_id: gmailId(t?.latest_message_id),
+    latest_from_us: t?.latest_from_us === true,
+    from: normalizeEmail(parseAddress(str(t?.latest_from, 300)) || ""),
+    date: Date.parse(str(t?.latest_date, 100)) || 0,
+  }));
   const ids = list.map((t) => t.thread_id);
   const nowIso = new Date().toISOString();
   const [{ data: claims }, { data: convs }, { data: known }] = await Promise.all([
@@ -268,6 +274,24 @@ export async function triageThreads(runIdRaw: unknown, threads: unknown) {
     if (msg && conv?.last_outbound_at && conv.last_outbound_at > (msg.sent_at ?? msg.created_at)) return { thread_id: t.thread_id, action: "none", reason: "Besvarad från adminpanelen" };
     return { thread_id: t.thread_id, action: "handle", reason: "Obesvarat kundmejl" };
   });
+  // Several open threads from the same customer: one combined answer, in the thread with the newest
+  // message. The older ones are only registered (merge), so the customer never gets the same reply twice.
+  const byId = new Map(list.map((t) => [t.thread_id, t]));
+  const groups = new Map<string, string[]>();
+  for (const o of out) {
+    const t = byId.get(o.thread_id)!;
+    if (o.action !== "handle" || !t.from) continue;
+    groups.set(t.from, [...(groups.get(t.from) ?? []), o.thread_id]);
+  }
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    const sorted = [...ids].sort((a, b) => byId.get(b)!.date - byId.get(a)!.date);
+    const [main, ...older] = sorted;
+    for (const o of out) {
+      if (o.thread_id === main) Object.assign(o, { combine_with: older, reason: `Obesvarat kundmejl. Samma kund har även trådarna ${older.join(", ")}: anropa först prepare_thread med mirror_only true för dem, och svara sedan på allt i ett svar här.` });
+      else if (older.includes(o.thread_id)) Object.assign(o, { action: "merge", reason: `Samma kund som tråd ${main}. Läs tråden och anropa prepare_thread med mirror_only true. Svara inte separat.` });
+    }
+  }
   await bump(run.id, "threads_checked", list.length);
   return { threads: out };
 }
@@ -327,7 +351,7 @@ async function syncOurMessages(conv: ConvRow, threadId: string, ours: GmailMessa
   await refreshConversation(conv.id);
 }
 
-export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, messagesRaw: unknown) {
+export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, messagesRaw: unknown, mirrorOnly = false) {
   const run = await touchRun(runIdRaw);
   const threadId = gmailId(threadIdRaw);
   if (!Array.isArray(messagesRaw) || !messagesRaw.length) throw new ToolError("messages måste innehålla minst ett meddelande");
@@ -407,6 +431,11 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
     if ((waiting ?? []).some((d: any) => !testOnly(d))) return { action: "none", reason: "Ett svar väntar redan på ägarens godkännande" };
   }
 
+  if (mirrorOnly) {
+    await recordSkip(run.id, threadId, latest.id, "Besvaras i kundens nyaste tråd");
+    return { action: "none", reason: "Registrerad. Besvaras tillsammans med kundens nyaste tråd." };
+  }
+
   const { data: claimed, error: claimError } = await supabaseService.rpc("claude_claim_thread", { p_thread: threadId, p_run: run.id, p_message: latest.id, p_minutes: CLAIM_MINUTES });
   if (claimError) throw new ToolError(`Kunde inte reservera tråden: ${claimError.message}`);
   if (!claimed) return { action: "none", reason: "Tråden hanteras av en annan körning" };
@@ -414,7 +443,7 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
 
   const c = (await loadConv(conv.id))!;
   if (c.identity_verified) await refreshOrderTracking(c.order_id);
-  const [facts, history] = await Promise.all([gatherFacts(c), threadText(c.id, 16)]);
+  const [facts, history, siblings] = await Promise.all([gatherFacts(c), threadText(c.id, 16), siblingThreads(c)]);
   const replyTo = latest.reply_to ? parseAddress(latest.reply_to) : null;
   return {
     action: "reply",
@@ -426,9 +455,29 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
     customer_first_name: (c.customer_name ?? "").trim().split(/\s+/)[0] || null,
     identity_verified: facts.identityVerified,
     facts: facts.text,
-    history: history.text,
+    history: siblings ? `${history.text}\n\n${siblings}` : history.text,
     test_mode_note: settings.testMode && !settings.testRecipients.map((t) => t.toLowerCase()).includes(customer) ? "Testläge: svaret blir ett Gmail-utkast, det skickas inte." : null,
   };
+}
+
+/**
+ * The customer's other recent Gmail threads, so one reply covers everything the customer has asked
+ * and never repeats what we already answered elsewhere.
+ */
+async function siblingThreads(c: ConvRow): Promise<string> {
+  const since = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString();
+  const { data } = await supabaseService
+    .from("email_conversations")
+    .select("id, subject, last_inbound_at")
+    .ilike("customer_email", c.customer_email)
+    .neq("id", c.id)
+    .not("gmail_thread_id", "is", null)
+    .gte("last_inbound_at", since)
+    .order("last_inbound_at", { ascending: false })
+    .limit(3);
+  if (!data?.length) return "";
+  const parts = await Promise.all(data.map(async (s: any) => `Tråd "${s.subject ?? ""}":\n${(await threadText(s.id, 6)).text}`));
+  return `KUNDENS ANDRA MEJLTRÅDAR (senaste ${LOOKBACK_DAYS} dagarna). Besvara allt kunden har frågat i ett enda svar, och upprepa inte det vi redan har svarat i en annan tråd:\n\n${parts.join("\n\n")}`;
 }
 
 /** Like syncOurMessages, but for a thread where the customer has written again (stays open). */
@@ -638,6 +687,14 @@ export async function confirmReply(runIdRaw: unknown, input: Record<string, unkn
     }
     await supabaseService.from("ai_reply_drafts").update({ status: auto ? "auto_sent" : "sent", final_text: text, decided_at: nowIso, sent_message_id: messageId, gmail_message_id: gid }).eq("id", draft.id);
     await supabaseService.from("email_conversations").update({ status: conv.status === "closed" ? "closed" : "pending", needs_reply: false, awaiting_approval: false, auto_handled: auto ? true : conv.auto_handled }).eq("id", conv.id);
+    // The customer's other open threads were part of this answer (their messages were in the history).
+    await supabaseService
+      .from("email_conversations")
+      .update({ needs_reply: false })
+      .ilike("customer_email", conv.customer_email)
+      .neq("id", conv.id)
+      .eq("needs_reply", true)
+      .lte("last_inbound_at", draft.created_at);
     await refreshConversation(conv.id);
     await releaseClaim(threadId, run.id);
     await bump(run.id, "replied");
