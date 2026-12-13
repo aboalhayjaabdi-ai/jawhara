@@ -107,6 +107,13 @@ Principer:
 - Kunskapsbasen fick åtta nya poster (0077): ändra en order, rabattkoder och 3 för 2, lager, utlandsfrakt och avgifter vid leverans,
   spårning som inte fungerar, betalning och kvitto, samarbeten, samt arga kunder och juridiska frågor.
 
+### Ägarens kundtjänstregler (2026-12-13, migration 0078)
+
+- När kunden vill returnera erbjuder Claude 30 %, sedan 40 % och sedan 50 % återbetalning mot att
+  kunden behåller produkterna. Aldrig mer, och inget steg hoppas över. Efter nej till 50 % får kunden
+  returanvisning och ärendet flaggas. Accepterar kunden flaggas återbetalningen till ägaren.
+- Inga länkar till hemsidan utom när länken är svaret (spårning), inga standardfraser.
+
 ## Kvar att göra (i den här ordningen)
 
 Klart (2026-12-10):
