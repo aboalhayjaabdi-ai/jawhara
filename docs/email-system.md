@@ -94,9 +94,8 @@ Principer:
   - Recensionsförfrågan väntar 21 dagar efter "Har du fått ditt paket?", som redan har
     recensionslänkar.
 - Claude-kundservicen:
-  - Söker i inkorgen 30 dagar bakåt.
-  - Får dessutom äldre obesvarade ärenden från databasen (`older_open_threads` i start_run, upp till
-    120 dagar).
+  - Söker i inkorgen 14 dagar bakåt. Kundmejl som har varit obesvarade i mer än 14 dagar lämnas utan
+    svar (ägarens regel 2026-12-13). prepare_thread hoppar över dem även om de dyker upp.
   - Hinner en körning inte allt, tas resten vid nästa körning.
   - Utkast som bara skapades för att testläget var på besvaras på nytt när testläget stängs av. Det
     gamla Gmail-utkastet tas då bort.

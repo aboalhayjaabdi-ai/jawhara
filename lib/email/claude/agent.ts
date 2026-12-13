@@ -185,20 +185,9 @@ export async function startRun() {
   const { data: run, error } = await supabaseService.from("claude_runs").insert({ status: "running" }).select("id").single();
   if (error || !run) throw new ToolError(`Kunde inte starta körningen: ${error?.message ?? "okänt fel"}`);
 
-  const [{ data: approved }, knowledge, { data: older }] = await Promise.all([
+  const [{ data: approved }, knowledge] = await Promise.all([
     supabaseService.from("ai_reply_drafts").select("id, gmail_thread_id, conversation_id").eq("channel", "gmail").eq("status", "approved").order("created_at").limit(20),
     loadKnowledge(),
-    // Customer threads still waiting for an answer that the Gmail search window no longer covers
-    // (a long backlog, or a test-mode draft): they are triaged too, so no case is forgotten.
-    supabaseService
-      .from("email_conversations")
-      .select("gmail_thread_id")
-      .eq("needs_reply", true)
-      .not("gmail_thread_id", "is", null)
-      .lt("last_inbound_at", new Date(now.getTime() - (LOOKBACK_DAYS - 1) * 86_400_000).toISOString())
-      .gte("last_inbound_at", new Date(now.getTime() - 120 * 86_400_000).toISOString())
-      .order("last_inbound_at")
-      .limit(50),
   ]);
   const own = ownAddresses(settings);
   return {
@@ -211,7 +200,6 @@ export async function startRun() {
     instructions: agentInstructions({ gmailAddress: settings.ai.gmailAddress, ownAddresses: own, testMode: settings.testMode, testRecipients: settings.testRecipients }),
     store_information: knowledge,
     approved_to_send: (approved ?? []).map((d) => ({ draft_id: d.id, gmail_thread_id: d.gmail_thread_id })),
-    older_open_threads: (older ?? []).map((c: any) => c.gmail_thread_id as string),
   };
 }
 
@@ -366,6 +354,12 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
   if (isAutomatedSender(customer, settings.inbound.ignoreSenders)) {
     await recordSkip(run.id, threadId, latest.id, "Automatisk avsändare");
     return { action: "none", reason: "Automatisk avsändare, inget kundmejl" };
+  }
+  // The owner's rule: customer e-mails unanswered for more than LOOKBACK_DAYS are left as they are.
+  const latestMs = Date.parse(str(latest.date, 100));
+  if (Number.isFinite(latestMs) && Date.now() - latestMs > LOOKBACK_DAYS * 86_400_000) {
+    await recordSkip(run.id, threadId, latest.id, `Äldre än ${LOOKBACK_DAYS} dagar`);
+    return { action: "none", reason: `Kundmejlet är äldre än ${LOOKBACK_DAYS} dagar och lämnas utan svar` };
   }
 
   // Mirror the customer's messages (deduped on the Gmail id) in the admin inbox.
