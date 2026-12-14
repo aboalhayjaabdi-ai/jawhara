@@ -3,6 +3,7 @@ import { loadOrderContext, displayOrderNumber, isPaid, type OrderContext } from 
 import { CASE_STATUSES } from "@/lib/email/cases";
 import { formatDate, formatSek, htmlToText, stockholmDateKey } from "@/lib/email/system/format";
 import { siteUrl } from "@/lib/email/system/design";
+import { deliveryTimeLines } from "@/lib/email/system/delivery-times";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/ai/facts.ts must never be imported into client code");
@@ -51,6 +52,10 @@ function financialText(ctx: OrderContext): string {
   return fs || "okänd";
 }
 
+function formatDateTime(isoStr: string): string {
+  return new Date(isoStr).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+}
+
 export function describeOrder(ctx: OrderContext): { lines: string[]; refs: string[] } {
   const lines: string[] = [];
   const refs = [displayOrderNumber(ctx.orderNumber), ctx.orderNumber, ctx.trackingPageUrl];
@@ -78,6 +83,7 @@ export function describeOrder(ctx: OrderContext): { lines: string[]; refs: strin
     const st = s.deliveredAt ? `levererat ${formatDate(s.deliveredAt)}` : carrierStatusText(s.carrierStatus);
     if (st) bits.push(`status: ${st}`);
     if (s.lastEventText) bits.push(`senaste händelse${s.lastEventAt ? ` ${formatDate(s.lastEventAt)}` : ""}: ${s.lastEventText}`);
+    if (s.trackingNumber && !s.deliveredAt) bits.push(s.trackingCheckedAt ? `spårningen hämtad från transportören ${formatDateTime(s.trackingCheckedAt)}` : "spårningen har inte kunnat hämtas från transportören ännu");
     if (what) bits.push(`innehåll: ${what}`);
     lines.push(`- ${bits.join("; ")}.`);
   });
@@ -111,6 +117,8 @@ export async function gatherFacts(conv: { id: string; order_id: string | null; i
       const d = describeOrder(ctx);
       lines.push(...d.lines);
       refs.push(...d.refs);
+      const dt = await deliveryTimeLines(ctx).catch(() => [] as string[]);
+      if (dt.length) lines.push("", ...dt);
     } else orderId = null;
   }
 

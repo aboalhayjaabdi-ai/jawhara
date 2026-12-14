@@ -8,6 +8,7 @@ import { getEmailSettings } from "@/lib/email/system/settings";
 import { reasonLabel } from "@/lib/email/ai/rules";
 import { SCHEDULED_TASK_PROMPT } from "@/lib/email/claude/instructions";
 import { siteUrl } from "@/lib/email/system/design";
+import { mcpSecret } from "@/lib/email/claude/secret";
 
 export const metadata = { title: "Claude-kundservice" };
 export const dynamic = "force-dynamic";
@@ -68,7 +69,7 @@ function Tile({ label, value, hint, href }: { label: string; value: React.ReactN
 export default async function ClaudePage() {
   const [o, settings] = await Promise.all([claudeOverview(), getEmailSettings({ fresh: true })]);
   const ai = settings.ai;
-  const connectorReady = !!process.env.CLAUDE_MCP_SECRET;
+  const connectorReady = !!mcpSecret();
   const mcpUrl = `${siteUrl()}/api/mcp`;
   const active = ai.enabled && !ai.paused;
 

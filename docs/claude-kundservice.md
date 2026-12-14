@@ -79,7 +79,7 @@ Workspace connectors, custom connectors, usage credits).
 
 ## Inställning (ägaren gör detta en gång)
 
-1. **Vercel:** lägg till `CLAUDE_MCP_SECRET`, en lång slumpmässig sträng på minst 32 tecken,
+1. **Vercel:** lägg till `CLAUDE_MCP_SECRET` (eller `CLAUDE_MCP_SECRET_NEW`, som används i produktionen), en lång slumpmässig sträng på minst 32 tecken,
    till exempel från en lösenordshanterare. Gör sedan en deploy.
 2. **Supabase:** kör `supabase/migrations/0070_email_claude_gmail.sql` i SQL Editor. Migrationen
    lägger bara till saker och ändrar inget befintligt.

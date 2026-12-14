@@ -4,6 +4,7 @@ import { shipmentSteps } from "@/lib/email/system/catalog";
 import { formatDate } from "@/lib/email/system/format";
 import type { AutomationHandler, JobRow, PrepareResult } from "@/lib/email/system/types";
 import { orderForJob } from "./order";
+import { swedishLocation, swedishTrackingText } from "@/lib/tracking/swedish-text";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/automations/delivery.ts must never be imported into client code");
@@ -18,6 +19,11 @@ async function loadShipment(job: JobRow): Promise<Loaded | { skip: string }> {
   const shipment = ctx.shipments.find((s) => s.id === fulfillmentId);
   if (!shipment) return { skip: "Försändelsen finns inte längre" };
   const { data: state } = await supabaseService.from("shipment_tracking_state").select("*").eq("fulfillment_id", shipment.id).maybeSingle();
+  // Carrier texts in Swedish only (older rows may hold Chinese or English).
+  if (state) {
+    state.last_event_text = swedishTrackingText(state.last_event_text, state.status);
+    state.pickup_location = swedishLocation(state.pickup_location);
+  }
   return { ctx, shipment, state: state ?? null };
 }
 
@@ -38,7 +44,7 @@ function base(l: Loaded, job: JobRow, templateKey: string, stage: Parameters<typ
   };
 }
 
-function handler(templateKey: string, stage: Parameters<typeof shipmentSteps>[0] | null, check?: (l: Loaded, job: JobRow) => string | null, extend?: (r: Exclude<PrepareResult, { skip: string }>, l: Loaded) => void): AutomationHandler {
+function handler(templateKey: string, stage: Parameters<typeof shipmentSteps>[0] | null, check?: (l: Loaded, job: JobRow) => string | null, extend?: (r: Exclude<PrepareResult, { skip: string }>, l: Loaded, job: JobRow) => void): AutomationHandler {
   return {
     async prepare(job) {
       const l = await loadShipment(job);
@@ -46,7 +52,7 @@ function handler(templateKey: string, stage: Parameters<typeof shipmentSteps>[0]
       const reason = check?.(l, job);
       if (reason) return { skip: reason };
       const r = base(l, job, templateKey, stage) as Exclude<PrepareResult, { skip: string }>;
-      extend?.(r, l);
+      extend?.(r, l, job);
       return r;
     },
   };
@@ -61,7 +67,22 @@ export const DELIVERY_HANDLERS: Record<string, AutomationHandler> = {
       ["Tid", formatDate(l.state?.last_event_at, { withTime: true }) || null],
     ];
   }),
-  tracking_stalled: handler("tracking_stalled", "in_transit", (l, job) => notDelivered(l) ?? (job.payload?.customerEmail ? null : "Endast intern varning (kundmejl avstängt)")),
+  // Slower than normal (from the delivery statistics) or no tracking update for unusually long.
+  // The tracking was re-read from the carrier right before this was queued.
+  tracking_stalled: handler("tracking_stalled", "in_transit", (l, job) => notDelivered(l) ?? (job.payload?.customerEmail ? null : "Endast intern varning (kundmejl avstängt)"), (r, l, job) => {
+    r.data.facts = [
+      ["Senaste händelse", l.state?.last_event_text ?? null],
+      ["Tid", formatDate(l.state?.last_event_at, { withTime: true }) || null],
+    ];
+    if (job.payload?.reason === "late") {
+      r.contentOverride = {
+        subject: "Din leverans tar lite längre tid än vanligt – {{orderNumber}}",
+        preheader: "Vi har kontrollerat spårningen åt dig.",
+        heading: "Din leverans tar lite längre tid",
+        introHtml: "<p>Hej {{firstName}},</p><p>Ditt paket är på väg men tar längre tid än våra leveranser brukar. Vi har kontrollerat spårningen hos transportören, och den senaste händelsen ser du nedan. Vi fortsätter att bevaka paketet och hör av oss om något behöver göras.</p>",
+      };
+    }
+  }),
   out_for_delivery: handler("out_for_delivery", "in_transit", notDelivered),
   ready_for_pickup: handler("ready_for_pickup", "in_transit", notDelivered, (r, l) => {
     r.data.facts = [["Utlämningsställe", l.state?.pickup_location ?? null]];

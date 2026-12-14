@@ -19,7 +19,7 @@ function Row({ label, value, sub, strong }: { label: string; value: string; sub?
   );
 }
 
-/** Ordervärde, inköp, frakt, annonsandel och vinst för en order -- samma beräkning som startsidan. */
+/** Ordervärde, inköp, frakt och vinst för en order (utan annonskostnad). */
 export function OrderProfitCard({ orderId, p }: { orderId: string; p: OrderProfitResult }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -76,11 +76,6 @@ export function OrderProfitCard({ orderId, p }: { orderId: string; p: OrderProfi
           sub={p.purchaseOverridden ? "korrigerad manuellt" : missing.length ? "ofullständig – pris saknas" : uncertain.length ? "osäker koppling" : null}
         />
         <Row label="Fraktkostnad" value={`−${sekAuto(p.freight)}`} sub={p.freightOverridden ? `korrigerad (beräknad ${sek(p.freightCalculated)})` : null} />
-        <Row
-          label="Annonsandel"
-          value={`−${sekAuto(p.ads)}`}
-          sub={p.included && p.ordersThatDay > 0 ? `${sek(p.adDay)} delat på ${p.ordersThatDay} ${p.ordersThatDay === 1 ? "order" : "ordrar"} samma dag` : null}
-        />
         <div className="flex items-baseline justify-between gap-4 border-t border-gray-100 pt-2">
           <dt className="text-sm font-semibold text-gray-900">Beräknad vinst</dt>
           <dd className={`text-base font-semibold tabular-nums ${positive ? "text-[#0c5132]" : "text-[#c70a24]"}`}>

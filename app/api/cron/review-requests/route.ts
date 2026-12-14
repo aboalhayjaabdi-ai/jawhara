@@ -3,7 +3,7 @@ import { sendDueReviewRequests } from "@/lib/reviews/send-due";
 import { logIntegrationError } from "@/lib/monitoring/log-integration-error";
 
 /**
- * Daily (vercel.json): sends due review-request emails -- 14 days after an order's shipping email
+ * Daily (vercel.json): sends due review-request emails -- 30 days after an order's shipping email
  * with its tracking number went out (lib/reviews/schedule.ts). Does nothing while the admin's
  * "Recensionsmejl" switch is off. See lib/reviews/send-due.ts.
  */

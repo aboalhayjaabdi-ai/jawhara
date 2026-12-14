@@ -1,4 +1,5 @@
 import { AI_CATEGORIES } from "@/lib/email/system/settings";
+import { CJK } from "@/lib/tracking/swedish-text";
 import { AI_RAISABLE_RULES } from "./rules";
 
 /**
@@ -93,8 +94,12 @@ export function cleanReply(text: string): string {
 }
 
 /** Mentions in the reply that are not backed by the facts (order/tracking numbers, links). */
-export function guardReply(reply: string, allowedRefs: string[]): Array<"unverified_fact" | "unverified_link"> {
-  const out = new Set<"unverified_fact" | "unverified_link">();
+export function guardReply(reply: string, allowedRefs: string[]): Array<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person"> {
+  const out = new Set<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person">();
+  // Customers only ever get Swedish (or their own language) -- never Chinese carrier text.
+  if (CJK.test(reply)) out.add("chinese_text");
+  // Jawhara speaks as "vi", never "jag" (Swedish replies; mixing the two reads as unprofessional).
+  if (/(^|[^a-zåäöé])(jag|mig|mej)(?![a-zåäöé])/i.test(reply)) out.add("first_person");
   const allowed = allowedRefs.map((r) => r.toLowerCase());
   const urls = reply.match(/https?:\/\/[^\s)>\]]+/gi) ?? [];
   for (const u of urls) {

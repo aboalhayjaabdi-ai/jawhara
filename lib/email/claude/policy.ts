@@ -20,8 +20,11 @@ export const GMAIL_SYSTEM_REASONS = {
   mode_approval: "Läget för den här ärendetypen kräver godkännande",
   test_mode: "Testläge: skickas bara till testadresserna",
   auto_limit: "Max antal automatiska svar i tråden är nått",
+  owner_handling: "Ägaren har själv svarat kunden de senaste 14 dagarna",
   unverified_fact: "Svaret nämner uppgifter som inte finns i underlaget",
   unverified_link: "Svaret innehåller en länk som inte är verifierad",
+  chinese_text: "Svaret innehåller kinesisk text",
+  first_person: "Svaret skriver \"jag\" i stället för \"vi\"",
   empty_reply: "Svaret är tomt",
 } as const;
 
@@ -42,7 +45,9 @@ export type GmailDecisionInput = {
   identityVerified: boolean;
   firstContact: boolean;
   autoRepliesInThread: number;
-  guardReasons: Array<"unverified_fact" | "unverified_link">;
+  /** The owner has answered this customer by hand in the last 14 days. */
+  ownerRepliedRecently?: boolean;
+  guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person">;
   replyLength: number;
   /** 1 for the first proposal, 2 after one revision, ... */
   attempt: number;
@@ -91,6 +96,8 @@ export function decideGmail(input: GmailDecisionInput): GmailDecision {
   const reasons = new Set<string>(input.guardReasons);
   for (const r of detected) if (input.ai.holdRules?.[r]) reasons.add(r);
   if (input.autoRepliesInThread >= input.ai.maxAutoRepliesPerThread) reasons.add("auto_limit");
+  // The owner is handling this customer: Claude only proposes, it never overrides the owner.
+  if (input.ownerRepliedRecently) reasons.add("owner_handling");
   if (mode === "approval") reasons.add("mode_approval");
   if (input.testMode && !isTestRecipient(input.recipient, input.testRecipients)) reasons.add("test_mode");
 

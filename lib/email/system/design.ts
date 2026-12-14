@@ -46,16 +46,18 @@ export function safeUrl(url: string | null | undefined): string | null {
 }
 
 /**
- * A product image suitable for e-mail: Supabase public storage objects go through the render
- * endpoint (resized, served as JPEG/PNG to clients that don't accept WebP, e.g. Outlook); other
- * absolute URLs pass through; generated .webp variants are mapped back to their original.
+ * A product image suitable for e-mail. Product-media objects use the pre-generated WebP width
+ * variant (lib/supabase/upload-with-variants.ts) -- NEVER Supabase's /render/image endpoint, which
+ * counts against the plan's Storage Image Transformations quota (100 origin images/month) and
+ * was blown through by mail opens. Other absolute URLs pass through unchanged.
  */
 export function emailImageUrl(url: string | null | undefined, size = 160): string | null {
   const safe = safeUrl(url);
   if (!safe || safe.startsWith("mailto:")) return null;
   const original = safe.replace(/\.w(480|960|1600)\.webp$/i, "");
-  const m = original.match(/^(https:\/\/[^/]+\.supabase\.co)\/storage\/v1\/object\/public\/(.+?)(\?.*)?$/);
-  if (m) return `${m[1]}/storage/v1/render/image/public/${m[2]}?width=${size}&height=${size}&resize=contain&quality=85`;
+  if (/^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\/product-media\/[^?]+$/.test(original)) {
+    return `${original}.w${size <= 480 ? 480 : 960}.webp`;
+  }
   return original;
 }
 

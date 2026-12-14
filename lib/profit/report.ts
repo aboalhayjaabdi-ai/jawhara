@@ -1,7 +1,7 @@
 /** Reads the real data for the profit calculation (lib/profit/calc.ts) from Supabase. */
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
-import { addDays, stockholmDate, stockholmDayStart } from "@/lib/stockholm-time";
-import { adCostForDay, buildCostIndex, buildReport, freightByOrder, orderProfit, type AdSchedule, type CostRow, type OrderInput, type OrderProfit, type ProfitReport } from "./calc";
+import { stockholmDate } from "@/lib/stockholm-time";
+import { buildCostIndex, buildReport, freightByOrder, orderProfit, type AdSchedule, type CostRow, type OrderInput, type OrderProfit, type ProfitReport } from "./calc";
 
 type Client = Awaited<ReturnType<typeof createAuthServerClient>>;
 
@@ -162,12 +162,10 @@ export async function getProfitReport(range: ProfitRange): Promise<ProfitReport 
 
 export type OrderProfitResult = OrderProfit & {
   included: boolean; // a paid, active order -- counted on the dashboard
-  ordersThatDay: number;
-  adDay: number;
   overrideNote: string | null;
 };
 
-/** Profit for one order, computed exactly as the dashboard computes it. */
+/** Profit for one order: revenue minus purchase and freight, as the dashboard computes them. Ad cost is left out on the order page. */
 export async function getOrderProfit(orderId: string): Promise<OrderProfitResult | null> {
   const supabase = await createAuthServerClient();
   const { data } = await supabase.from("orders").select(ORDER_SELECT).eq("id", orderId).maybeSingle();
@@ -176,26 +174,8 @@ export async function getOrderProfit(orderId: string): Promise<OrderProfitResult
   const order = toInput(raw);
   const included = PAID_STATUSES.includes(raw.financial_status ?? "") && !raw.cancelled_at && !raw.hidden_at && raw.is_test_order !== true;
 
-  const dayStart = stockholmDayStart(order.day);
-  const dayEnd = stockholmDayStart(addDays(order.day, 1));
-  const [costIndex, ads, context, { count }] = await Promise.all([
-    loadCostIndex(supabase),
-    loadAdSchedule(supabase),
-    loadPackageContext(supabase, [order]),
-    supabase
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .in("financial_status", PAID_STATUSES)
-      .is("cancelled_at", null)
-      .is("hidden_at", null)
-      .not("is_test_order", "is", true)
-      .gte("created_at", dayStart.toISOString())
-      .lt("created_at", dayEnd.toISOString()),
-  ]);
+  const [costIndex, context] = await Promise.all([loadCostIndex(supabase), loadPackageContext(supabase, [order])]);
 
   const freight = freightByOrder([order], context).get(order.id) ?? 0;
-  const adDay = adCostForDay(ads, order.day);
-  const ordersThatDay = count ?? 0;
-  const share = included && ordersThatDay > 0 ? adDay / ordersThatDay : 0;
-  return { ...orderProfit(order, costIndex, freight, share), included, ordersThatDay, adDay, overrideNote: order.override?.note ?? null };
+  return { ...orderProfit(order, costIndex, freight, 0), included, overrideNote: order.override?.note ?? null };
 }

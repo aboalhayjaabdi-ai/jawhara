@@ -8,6 +8,7 @@ import { getEmailSettings } from "@/lib/email/system/settings";
 import { claudeOverview } from "@/lib/email/admin/claude";
 import { formatSek } from "@/lib/email/system/format";
 import { formatDateTime } from "@/components/admin/email/labels";
+import { mcpSecret } from "@/lib/email/claude/secret";
 
 export const metadata = { title: "E-post" };
 
@@ -58,7 +59,7 @@ export default async function EmailOverviewPage({ searchParams }: { searchParams
             Nya automatiska mejl skapas och loggas men når ingen kund{settings.divertToTest ? ` (de skickas i stället till ${settings.testRecipients.join(", ")})` : ""}. Befintliga mejl (skickat, avbokning, recensioner m.fl.) fungerar som förut. Stäng av testläget när du har granskat systemet.
           </Banner>
         )}
-        {(!process.env.CLAUDE_MCP_SECRET || !lastClaude) && (
+        {(!mcpSecret() || !lastClaude) && (
           <Banner tone="info" title="Claude-kundservicen är inte igång än">
             Claude läser och besvarar kundmejlen i Gmail med ditt Claude-abonnemang. <Link href="/admin/email/claude" className="adm-link">Så kopplar du Claude</Link>
           </Banner>

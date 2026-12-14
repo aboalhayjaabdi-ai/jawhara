@@ -1,4 +1,6 @@
 import { supabaseService } from "@/lib/supabase/service-client";
+import { storeForNode } from "@/lib/shopify/client";
+import { syncSingleShopifyOrder } from "@/lib/shopify/order-sync-shared";
 import { getEmailSettings, AI_CATEGORIES, type AiCategory, type EmailSettings } from "@/lib/email/system/settings";
 import { notify } from "@/lib/email/system/notifications";
 import { ingestInbound, refreshConversation } from "@/lib/email/inbox/ingest";
@@ -11,7 +13,9 @@ import { cleanReply, guardReply } from "@/lib/email/ai/prompt";
 import { reasonLabel } from "@/lib/email/ai/rules";
 import { threadText } from "@/lib/email/ai/thread";
 import { decideGmail, GMAIL_SYSTEM_REASONS } from "./policy";
-import { agentInstructions } from "./instructions";
+import { agentInstructions, LOOKBACK_DAYS } from "./instructions";
+import { pollShipments } from "@/lib/email/automations/tracking-poll";
+import { deliveryTimeLines, deliveryTimesFor, describeDeliveryTime } from "@/lib/email/system/delivery-times";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/claude/agent.ts must never be imported into client code");
@@ -227,7 +231,13 @@ export async function reportProblem(runIdRaw: unknown, message: unknown) {
 export async function triageThreads(runIdRaw: unknown, threads: unknown) {
   const run = await touchRun(runIdRaw);
   if (!Array.isArray(threads)) throw new ToolError("threads måste vara en lista");
-  const list = threads.slice(0, 100).map((t: any) => ({ thread_id: gmailId(t?.thread_id), latest_message_id: gmailId(t?.latest_message_id), latest_from_us: t?.latest_from_us === true }));
+  const list = threads.slice(0, 100).map((t: any) => ({
+    thread_id: gmailId(t?.thread_id),
+    latest_message_id: gmailId(t?.latest_message_id),
+    latest_from_us: t?.latest_from_us === true,
+    from: normalizeEmail(parseAddress(str(t?.latest_from, 300)) || ""),
+    date: Date.parse(str(t?.latest_date, 100)) || 0,
+  }));
   const ids = list.map((t) => t.thread_id);
   const nowIso = new Date().toISOString();
   const [{ data: claims }, { data: convs }, { data: known }] = await Promise.all([
@@ -240,9 +250,14 @@ export async function triageThreads(runIdRaw: unknown, threads: unknown) {
   const knownBy = new Map((known ?? []).map((m: any) => [String(m.provider_id).slice(6), m]));
   const knownIds = (known ?? []).map((m: any) => m.id);
   const { data: waiting } = knownIds.length
-    ? await supabaseService.from("ai_reply_drafts").select("inbound_message_id").in("inbound_message_id", knownIds).in("status", ["pending_approval", "approved"])
+    ? await supabaseService.from("ai_reply_drafts").select("inbound_message_id, status, approval_reasons").in("inbound_message_id", knownIds).in("status", ["pending_approval", "approved"])
     : { data: [] as any[] };
-  const waitingFor = new Set((waiting ?? []).map((d: any) => d.inbound_message_id));
+  const settings = await getEmailSettings({ fresh: true });
+  // A draft that was only held because test mode was on is answered anew once test mode is off,
+  // so no customer is left waiting on a test-mode draft.
+  const testOnly = (d: any) => d.status === "pending_approval" && !settings.testMode && ((d.approval_reasons ?? []) as string[]).every((r) => r === "test_mode");
+  const waitingFor = new Set((waiting ?? []).filter((d: any) => !testOnly(d)).map((d: any) => d.inbound_message_id));
+  const staleTestDraft = new Set((waiting ?? []).filter(testOnly).map((d: any) => d.inbound_message_id));
 
   const out = list.map((t) => {
     const claim = claimBy.get(t.thread_id);
@@ -255,9 +270,28 @@ export async function triageThreads(runIdRaw: unknown, threads: unknown) {
     if (claim?.skipped && claim.gmail_message_id === t.latest_message_id) return { thread_id: t.thread_id, action: "none", reason: "Inget kundmejl (överhoppat tidigare)" };
     if (claim && !claim.skipped && claim.run_id !== run.id && claim.expires_at > nowIso) return { thread_id: t.thread_id, action: "none", reason: "Hanteras av en annan körning" };
     if (msg && waitingFor.has(msg.id)) return { thread_id: t.thread_id, action: "none", reason: "Svaret väntar på ägarens godkännande" };
+    if (msg && staleTestDraft.has(msg.id)) return { thread_id: t.thread_id, action: "handle", reason: "Utkast från testläget, inte skickat. Ta bort det gamla Gmail-utkastet i tråden (list_drafts med to:kundens adress, delete_draft för utkastet med samma threadId) och svara nu." };
     if (msg && conv?.last_outbound_at && conv.last_outbound_at > (msg.sent_at ?? msg.created_at)) return { thread_id: t.thread_id, action: "none", reason: "Besvarad från adminpanelen" };
     return { thread_id: t.thread_id, action: "handle", reason: "Obesvarat kundmejl" };
   });
+  // Several open threads from the same customer: one combined answer, in the thread with the newest
+  // message. The older ones are only registered (merge), so the customer never gets the same reply twice.
+  const byId = new Map(list.map((t) => [t.thread_id, t]));
+  const groups = new Map<string, string[]>();
+  for (const o of out) {
+    const t = byId.get(o.thread_id)!;
+    if (o.action !== "handle" || !t.from) continue;
+    groups.set(t.from, [...(groups.get(t.from) ?? []), o.thread_id]);
+  }
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    const sorted = [...ids].sort((a, b) => byId.get(b)!.date - byId.get(a)!.date);
+    const [main, ...older] = sorted;
+    for (const o of out) {
+      if (o.thread_id === main) Object.assign(o, { combine_with: older, reason: `Obesvarat kundmejl. Samma kund har även trådarna ${older.join(", ")}: anropa först prepare_thread med mirror_only true för dem, och svara sedan på allt i ett svar här.` });
+      else if (older.includes(o.thread_id)) Object.assign(o, { action: "merge", reason: `Samma kund som tråd ${main}. Läs tråden och anropa prepare_thread med mirror_only true. Svara inte separat.` });
+    }
+  }
   await bump(run.id, "threads_checked", list.length);
   return { threads: out };
 }
@@ -317,13 +351,18 @@ async function syncOurMessages(conv: ConvRow, threadId: string, ours: GmailMessa
   await refreshConversation(conv.id);
 }
 
-export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, messagesRaw: unknown) {
+export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, messagesRaw: unknown, mirrorOnly = false) {
   const run = await touchRun(runIdRaw);
   const threadId = gmailId(threadIdRaw);
   if (!Array.isArray(messagesRaw) || !messagesRaw.length) throw new ToolError("messages måste innehålla minst ett meddelande");
   const settings = await getEmailSettings({ fresh: true });
   const own = ownAddresses(settings);
   const messages = (messagesRaw as GmailMessageInput[]).slice(-30).map((m) => ({ ...m, id: gmailId(m?.id), from_us: isFromUs(m, own) }));
+  // A placeholder instead of the real text would be stored in the inbox for good (messages are
+  // deduped on their Gmail id), so refuse it and let Claude read the thread properly.
+  if (messages.some((m) => !m.from_us && /^\s*\(?\s*(stor|lång|large|long)\s+(tråd|thread)/i.test(str(m.text, 200)))) {
+    throw new ToolError("Skicka meddelandenas riktiga text, inte en platshållare. Läs en stor tråd från filen med jq och skicka de 10 senaste meddelandena.");
+  }
   messages.sort((a, b) => (Date.parse(str(a.date, 100)) || 0) - (Date.parse(str(b.date, 100)) || 0));
   const latest = messages[messages.length - 1];
   let conv = await convForThread(threadId);
@@ -339,6 +378,23 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
   if (isAutomatedSender(customer, settings.inbound.ignoreSenders)) {
     await recordSkip(run.id, threadId, latest.id, "Automatisk avsändare");
     return { action: "none", reason: "Automatisk avsändare, inget kundmejl" };
+  }
+  // Customers the owner handles by hand are never answered.
+  if (settings.ai.noReplyCustomers.includes(customer)) {
+    await recordSkip(run.id, threadId, latest.id, "Ägaren svarar själv");
+    return { action: "none", reason: "Ägaren svarar den här kunden själv. Svara inte." };
+  }
+  // A conversation cannot go on forever: after maxAutoRepliesPerCustomer replies in LOOKBACK_DAYS
+  // the owner takes over (the thread stays unanswered in the admin inbox).
+  if (await customerReplyCount(customer) >= settings.ai.maxAutoRepliesPerCustomer) {
+    await recordSkip(run.id, threadId, latest.id, "Taket för svar till kunden är nått");
+    return { action: "none", reason: `Kunden har redan fått ${settings.ai.maxAutoRepliesPerCustomer} svar de senaste ${LOOKBACK_DAYS} dagarna. Ägaren tar över. Svara inte.` };
+  }
+  // The owner's rule: customer e-mails unanswered for more than LOOKBACK_DAYS are left as they are.
+  const latestMs = Date.parse(str(latest.date, 100));
+  if (Number.isFinite(latestMs) && Date.now() - latestMs > LOOKBACK_DAYS * 86_400_000) {
+    await recordSkip(run.id, threadId, latest.id, `Äldre än ${LOOKBACK_DAYS} dagar`);
+    return { action: "none", reason: `Kundmejlet är äldre än ${LOOKBACK_DAYS} dagar och lämnas utan svar` };
   }
 
   // Mirror the customer's messages (deduped on the Gmail id) in the admin inbox.
@@ -378,8 +434,17 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
   if (fresh?.last_outbound_at && latestAt && fresh.last_outbound_at > latestAt) return { action: "none", reason: "Besvarad från adminpanelen" };
 
   if (latestInboundId) {
-    const { data: waiting } = await supabaseService.from("ai_reply_drafts").select("id").eq("inbound_message_id", latestInboundId).in("status", ["pending_approval", "approved"]).limit(1);
-    if (waiting?.length) return { action: "none", reason: "Ett svar väntar redan på ägarens godkännande" };
+    const { data: waiting } = await supabaseService.from("ai_reply_drafts").select("id, status, approval_reasons").eq("inbound_message_id", latestInboundId).in("status", ["pending_approval", "approved"]);
+    // A draft held only because test mode was on is replaced by a new answer once test mode is off.
+    const testOnly = (d: any) => d.status === "pending_approval" && !settings.testMode && ((d.approval_reasons ?? []) as string[]).every((r) => r === "test_mode");
+    const stale = (waiting ?? []).filter(testOnly);
+    if (stale.length) await supabaseService.from("ai_reply_drafts").update({ status: "superseded" }).in("id", stale.map((d: any) => d.id));
+    if ((waiting ?? []).some((d: any) => !testOnly(d))) return { action: "none", reason: "Ett svar väntar redan på ägarens godkännande" };
+  }
+
+  if (mirrorOnly) {
+    await recordSkip(run.id, threadId, latest.id, "Besvaras i kundens nyaste tråd");
+    return { action: "none", reason: "Registrerad. Besvaras tillsammans med kundens nyaste tråd." };
   }
 
   const { data: claimed, error: claimError } = await supabaseService.rpc("claude_claim_thread", { p_thread: threadId, p_run: run.id, p_message: latest.id, p_minutes: CLAIM_MINUTES });
@@ -388,7 +453,8 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
   await supabaseService.from("claude_thread_claims").update({ conversation_id: conv.id }).eq("gmail_thread_id", threadId);
 
   const c = (await loadConv(conv.id))!;
-  const [facts, history] = await Promise.all([gatherFacts(c), threadText(c.id, 16)]);
+  if (c.identity_verified) await refreshOrderTracking(c.order_id);
+  const [facts, history, siblings] = await Promise.all([gatherFacts(c), threadText(c.id, 16), siblingThreads(c)]);
   const replyTo = latest.reply_to ? parseAddress(latest.reply_to) : null;
   return {
     action: "reply",
@@ -400,9 +466,39 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
     customer_first_name: (c.customer_name ?? "").trim().split(/\s+/)[0] || null,
     identity_verified: facts.identityVerified,
     facts: facts.text,
-    history: history.text,
+    history: siblings ? `${history.text}\n\n${siblings}` : history.text,
     test_mode_note: settings.testMode && !settings.testRecipients.map((t) => t.toLowerCase()).includes(customer) ? "Testläge: svaret blir ett Gmail-utkast, det skickas inte." : null,
   };
+}
+
+/**
+ * The customer's other recent Gmail threads, so one reply covers everything the customer has asked
+ * and never repeats what we already answered elsewhere.
+ */
+async function siblingThreads(c: ConvRow): Promise<string> {
+  const since = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString();
+  const { data } = await supabaseService
+    .from("email_conversations")
+    .select("id, subject, last_inbound_at")
+    .ilike("customer_email", c.customer_email)
+    .neq("id", c.id)
+    .not("gmail_thread_id", "is", null)
+    .gte("last_inbound_at", since)
+    .order("last_inbound_at", { ascending: false })
+    .limit(3);
+  if (!data?.length) return "";
+  const parts = await Promise.all(data.map(async (s: any) => `Tråd "${s.subject ?? ""}":\n${(await threadText(s.id, 6)).text}`));
+  return `KUNDENS ANDRA MEJLTRÅDAR (senaste ${LOOKBACK_DAYS} dagarna). Besvara allt kunden har frågat i ett enda svar, och upprepa inte det vi redan har svarat i en annan tråd:\n\n${parts.join("\n\n")}`;
+}
+
+/** Replies Claude has sent to this customer (every thread) in the last LOOKBACK_DAYS. */
+async function customerReplyCount(customer: string): Promise<number> {
+  const { data: convs } = await supabaseService.from("email_conversations").select("id").ilike("customer_email", customer).limit(100);
+  const ids = (convs ?? []).map((c: any) => c.id as string);
+  if (!ids.length) return 0;
+  const since = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString();
+  const { count } = await supabaseService.from("ai_reply_drafts").select("id", { count: "exact", head: true }).in("conversation_id", ids).in("status", ["auto_sent", "sent"]).gte("decided_at", since);
+  return count ?? 0;
 }
 
 /** Like syncOurMessages, but for a thread where the customer has written again (stays open). */
@@ -478,10 +574,13 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
 
   const facts = await gatherFacts(conv);
   const guards = guardReply(reply, facts.allowedRefs);
-  const [{ count: autoCount }, { count: humanReplies }] = await Promise.all([
+  const lookback = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString();
+  const [{ count: autoCount }, { count: humanReplies }, { count: ownerReplies }] = await Promise.all([
     supabaseService.from("ai_reply_drafts").select("id", { count: "exact", head: true }).eq("conversation_id", conv.id).eq("status", "auto_sent"),
     supabaseService.from("email_messages").select("id", { count: "exact", head: true }).eq("direction", "outbound").ilike("to_email", conv.customer_email).in("sent_by", ["manual", "ai"]),
+    supabaseService.from("email_messages").select("id", { count: "exact", head: true }).eq("direction", "outbound").ilike("to_email", conv.customer_email).eq("sent_by", "manual").gte("created_at", lookback),
   ]);
+
   const decision = decideGmail({
     ai,
     testMode: settings.testMode,
@@ -495,6 +594,7 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
     identityVerified: facts.identityVerified,
     firstContact: (humanReplies ?? 0) === 0,
     autoRepliesInThread: autoCount ?? 0,
+    ownerRepliedRecently: (ownerReplies ?? 0) > 0 || input.owner_replied_recently === true,
     guardReasons: guards,
     replyLength: reply.length,
     attempt,
@@ -502,7 +602,7 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
   const label = (r: string) => (GMAIL_SYSTEM_REASONS as Record<string, string>)[r] ?? reasonLabel(r);
 
   if (decision.action === "revise") {
-    return { action: "revise", attempt_next: attempt + 1, reasons: decision.reasons.map(label), hint: "Ta bort eller rätta det som inte finns i fakta (länkar, ordernummer, spårningsnummer) och skicka in igen." };
+    return { action: "revise", attempt_next: attempt + 1, reasons: decision.reasons.map(label), hint: "Ta bort eller rätta det som inte finns i fakta (länkar, ordernummer, spårningsnummer), skriv allt på svenska utan kinesiska tecken och skicka in igen." };
   }
   if (decision.action === "skip") {
     await releaseClaim(threadId, run.id);
@@ -612,6 +712,14 @@ export async function confirmReply(runIdRaw: unknown, input: Record<string, unkn
     }
     await supabaseService.from("ai_reply_drafts").update({ status: auto ? "auto_sent" : "sent", final_text: text, decided_at: nowIso, sent_message_id: messageId, gmail_message_id: gid }).eq("id", draft.id);
     await supabaseService.from("email_conversations").update({ status: conv.status === "closed" ? "closed" : "pending", needs_reply: false, awaiting_approval: false, auto_handled: auto ? true : conv.auto_handled }).eq("id", conv.id);
+    // The customer's other open threads were part of this answer (their messages were in the history).
+    await supabaseService
+      .from("email_conversations")
+      .update({ needs_reply: false })
+      .ilike("customer_email", conv.customer_email)
+      .neq("id", conv.id)
+      .eq("needs_reply", true)
+      .lte("last_inbound_at", draft.created_at);
     await refreshConversation(conv.id);
     await releaseClaim(threadId, run.id);
     await bump(run.id, "replied");
@@ -677,6 +785,31 @@ export async function startApprovedSend(runIdRaw: unknown, draftIdRaw: unknown) 
 
 // ------------------------------------------------------------------ lookups
 
+/**
+ * Fresh data before Claude answers: the order is re-read from Shopify (payment, refunds,
+ * cancellation, shipments -- in case a webhook was missed) and the carrier status is checked
+ * (within the last 30 minutes). Both are time-boxed and never block the answer.
+ */
+async function refreshOrderTracking(orderId: string | null) {
+  if (!orderId) return;
+  await refreshOrderFromShopify(orderId);
+  await pollShipments({ orderId, maxAgeMinutes: 30, limit: 5, budgetMs: 12_000 }).catch((e) => console.error("refreshOrderTracking failed", e));
+}
+
+async function refreshOrderFromShopify(orderId: string) {
+  try {
+    const { data: o } = await supabaseService.from("orders").select("shopify_id").eq("id", orderId).maybeSingle();
+    const sid = String(o?.shopify_id ?? "").replace(/\D/g, "");
+    if (!sid) return;
+    const gid = `gid://shopify/Order/${sid}`;
+    const store = await storeForNode(gid);
+    if (!store) return;
+    await Promise.race([syncSingleShopifyOrder(gid, store), new Promise((r) => setTimeout(r, 10_000))]);
+  } catch (e) {
+    console.error("refreshOrderFromShopify failed", e);
+  }
+}
+
 export async function orderDetails(runIdRaw: unknown, threadIdRaw: unknown, orderNumberRaw: unknown) {
   const run = await touchRun(runIdRaw);
   const claim = await heldClaim(run.id, gmailId(threadIdRaw));
@@ -687,9 +820,11 @@ export async function orderDetails(runIdRaw: unknown, threadIdRaw: unknown, orde
   if (n.length < 3) return { found: false, reason: "Ogiltigt ordernummer" };
   const { data: o } = await supabaseService.from("orders").select("id, email").in("order_number", [n, `#${n}`]).is("hidden_at", null).limit(1).maybeSingle();
   if (!o || normalizeEmail(o.email ?? "") !== normalizeEmail(conv.customer_email)) return { found: false, reason: "Ingen order med det numret är registrerad på kundens e-postadress." };
+  await refreshOrderTracking(o.id);
   const ctx = await loadOrderContext(o.id);
   if (!ctx) return { found: false, reason: "Ordern kunde inte läsas" };
-  return { found: true, order: displayOrderNumber(ctx.orderNumber), details: describeOrder(ctx).lines.join("\n") };
+  const dt = await deliveryTimeLines(ctx).catch(() => [] as string[]);
+  return { found: true, order: displayOrderNumber(ctx.orderNumber), details: [...describeOrder(ctx).lines, ...(dt.length ? ["", ...dt] : [])].join("\n") };
 }
 
 export async function productInfo(runIdRaw: unknown, queryRaw: unknown) {
@@ -698,6 +833,7 @@ export async function productInfo(runIdRaw: unknown, queryRaw: unknown) {
   if (q.length < 2) return { products: [] };
   const { data: products } = await supabaseService.from("products").select("id, title, handle, product_type, description_html").eq("status", "active").ilike("title", `%${q}%`).limit(5);
   const ids = (products ?? []).map((p: any) => p.id);
+  const times = ids.length ? await deliveryTimesFor(ids).catch(() => new Map()) : new Map();
   const { data: variants } = ids.length
     ? await supabaseService.from("product_variants").select("product_id, title, option1, option2, option3, price, compare_at_price, inventory_quantity, inventory_policy, inventory_tracked").in("product_id", ids)
     : { data: [] as any[] };
@@ -707,6 +843,7 @@ export async function productInfo(runIdRaw: unknown, queryRaw: unknown) {
       type: p.product_type ?? null,
       url: `${siteUrl()}/products/${p.handle}`,
       description: htmlToText(p.description_html ?? "").replace(/\n{3,}/g, "\n\n").slice(0, 1500),
+      delivery_time: times.get(p.id) ? describeDeliveryTime(times.get(p.id)) : null,
       variants: (variants ?? [])
         .filter((v: any) => v.product_id === p.id)
         .slice(0, 20)

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bearerMatches, handleRpcMessage, type JsonRpcRequest, type ToolHandler } from "@/lib/email/claude/mcp";
+import { mcpSecret } from "@/lib/email/claude/secret";
 import {
   ToolError,
   confirmReply,
@@ -27,7 +28,7 @@ export const dynamic = "force-dynamic";
 const handlers: Record<string, ToolHandler> = {
   start_run: () => startRun(),
   triage_threads: (a) => triageThreads(a.run_id, a.threads),
-  prepare_thread: (a) => prepareThread(a.run_id, a.thread_id, a.messages),
+  prepare_thread: (a) => prepareThread(a.run_id, a.thread_id, a.messages, a.mirror_only === true),
   order_details: (a) => orderDetails(a.run_id, a.thread_id, a.order_number),
   product_info: (a) => productInfo(a.run_id, a.query),
   submit_reply: (a) => submitReply(a.run_id, a),
@@ -41,8 +42,8 @@ const handlers: Record<string, ToolHandler> = {
 const isExpected = (e: unknown) => e instanceof ToolError;
 
 export async function POST(req: NextRequest) {
-  if (!process.env.CLAUDE_MCP_SECRET) return NextResponse.json({ error: "Kopplingen är inte aktiverad (CLAUDE_MCP_SECRET saknas)" }, { status: 503 });
-  if (!bearerMatches(req.headers.get("authorization"), process.env.CLAUDE_MCP_SECRET)) {
+  if (!mcpSecret()) return NextResponse.json({ error: "Kopplingen är inte aktiverad (CLAUDE_MCP_SECRET saknas)" }, { status: 503 });
+  if (!bearerMatches(req.headers.get("authorization"), mcpSecret())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
   }
   let body: unknown;

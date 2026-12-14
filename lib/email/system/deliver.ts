@@ -5,6 +5,7 @@ import { fromHeader, getEmailSettings, type EmailSettings } from "./settings";
 import { htmlToText, isValidEmail, normalizeEmail, normalizeSearch, stripTags } from "./format";
 import { isBlocked } from "./suppressions";
 import { notify } from "./notifications";
+import { CJK, stripCjk } from "@/lib/tracking/swedish-text";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/system/deliver.ts must never be imported into client code");
@@ -101,7 +102,7 @@ async function logMessage(input: DeliveryInput, text: string, settings: EmailSet
  */
 export async function deliverEmail(input: DeliveryInput): Promise<DeliveryResult> {
   const settings = await getEmailSettings();
-  const text = input.text?.trim() || htmlToText(input.html);
+  let text = input.text?.trim() || htmlToText(input.html);
   const kind = input.kind ?? "transactional";
 
   if (!isValidEmail(input.to)) {
@@ -122,6 +123,14 @@ export async function deliverEmail(input: DeliveryInput): Promise<DeliveryResult
     await logIntegrationError("email", error, { subject: input.subject });
     const messageId = await logMessage(input, text, settings, "failed", error);
     return { ok: false, messageId, error };
+  }
+
+  // Last line of defence: no Chinese characters in any automatic e-mail (carrier texts are
+  // translated at the source; this catches anything that slips through).
+  if (input.meta.sentBy !== "manual" && CJK.test(`${input.subject}\n${text}`)) {
+    await logIntegrationError("email", "Kinesisk text togs bort ur ett mejl", { subject: input.subject, automation: input.meta.automationKey ?? null });
+    input = { ...input, subject: stripCjk(input.subject), html: input.html.replace(/【[^】]*】/g, "").replace(/[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]+/g, "") };
+    text = stripCjk(text);
   }
 
   const messageId = await logMessage(input, text, settings, "queued");

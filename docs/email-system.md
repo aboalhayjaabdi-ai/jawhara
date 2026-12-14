@@ -64,6 +64,63 @@ Principer:
 - Etiketter i granskningsloggen för alla nya e-poståtgärder (`lib/admin/audit-labels.ts`).
 - `npx tsc --noEmit -p .` går rent.
 
+### Leveransstatistik och mejltider (2026-12-12, migrationerna 0075 och 0076 körda)
+
+- `lib/email/system/delivery-stats.ts` räknar på alla ordrar: beställning till skickat, skickat till
+  första skanning, tid mellan spårningshändelser, längsta uppehåll per paket, skickat till levererat och
+  beställning till full leverans. Den visar snitt, median och tiden som 9 av 10 håller sig inom, per
+  kategori (Väskor, Smycken, Övrigt), transportör och produkt (minst 10 levererade ordrar). Exkluderade
+  ordrar redovisas med skäl. E-postworkern räknar om en gång per dygn (tabellen `delivery_stats`).
+  Resultatet visas i admin → E-post → Inställningar → Leveransstatistik.
+- `deliveryTiming(kategori)` styr tiderna. Ägarens fasta fördröjning på en automation går alltid före.
+  - Beställningen behandlas: median beställning till skickat. Ägaren har satt 3 dagar.
+  - Tar längre tid: 9 av 10 till skickat.
+  - Påminnelse om spårning: halva mediantiden för transporten.
+  - Försenad leverans eller spårningen står still: 9 av 10 paket. Spårningen läses om först, och
+    kunden får ett mejl per paket.
+  - Har du fått ditt paket?: 9 av 10 till leverans. Hoppas över om spårningen visar levererat och
+    levererat-mejlet går ut, eller om ett försenad-mejl redan skickats.
+  - Påminnelse om uthämtning: median tid till uthämtning.
+- Recensionsförfrågan: 30 dagar efter köpet, men aldrig innan alla paket är levererade enligt
+  spårningen. Kontrolleras dagligen, och efter 90 dagar utan bekräftad leverans skickas den inte.
+- Kunskapsbasen fylldes med 15 poster (0076). Underlaget var köpvillkoren, frakt- och retursidan,
+  vanliga frågor, produktinformationen, statistiken och ägarens tidigare Gmail-svar. Där gamla svar
+  krockar med villkoren eller konsumentköplagen gäller villkoren och lagen. Posterna redigeras i admin.
+
+### Slutlig kvalitetssäkring (2026-12-12, migration 0077 ska köras)
+
+- Inga dubbla mejl om samma sak:
+  - Påminnelsen om spårning skickas inte om kunden redan har fått mejlet om försenad leverans.
+  - Recensionsförfrågan väntar 21 dagar efter "Har du fått ditt paket?", som redan har
+    recensionslänkar.
+- Claude-kundservicen:
+  - Söker i inkorgen 14 dagar bakåt. Kundmejl som har varit obesvarade i mer än 14 dagar lämnas utan
+    svar (ägarens regel 2026-12-13). prepare_thread hoppar över dem även om de dyker upp.
+  - Hinner en körning inte allt, tas resten vid nästa körning.
+  - Utkast som bara skapades för att testläget var på besvaras på nytt när testläget stängs av. Det
+    gamla Gmail-utkastet tas då bort.
+- Färska uppgifter: innan Claude svarar läses ordern om direkt från Shopify, så betalning,
+  återbetalningar, avbokning och leveranser stämmer även om en webhook har missats. Spårningen kontrolleras
+  också, högst 30 minuter gammal.
+- Övergivna varukorgar visar produktbilder: Shopify skickar inga bilder, så de hämtas via varianten.
+- Kunskapsbasen fick åtta nya poster (0077): ändra en order, rabattkoder och 3 för 2, lager, utlandsfrakt och avgifter vid leverans,
+  spårning som inte fungerar, betalning och kvitto, samarbeten, samt arga kunder och juridiska frågor.
+
+### Ägarens kundtjänstregler (2026-12-13, migration 0078)
+
+- När kunden vill returnera erbjuder Claude 30 %, sedan 40 % och sedan 50 % återbetalning mot att
+  kunden behåller produkterna. Aldrig mer, och inget steg hoppas över. Efter nej till 50 % får kunden
+  returanvisning och ärendet flaggas. Accepterar kunden flaggas återbetalningen till ägaren.
+- Inga länkar till hemsidan utom när länken är svaret (spårning), inga standardfraser.
+- Samma kund med flera öppna Gmail-trådar får ett enda svar, i den nyaste tråden (triage ger de äldre
+  action merge, prepare_thread med mirror_only registrerar dem). Svaret ser alla kundens trådar.
+- Väljer kunden retur trots trappan: kunden får veta att returinstruktioner med QR-kod kommer via mejl
+  och ska invänta dem. Ägaren flaggas för att skicka QR-koden (migration 0079).
+- Varje kundmejl besvaras en gång. Skriver kunden igen besvaras det nya mejlet, men efter 3 svar
+  till samma kund på 14 dagar (alla trådar, ai.maxAutoRepliesPerCustomer) svarar Claude inte mer:
+  ägaren tar över. Kunder i ai.noReplyCustomers besvaras aldrig av Claude. Har ägaren själv svarat kunden de senaste 14 dagarna blir svaret ett utkast
+  (owner_handling); Claude söker i Gmail efter kundens andra trådar och följer ägarens beslut.
+
 ## Kvar att göra (i den här ordningen)
 
 Klart (2026-12-10):
@@ -91,9 +148,21 @@ Kvar:
 2. **Lint:** ESLint är inte konfigurerat (`next lint` frågar interaktivt). Lägg inte till någon
    konfiguration utan att fråga ägaren.
 3. **Claude-kundservicen:** följ [claude-kundservice.md](claude-kundservice.md). Ta bort den gamla API-koden först när testet där är godkänt.
-4. **Driftsättning, efter godkännande:** skapa pg_cron-jobbet `email-worker-5min`, som anropar
-   `https://www.jawhara.se/api/cron/email-worker` var 5:e minut med vault-hemligheten
-   `shopify_cron_secret` (samma mönster som de befintliga cron-jobben).
+4. ~~Driftsättning~~ Klart 2026-12-11: `/api/cron/email-worker` körs var 5:e minut via `vercel.json` (inte pg_cron).
+
+Klart (2026-12-11):
+- **Ingen kinesiska i mejl:** transportörens spårningstexter översätts till svenska i
+  `lib/tracking/swedish-text.ts` (handskrivna fraser, aldrig maskinöversättning; okänd text blir
+  statusens svenska etikett, orter i Kina visas aldrig). Pollern sparar svensk text, äldre rader
+  översätts när de läses. `deliverEmail` tar bort kvarvarande kinesiska tecken ur alla automatiska
+  mejl och loggar det, och Claudes svar skickas tillbaka för omskrivning om de innehåller kinesiska.
+- **Leveranstider per produkt:** tabellen `delivery_time_rules` (migration 0074), redigeras under
+  E-post → Inställningar → Leveranstider per produkt. Produktens egen tid gäller före kollektionens,
+  kollektionens före standard. Hanteringstid + leveranstid i arbetsdagar. Claude får tiden och
+  beräknat leveransdatum per artikel i fakta och i `product_info` (`lib/email/system/delivery-times.ts`).
+- **Färsk spårning:** Claude hämtar spårningen från 17TRACK för orderns paket innan den svarar, om
+  senaste kontrollen är äldre än 30 minuter.
+- **Recensionsförfrågan** skickas 30 dagar efter skickad order (`lib/reviews/schedule.ts`).
 
 ## Vad ägaren behöver göra (nycklar, DNS, inställningar)
 

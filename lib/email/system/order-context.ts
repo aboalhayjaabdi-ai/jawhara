@@ -1,6 +1,7 @@
 import { supabaseService } from "@/lib/supabase/service-client";
 import { buildEmailLineItems } from "@/lib/email/build-line-items";
 import { buildTrackingLinkUrl } from "@/lib/tracking/token";
+import { swedishTrackingText } from "@/lib/tracking/swedish-text";
 import { siteUrl, type EmailItem, type AddressLike } from "./design";
 import { firstNameOf, formatDate, formatSek } from "./format";
 import type { TemplateVars } from "./variables";
@@ -23,6 +24,7 @@ export type ShipmentInfo = {
   carrierStatus: string | null;
   lastEventText: string | null;
   lastEventAt: string | null;
+  trackingCheckedAt: string | null;
 };
 
 export type OrderContext = {
@@ -86,7 +88,7 @@ export async function loadOrderContext(orderId: string): Promise<OrderContext | 
       .eq("order_id", orderId),
     supabaseService
       .from("fulfillments")
-      .select("id, tracking_number, tracking_company, status, shipped_at, created_at, delivered_at, notification_sent_at, fulfillment_items(order_item_id, quantity), shipment_tracking_state(status, last_event_text, last_event_at, delivered_at)")
+      .select("id, tracking_number, tracking_company, status, shipped_at, created_at, delivered_at, notification_sent_at, fulfillment_items(order_item_id, quantity), shipment_tracking_state(status, last_event_text, last_event_at, delivered_at, last_checked_at)")
       .eq("order_id", orderId)
       .order("created_at"),
     supabaseService.from("refunds").select("id, amount, reason, created_at, shopify_id").eq("order_id", orderId).order("created_at"),
@@ -131,8 +133,9 @@ export async function loadOrderContext(orderId: string): Promise<OrderContext | 
           })
           .filter(Boolean) as EmailItem[],
         carrierStatus: st?.status ?? null,
-        lastEventText: st?.last_event_text ?? null,
+        lastEventText: swedishTrackingText(st?.last_event_text, st?.status),
         lastEventAt: st?.last_event_at ?? null,
+        trackingCheckedAt: st?.last_checked_at ?? null,
       };
     });
 

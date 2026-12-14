@@ -95,7 +95,7 @@ export async function sendShippingEmailForFulfillment(
     if (!sent.ok && !alreadySent) return false;
     if (options.testRecipient) return true;
     await supabaseService.from("fulfillments").update({ notification_sent_at: new Date().toISOString() }).eq("id", fulfillmentId);
-    // The review-request email goes out 14 days after this (once per order: the first shipment's
+    // The review-request email goes out 30 days after this (once per order: the first shipment's
     // email starts the countdown, later ones never restart it).
     await scheduleReviewRequest(order.id);
     return true;

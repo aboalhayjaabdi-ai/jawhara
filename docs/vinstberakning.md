@@ -32,7 +32,8 @@ Exakt `docs/fraktberakning.md`: 146 RMB första väskan, 70 per extra väska, 82
 
 - `ad_spend_rates`: kostnad per dag från ett datum tills nästa. Dagar före första datumet = 0 kr.
 - `ad_spend_days`: egen kostnad för specifika dagar (0 = avstängt), går före dagskostnaden.
-- Varje dag i perioden räknas, även dagar utan ordrar. På ordersidan delas dagens kostnad lika på dagens ordrar.
+- Varje dag i perioden räknas, även dagar utan ordrar.
+- Ordersidans vinstkort räknar **inte** med annonskostnad (ägarens önskan 2026-12-12): vinst = ordervärde − inköp − frakt. Annonserna räknas bara på startsidan och under Kostnader.
 - ROAS = omsättning / annonskostnad.
 
 ## Korrigering per order

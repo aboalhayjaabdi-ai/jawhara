@@ -42,6 +42,9 @@ export type AutomationDef = {
   /** Shown as "Aktiveras efter verifiering" (on, but held by test mode until the admin turns it off). */
   activateAfterVerification?: boolean;
   note?: string;
+  /** The send time comes from the daily delivery statistics (lib/email/system/delivery-stats.ts)
+   * unless the admin sets a fixed delay. Describes the rule. */
+  statsDriven?: string;
 };
 
 const DAY = 24 * 60;
@@ -84,7 +87,8 @@ export const AUTOMATIONS: AutomationDef[] = [
     name: "Beställningen behandlas",
     description: "Meddelar att beställningen förbereds.",
     category: "order",
-    trigger: "Order betald och inte skickad",
+    trigger: "Order betald och inte skickad efter vanlig hanteringstid",
+    statsDriven: "Efter den vanliga hanteringstiden (median beställning till skickat) för orderns kategori",
     conditions: ["Skickas endast om ordern inte redan har skickats"],
     templateKey: "order_processing",
     handledBy: "jawhara",
@@ -97,13 +101,13 @@ export const AUTOMATIONS: AutomationDef[] = [
   {
     key: "order_packed",
     name: "Beställningen är packad",
-    description: "Meddelar att paketet är packat och lämnas snart till fraktbolaget.",
+    description: "Meddelar att paketet är packat och lämnas snart till fraktbolaget. Skickas från ordersidan, eftersom ordersystemet inte har någon packad-status.",
     category: "order",
-    trigger: "Order markerad som packad",
+    trigger: "Manuellt från ordersidan",
     conditions: ["Ordern har inte skickats än"],
     templateKey: "order_packed",
-    handledBy: "jawhara",
-    defaultEnabled: false,
+    handledBy: "manual",
+    defaultEnabled: true,
     defaultDelayMinutes: null,
     delayEditable: false,
     isMarketing: false,
@@ -142,7 +146,8 @@ export const AUTOMATIONS: AutomationDef[] = [
     name: "Beställningen tar längre tid",
     description: "Skickas om en betald order inte har skickats inom den angivna tiden. Lovar inga datum.",
     category: "order",
-    trigger: "Order betald men inte skickad efter X dagar",
+    trigger: "Order betald men inte skickad, långsammare än 9 av 10 ordrar",
+    statsDriven: "När ordern inte är skickad efter den tid som 9 av 10 ordrar i kategorin skickas inom",
     conditions: ["Inte skickad", "Inte avbruten", "Inget förseningsmejl skickat tidigare"],
     templateKey: "order_delayed",
     handledBy: "jawhara",
@@ -175,7 +180,8 @@ export const AUTOMATIONS: AutomationDef[] = [
     name: "Påminnelse om spårning",
     description: "Skickas 7 dagar efter att spårning lades till, om paketet inte är levererat.",
     category: "delivery",
-    trigger: "7 dagar efter skickat",
+    trigger: "Halvvägs genom den vanliga transporttiden, om paketet inte har kommit fram",
+    statsDriven: "Halva medianen för skickat till levererat i orderns kategori",
     conditions: ["Inte levererat"],
     templateKey: "tracking_reminder",
     handledBy: "existing",
@@ -189,7 +195,8 @@ export const AUTOMATIONS: AutomationDef[] = [
     name: "Har du fått ditt paket?",
     description: "Skickas 25 dagar efter beställning så att kunden kontaktar oss först om något har gått fel.",
     category: "delivery",
-    trigger: "25 dagar efter beställning",
+    trigger: "Leveransen kan inte bekräftas i spårningen",
+    statsDriven: "När 9 av 10 ordrar i kategorin har levererats, bara om spårningen inte visar leverans",
     conditions: ["Betald", "Inte avbruten"],
     templateKey: null,
     handledBy: "existing",
@@ -217,7 +224,8 @@ export const AUTOMATIONS: AutomationDef[] = [
     name: "Spårningen har inte uppdaterats",
     description: "Intern varning när spårningen stått still. Mejl till kunden är valfritt.",
     category: "delivery",
-    trigger: "Ingen ny spårningshändelse på X dagar",
+    trigger: "Leveransen tar längre tid än normalt eller spårningen står still",
+    statsDriven: "När paketet är långsammare än 9 av 10 paket, eller ingen spårningshändelse har kommit på längre tid än 9 av 10 uppehåll",
     conditions: ["Inte levererat", "En gång per försändelse"],
     templateKey: "tracking_stalled",
     handledBy: "jawhara",
@@ -262,7 +270,8 @@ export const AUTOMATIONS: AutomationDef[] = [
     name: "Påminnelse om uthämtning",
     description: "Om paketet inte har hämtats efter X dagar. Nämner avgiften på 49 kr för ej uthämtade paket.",
     category: "delivery",
-    trigger: "X dagar efter \"finns att hämta\"",
+    trigger: "Paketet ligger kvar hos ombudet",
+    statsDriven: "Efter den tid det brukar ta innan kunder hämtar ut paket (median)",
     conditions: ["Fortfarande inte hämtat"],
     templateKey: "pickup_reminder",
     handledBy: "jawhara",
@@ -594,12 +603,13 @@ export const AUTOMATIONS: AutomationDef[] = [
     name: "Recensionsförfrågan",
     description: "Ber om en recension av de köpta produkterna. Befintligt recensionssystem – inga styrda eller belönade recensioner.",
     category: "post_purchase",
-    trigger: "14 dagar efter första försändelsen",
+    trigger: "30 dagar efter köpet, när ordern är levererad",
+    statsDriven: "30 dagar efter köpet, men aldrig innan spårningen visar att ordern är levererad",
     conditions: ["Inte avbruten", "En gång per order"],
     templateKey: "review_request",
     handledBy: "existing",
     defaultEnabled: true,
-    defaultDelayMinutes: 14 * DAY,
+    defaultDelayMinutes: 30 * DAY,
     delayEditable: false,
     isMarketing: false,
   },
@@ -740,6 +750,10 @@ export const AUTOMATION_BY_KEY = new Map(AUTOMATIONS.map((a) => [a.key, a]));
 
 export function getAutomation(key: string): AutomationDef | null {
   return AUTOMATION_BY_KEY.get(key) ?? null;
+}
+
+export function describeDelay(def: AutomationDef, minutes: number | null | undefined, custom: boolean): string {
+  return def.statsDriven && !custom ? "Automatisk (leveransstatistik)" : formatDelay(minutes);
 }
 
 export function formatDelay(minutes: number | null | undefined): string {
