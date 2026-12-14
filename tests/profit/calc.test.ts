@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { contentsOf, freightKind, packageRmb, packageSek } from "@/lib/profit/freight";
-import { adCostForDay, buildCostIndex, buildReport, freightByOrder, orderProfit, unitCostFor, type AdSchedule, type CostRow, type OrderInput } from "@/lib/profit/calc";
+import { adCostForDay, buildCostIndex, buildReport, freightByOrder, orderProfit, paymentFee, unitCostFor, type AdSchedule, type CostRow, type OrderInput } from "@/lib/profit/calc";
 import { parsePurchaseLines, buildPricePoints } from "@/lib/profit/purchase-doc";
 
 const near = (a: number, b: number, eps = 0.005) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
@@ -169,6 +169,28 @@ test("ads: rate from a date, day overrides, 0 when off", () => {
   assert.equal(adCostForDay(ads, "2026-11-10"), 0);
   assert.equal(adCostForDay(ads, "2026-12-04"), 500);
   assert.equal(adCostForDay(ads, "2026-12-05"), 700);
+});
+
+/* ------------------------------------------------------------------ Shopify fees */
+
+test("fees: percent + fixed per Shopify Payments order, from a date, kept on refund", () => {
+  const fees = [
+    { validFrom: "2026-11-01", percent: 2, fixedSek: 1.8 },
+    { validFrom: "2026-12-01", percent: 1.5, fixedSek: 0 },
+  ];
+  const o = order("f", "2026-11-15", [["Klöver armband", 1, "P"]], { totalPrice: 500, refunded: 500 });
+  assert.equal(paymentFee(o, fees), 11.8); // 2 % of 500 + 1,80
+  assert.equal(paymentFee({ ...o, day: "2026-12-05" }, fees), 7.5);
+  assert.equal(paymentFee({ ...o, day: "2026-10-31" }, fees), 0); // before the first rate
+  assert.equal(paymentFee({ ...o, gateway: "stripe" }, fees), 0);
+  assert.equal(paymentFee({ ...o, gateway: "shopify_payments" }, fees), 11.8);
+  const p = orderProfit(o, index, 0, 0, fees);
+  assert.equal(p.fees, 11.8);
+  near(p.profit, 0 - 50 - 11.8);
+  const r = buildReport([o], [], index, { rates: [], days: new Map() }, "2026-11-15", "2026-11-15", fees);
+  assert.equal(r.totals.fees, 11.8);
+  near(r.totals.costs, 50 + r.totals.freight + 11.8);
+  near(r.series[0].profit, r.totals.profit);
 });
 
 /* ------------------------------------------------------------------ orders and the period */

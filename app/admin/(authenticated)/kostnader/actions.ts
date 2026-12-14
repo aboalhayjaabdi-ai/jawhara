@@ -137,6 +137,35 @@ export async function setAdDays(input: { from: string; to: string; amountSek: st
   return done();
 }
 
+/* ------------------------------------------------------------------ Shopify fees */
+
+/** Shopify's fee from a date: percent of each Shopify Payments order + a fixed amount per order. */
+export async function setFeeRate(input: { percent: string | number; fixedSek: string | number; validFrom: string }): Promise<CostActionResult> {
+  const { admin, denied } = await guard();
+  if (denied) return denied;
+  const percent = amount(input.percent);
+  const fixed = amount(input.fixedSek === "" ? 0 : input.fixedSek);
+  if (percent === null || percent >= 100) return { ok: false, error: "Ange avgiften i procent (t.ex. 2,1)." };
+  if (fixed === null) return { ok: false, error: "Ange det fasta beloppet i kronor (0 eller mer)." };
+  if (!DATE_RE.test(input.validFrom)) return { ok: false, error: "Ange ett giltigt datum." };
+  const { error } = await supabaseService
+    .from("payment_fee_rates")
+    .upsert({ valid_from: input.validFrom, percent, fixed_sek: fixed, created_by: admin.adminId }, { onConflict: "valid_from" });
+  if (error) return { ok: false, error: error.message };
+  await logAdminAction(admin.adminId, "costs.fees.rate", undefined, undefined, { percent, fixed, validFrom: input.validFrom });
+  return done();
+}
+
+export async function deleteFeeRate(id: string): Promise<CostActionResult> {
+  const { admin, denied } = await guard();
+  if (denied) return denied;
+  if (!UUID_RE.test(id)) return { ok: false, error: "Ogiltig rad." };
+  const { error } = await supabaseService.from("payment_fee_rates").delete().eq("id", id);
+  if (error) return { ok: false, error: error.message };
+  await logAdminAction(admin.adminId, "costs.fees.rate.delete", undefined, undefined, { id });
+  return done();
+}
+
 /* ------------------------------------------------------------------ one order */
 
 /** Manual purchase and/or freight cost for one order. Empty = use the automatic calculation. */

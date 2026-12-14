@@ -35,6 +35,8 @@ export type OrderInput = {
   refunded: number;
   items: OrderItemInput[];
   trackingNumbers: string[];
+  /** Payment gateway of the sale ("shopify_payments", "stripe"); null/undefined = Shopify Payments. */
+  gateway?: string | null;
   override: { purchaseCostSek: number | null; freightCostSek: number | null; note: string | null } | null;
 };
 
@@ -141,6 +143,27 @@ export function adCostForDay(ads: AdSchedule, day: string): number {
   return rate ?? 0;
 }
 
+/* ------------------------------------------------------------------ Shopify fees */
+
+/** Shopify's fee per paid order: percent of the amount charged + a fixed amount, from a date until
+ * the next rate. The fee is not given back when an order is refunded. */
+export type FeeRate = { validFrom: string; percent: number; fixedSek: number };
+
+export function feeRateFor(fees: FeeRate[], day: string): FeeRate | null {
+  let best: FeeRate | null = null;
+  for (const f of fees) if (f.validFrom <= day && (!best || f.validFrom > best.validFrom)) best = f;
+  return best;
+}
+
+/** Only sales through Shopify Payments pay Shopify's fee (not e.g. Stripe). */
+export function paymentFee(o: Pick<OrderInput, "day" | "totalPrice" | "gateway">, fees: FeeRate[]): number {
+  if (o.gateway && o.gateway.toLowerCase() !== "shopify_payments") return 0;
+  if (!(o.totalPrice > 0)) return 0;
+  const rate = feeRateFor(fees, o.day);
+  if (!rate) return 0;
+  return Math.round(((o.totalPrice * rate.percent) / 100 + rate.fixedSek) * 100) / 100;
+}
+
 /* ------------------------------------------------------------------ freight */
 
 /**
@@ -217,11 +240,12 @@ export type OrderProfit = {
   freightCalculated: number;
   freightOverridden: boolean;
   ads: number;
+  fees: number; // Shopify's payment fee
   profit: number;
   lines: LineCost[];
 };
 
-export function orderProfit(o: OrderInput, index: CostIndex, freightCalculated: number, adShare: number): OrderProfit {
+export function orderProfit(o: OrderInput, index: CostIndex, freightCalculated: number, adShare: number, feeRates: FeeRate[] = []): OrderProfit {
   const lines: LineCost[] = o.items
     .filter((i) => i.quantity > 0)
     .map((i) => {
@@ -243,6 +267,7 @@ export function orderProfit(o: OrderInput, index: CostIndex, freightCalculated: 
   const purchase = purchaseOverridden ? Number(o.override!.purchaseCostSek) : lines.reduce((s, l) => s + (l.totalSek ?? 0), 0);
   const freight = freightOverridden ? Number(o.override!.freightCostSek) : freightCalculated;
   const revenue = o.totalPrice - o.refunded;
+  const fees = paymentFee(o, feeRates);
 
   return {
     id: o.id,
@@ -258,7 +283,8 @@ export function orderProfit(o: OrderInput, index: CostIndex, freightCalculated: 
     freightCalculated,
     freightOverridden,
     ads: adShare,
-    profit: revenue - purchase - freight - adShare,
+    fees,
+    profit: revenue - purchase - freight - adShare - fees,
     lines,
   };
 }
@@ -273,6 +299,7 @@ export type ProfitTotals = {
   purchase: number;
   freight: number;
   ads: number;
+  fees: number;
   costs: number;
   profit: number;
   margin: number | null; // profit / revenue
@@ -327,7 +354,7 @@ export function ordersPerDay(orders: { day: string }[]): Map<string, number> {
   return m;
 }
 
-export function buildReport(orders: OrderInput[], context: OrderInput[], index: CostIndex, ads: AdSchedule, startDay: string, endDay: string): ProfitReport {
+export function buildReport(orders: OrderInput[], context: OrderInput[], index: CostIndex, ads: AdSchedule, startDay: string, endDay: string, feeRates: FeeRate[] = []): ProfitReport {
   const days = daysBetween(startDay, endDay);
   const bucket = bucketFor(days.length);
   const freight = freightByOrder(orders, context);
@@ -335,12 +362,13 @@ export function buildReport(orders: OrderInput[], context: OrderInput[], index: 
   const series = new Map<string, { revenue: number; profit: number; costs: number }>();
   for (const d of days) series.set(bucketKey(d, bucket), { revenue: 0, profit: 0, costs: 0 });
 
-  const t = { revenue: 0, refunded: 0, purchase: 0, freight: 0, ads: 0, missingUnits: 0, missingOrders: 0, uncertainUnits: 0 };
+  const t = { revenue: 0, refunded: 0, purchase: 0, freight: 0, ads: 0, fees: 0, missingUnits: 0, missingOrders: 0, uncertainUnits: 0 };
   const missing: ProfitReport["missing"] = [];
 
   for (const o of orders) {
-    const p = orderProfit(o, index, freight.get(o.id) ?? 0, 0);
+    const p = orderProfit(o, index, freight.get(o.id) ?? 0, 0, feeRates);
     t.revenue += p.revenue;
+    t.fees += p.fees;
     t.refunded += p.refunded;
     t.purchase += p.purchase;
     t.freight += p.freight;
@@ -353,8 +381,8 @@ export function buildReport(orders: OrderInput[], context: OrderInput[], index: 
     const s = series.get(bucketKey(o.day, bucket));
     if (s) {
       s.revenue += p.revenue;
-      s.costs += p.purchase + p.freight;
-      s.profit += p.revenue - p.purchase - p.freight;
+      s.costs += p.purchase + p.freight + p.fees;
+      s.profit += p.revenue - p.purchase - p.freight - p.fees;
     }
   }
 
@@ -367,7 +395,7 @@ export function buildReport(orders: OrderInput[], context: OrderInput[], index: 
     s.profit -= a;
   }
 
-  const costs = t.purchase + t.freight + t.ads;
+  const costs = t.purchase + t.freight + t.ads + t.fees;
   const profit = t.revenue - costs;
   return {
     startDay,

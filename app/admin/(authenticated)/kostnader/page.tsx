@@ -6,6 +6,7 @@ import { adCostForDay, buildCostIndex, unitCostFor } from "@/lib/profit/calc";
 import { loadAdSchedule } from "@/lib/profit/report";
 import { PageHeader, IndexTabs } from "@/components/admin/ui";
 import { AdSpendEditor } from "@/components/admin/profit/ad-spend-editor";
+import { FeeEditor } from "@/components/admin/profit/fee-editor";
 import { PurchaseCostsEditor, type ProductCosts } from "@/components/admin/profit/purchase-costs-editor";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
   const admin = await requireAdmin();
   if (admin.role === "fulfillment_staff") redirect("/admin/orders");
   const sp = await searchParams;
-  const tab = sp.tab === "inkop" ? "inkop" : "annonser";
+  const tab = sp.tab === "inkop" ? "inkop" : sp.tab === "avgifter" ? "avgifter" : "annonser";
   const supabase = await createAuthServerClient();
   const today = stockholmDate();
 
@@ -55,6 +56,9 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
         ranges={dayRanges(ads.days)}
       />
     );
+  } else if (tab === "avgifter") {
+    const { data: rates } = await supabase.from("payment_fee_rates").select("id, valid_from, percent, fixed_sek").order("valid_from", { ascending: false });
+    content = <FeeEditor today={today} rates={(rates ?? []).map((r: any) => ({ id: r.id, validFrom: r.valid_from, percent: Number(r.percent), fixedSek: Number(r.fixed_sek) }))} />;
   } else {
     const [products, variants, costs] = await Promise.all([
       all<any>((a, b) => supabase.from("products").select("id, title, status").order("title").order("id").range(a, b)),
@@ -94,7 +98,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="adm-page-narrow">
-      <PageHeader title="Kostnader" backHref="/admin" backLabel="Startsida" subtitle="Annons- och inköpskostnader som vinsten på startsidan räknas med." />
+      <PageHeader title="Kostnader" backHref="/admin" backLabel="Startsida" subtitle="Annons- och inköpskostnader och Shopify-avgifter som vinsten på startsidan räknas med." />
       <div className="adm-card mb-4 overflow-hidden [&>nav]:border-b-0">
         <IndexTabs
           basePath="/admin/kostnader"
@@ -105,6 +109,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
           tabs={[
             { label: "Annonskostnad", params: { tab: undefined } },
             { label: "Inköpspriser", params: { tab: "inkop" } },
+            { label: "Shopify-avgift", params: { tab: "avgifter" } },
           ]}
         />
       </div>

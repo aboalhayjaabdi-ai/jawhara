@@ -1,6 +1,6 @@
 # Vinstberäkning (admin → Startsida, Kostnader, ordersidan)
 
-**Vinst = Omsättning − Inköpskostnader − Fraktkostnader − Annonskostnader**
+**Vinst = Omsättning − Inköpskostnader − Fraktkostnader − Annonskostnader − Shopify-avgifter**
 
 Allt räknas automatiskt från databasen varje gång sidan laddas. Koden finns i `lib/profit/` (`calc.ts` = reglerna, `report.ts` = läser data). Tester: `npm run test:profit`.
 
@@ -35,6 +35,12 @@ Exakt `docs/fraktberakning.md`: 146 RMB första väskan, 70 per extra väska, 82
 - Varje dag i perioden räknas, även dagar utan ordrar.
 - Ordersidans vinstkort räknar **inte** med annonskostnad (ägarens önskan 2026-12-12): vinst = ordervärde − inköp − frakt. Annonserna räknas bara på startsidan och under Kostnader.
 - ROAS = omsättning / annonskostnad.
+
+## Shopify-avgifter
+
+- `payment_fee_rates` (migrering `0081`): procent av ordersumman + fast belopp per order, från ett datum tills nästa. Ändras i admin → Kostnader → Shopify-avgift.
+- Gäller betalda ordrar vars köp gick via Shopify Payments (`payments.gateway`); t.ex. Stripe-ordrar får ingen avgift. Underlaget är `orders.total_price` (det kunden debiterades), och avgiften ligger kvar om ordern återbetalas.
+- Före första datumet = 0 kr. Startsidan visar en blå ruta tills en avgift är angiven. Ordersidan visar avgiften som egen rad.
 
 ## Korrigering per order
 

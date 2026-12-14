@@ -3,7 +3,7 @@ import type { ProfitReport } from "@/lib/profit/calc";
 import { sek, pct } from "@/lib/profit/format";
 import { Banner, Card } from "@/components/admin/ui";
 
-type Report = ProfitReport & { adsConfigured: boolean };
+type Report = ProfitReport & { adsConfigured: boolean; feesConfigured?: boolean };
 
 function figures(report: Report) {
   const t = report.totals;
@@ -24,6 +24,7 @@ function figures(report: Report) {
     { label: "Inköp", value: t.purchase, color: "#303030" },
     { label: "Frakt", value: t.freight, color: "#8a8a8a" },
     { label: "Annonser", value: t.ads, color: "#c9c9c9" },
+    { label: "Shopify-avgifter", value: t.fees, color: "#e3e3e3" },
   ];
   const missingProducts = [...new Set(report.missing.map((m) => m.title))];
   return { t, profitTone, headlineTiles, secondaryTiles, costRows, missingProducts };
@@ -61,6 +62,21 @@ export function ProfitKpis({ report }: { report: Report }) {
           }
         >
           Välj från vilket datum 500 kr per dag gäller, så räknas annonserna med i vinsten.
+        </Banner>
+      )}
+
+      {report.feesConfigured === false && (
+        <Banner
+          tone="info"
+          className="mb-4"
+          title="Ingen Shopify-avgift är angiven"
+          action={
+            <Link href="/admin/kostnader?tab=avgifter" className="adm-btn">
+              Ange avgift
+            </Link>
+          }
+        >
+          Ange Shopifys avgift per order (procent + fast belopp), så dras den från vinsten.
         </Banner>
       )}
 
@@ -127,7 +143,7 @@ export function CostOverview({ report }: { report: Report }) {
       </dl>
       <p className="adm-help mt-3">
         Omsättning = betalda ordrar minus återbetalningar. Inköp = 1688-pris inkl. frakt inom Kina. Frakt = frakt från Kina enligt fraktreglerna (146/70/82/58 RMB, +5 %, 1,54 kr). Annonser = kostnad
-        per dag.
+        per dag. Shopify-avgifter = procent + fast belopp per order via Shopify Payments.
       </p>
     </Card>
   );

@@ -1,7 +1,7 @@
 /** Reads the real data for the profit calculation (lib/profit/calc.ts) from Supabase. */
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { stockholmDate } from "@/lib/stockholm-time";
-import { buildCostIndex, buildReport, freightByOrder, orderProfit, type AdSchedule, type CostRow, type OrderInput, type OrderProfit, type ProfitReport } from "./calc";
+import { buildCostIndex, buildReport, freightByOrder, orderProfit, type AdSchedule, type CostRow, type FeeRate, type OrderInput, type OrderProfit, type ProfitReport } from "./calc";
 
 type Client = Awaited<ReturnType<typeof createAuthServerClient>>;
 
@@ -12,13 +12,19 @@ export const PAID_STATUSES = ["PAID", "PARTIALLY_REFUNDED", "REFUNDED", "paid", 
 const ORDER_SELECT =
   "id, order_number, created_at, total_price, financial_status, cancelled_at, hidden_at, is_test_order, " +
   "order_items(id, title, quantity, product_id, variant_id), refunds(amount), fulfillments(tracking_number), " +
-  "order_cost_overrides(purchase_cost_sek, freight_cost_sek, note)";
+  "order_cost_overrides(purchase_cost_sek, freight_cost_sek, note), payments(gateway, kind, status)";
 
 const PAGE = 500;
 const CHUNK = 150;
 
 function one<T>(v: T | T[] | null | undefined): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
+}
+
+/** The gateway of the order's successful sale (Shopify Payments or e.g. Stripe). */
+function saleGateway(payments: any[] | null | undefined): string | null {
+  const sale = (payments ?? []).find((p) => String(p.kind).toUpperCase() === "SALE" && ["SUCCESS", "SUCCEEDED"].includes(String(p.status).toUpperCase()));
+  return sale?.gateway ?? null;
 }
 
 function toInput(o: any): OrderInput {
@@ -37,6 +43,7 @@ function toInput(o: any): OrderInput {
       variantId: i.variant_id,
     })),
     trackingNumbers: ((o.fulfillments ?? []) as any[]).map((f) => f.tracking_number).filter(Boolean),
+    gateway: saleGateway(o.payments),
     override: ov
       ? {
           purchaseCostSek: ov.purchase_cost_sek == null ? null : Number(ov.purchase_cost_sek),
@@ -138,12 +145,18 @@ export async function loadAdSchedule(supabase: Client): Promise<AdSchedule> {
   };
 }
 
+export async function loadFeeRates(supabase: Client): Promise<FeeRate[]> {
+  const { data, error } = await supabase.from("payment_fee_rates").select("valid_from, percent, fixed_sek");
+  if (error) throw new Error(`Kunde inte läsa Shopify-avgifter: ${error.message}`);
+  return (data ?? []).map((r: any) => ({ validFrom: r.valid_from, percent: Number(r.percent), fixedSek: Number(r.fixed_sek) }));
+}
+
 export type ProfitRange = { start: Date | null; end: Date };
 
 /** The report for [start, end) -- whole Stockholm days. start = null means "since the first order". */
-export async function getProfitReport(range: ProfitRange): Promise<ProfitReport & { adsConfigured: boolean }> {
+export async function getProfitReport(range: ProfitRange): Promise<ProfitReport & { adsConfigured: boolean; feesConfigured: boolean }> {
   const supabase = await createAuthServerClient();
-  const [orders, costIndex, ads] = await Promise.all([loadPaidOrders(supabase, range.start, range.end), loadCostIndex(supabase), loadAdSchedule(supabase)]);
+  const [orders, costIndex, ads, fees] = await Promise.all([loadPaidOrders(supabase, range.start, range.end), loadCostIndex(supabase), loadAdSchedule(supabase), loadFeeRates(supabase)]);
   const context = await loadPackageContext(supabase, orders);
 
   const today = stockholmDate();
@@ -156,8 +169,8 @@ export async function getProfitReport(range: ProfitRange): Promise<ProfitReport 
   }
   if (startDay > endDay) startDay = endDay;
 
-  const report = buildReport(orders, context, costIndex, ads, startDay, endDay);
-  return { ...report, adsConfigured: ads.rates.length > 0 || ads.days.size > 0 };
+  const report = buildReport(orders, context, costIndex, ads, startDay, endDay, fees);
+  return { ...report, adsConfigured: ads.rates.length > 0 || ads.days.size > 0, feesConfigured: fees.length > 0 };
 }
 
 export type OrderProfitResult = OrderProfit & {
@@ -174,8 +187,8 @@ export async function getOrderProfit(orderId: string): Promise<OrderProfitResult
   const order = toInput(raw);
   const included = PAID_STATUSES.includes(raw.financial_status ?? "") && !raw.cancelled_at && !raw.hidden_at && raw.is_test_order !== true;
 
-  const [costIndex, context] = await Promise.all([loadCostIndex(supabase), loadPackageContext(supabase, [order])]);
+  const [costIndex, context, fees] = await Promise.all([loadCostIndex(supabase), loadPackageContext(supabase, [order]), loadFeeRates(supabase)]);
 
   const freight = freightByOrder([order], context).get(order.id) ?? 0;
-  return { ...orderProfit(order, costIndex, freight, 0), included, overrideNote: order.override?.note ?? null };
+  return { ...orderProfit(order, costIndex, freight, 0, fees), included, overrideNote: order.override?.note ?? null };
 }
