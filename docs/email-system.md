@@ -116,6 +116,9 @@ Principer:
   action merge, prepare_thread med mirror_only registrerar dem). Svaret ser alla kundens trådar.
 - Väljer kunden retur trots trappan: kunden får veta att returinstruktioner med QR-kod kommer via mejl
   och ska invänta dem. Ägaren flaggas för att skicka QR-koden (migration 0079).
+- Mejl från kontakt@jawhara.se är kontaktformuläret, alltså en kund. Kopplingen slår upp kunden i
+  contact_submissions (tid och adress). Har kunden redan fått svar i en annan tråd efter mejlet
+  besvaras det inte igen.
 - Varje kundmejl besvaras en gång. Skriver kunden igen besvaras det nya mejlet, men efter 3 svar
   till samma kund på 14 dagar (alla trådar, ai.maxAutoRepliesPerCustomer) svarar Claude inte mer:
   ägaren tar över. Kunder i ai.noReplyCustomers besvaras aldrig av Claude. Har ägaren själv svarat kunden de senaste 14 dagarna blir svaret ett utkast

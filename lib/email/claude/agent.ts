@@ -88,6 +88,65 @@ export function ownAddresses(settings: EmailSettings): string[] {
   return Array.from(new Set([settings.ai.gmailAddress, settings.senderAddress, settings.replyTo, settings.marketingSenderAddress, "kontakt@jawhara.se"].map((a) => (a ?? "").trim().toLowerCase()).filter(Boolean)));
 }
 
+/** The contact form mails support@ from this address: that is a customer writing, not us. */
+const CONTACT_FORM_SENDER = "kontakt@jawhara.se";
+const CONTACT_FORM_WINDOW_MS = 10 * 60_000;
+export type ContactSubmission = { name: string | null; email: string; body: string; created_at: string };
+
+/**
+ * The stored form submission behind a contact-form notification: the one closest in time, at most
+ * ten minutes away. The address comes from our own table, never from the e-mail's text; when the
+ * text is known it must also contain that address.
+ */
+export function matchSubmission(subs: ContactSubmission[], dateMs: number, text?: string): ContactSubmission | null {
+  if (!dateMs) return null;
+  const near = subs
+    .map((s) => ({ s, diff: Math.abs(Date.parse(s.created_at) - dateMs) }))
+    .filter(({ s, diff }) => diff <= CONTACT_FORM_WINDOW_MS && (text === undefined || text.toLowerCase().includes(s.email.toLowerCase())))
+    .sort((a, b) => a.diff - b.diff);
+  return near[0]?.s ?? null;
+}
+
+async function loadSubmissions(dates: number[]): Promise<ContactSubmission[]> {
+  const known = dates.filter(Boolean);
+  if (!known.length) return [];
+  const { data } = await supabaseService
+    .from("contact_submissions")
+    .select("name, email, body, created_at")
+    .gte("created_at", new Date(Math.min(...known) - CONTACT_FORM_WINDOW_MS).toISOString())
+    .lte("created_at", new Date(Math.max(...known) + CONTACT_FORM_WINDOW_MS).toISOString())
+    .limit(500);
+  return (data ?? []) as ContactSubmission[];
+}
+
+/** Rewrites contact-form notifications as the customer's own message. */
+async function unwrapContactForm(messages: GmailMessageInput[]): Promise<GmailMessageInput[]> {
+  const isForm = (m: GmailMessageInput) => parseAddress(m.from) === CONTACT_FORM_SENDER;
+  const forms = messages.filter(isForm);
+  if (!forms.length) return messages;
+  const ms = (m: GmailMessageInput) => Date.parse(str(m.date, 100)) || 0;
+  const subs = await loadSubmissions(forms.map(ms));
+  return Promise.all(messages.map(async (m) => {
+    const sub = isForm(m) ? matchSubmission(subs, ms(m), str(m.text, 100_000)) : null;
+    if (!sub) return m;
+    const email = normalizeEmail(sub.email);
+    // The form already filed this message in the inbox: give that row the Gmail id, so it is not stored twice.
+    const at = Date.parse(sub.created_at);
+    const { data: filed } = await supabaseService
+      .from("email_messages")
+      .select("id")
+      .eq("direction", "inbound")
+      .ilike("from_email", email)
+      .is("provider_id", null)
+      .gte("created_at", new Date(at - CONTACT_FORM_WINDOW_MS).toISOString())
+      .lte("created_at", new Date(at + CONTACT_FORM_WINDOW_MS).toISOString())
+      .order("created_at")
+      .limit(1);
+    if (filed?.[0]) await supabaseService.from("email_messages").update({ provider_id: `gmail:${gmailId(m.id)}` }).eq("id", filed[0].id);
+    return { ...m, from: email, from_name: sub.name, reply_to: undefined, text: sub.body, from_us: false };
+  }));
+}
+
 function isFromUs(m: GmailMessageInput, own: string[]): boolean {
   return m.from_us === true || own.includes(parseAddress(m.from));
 }
@@ -238,6 +297,15 @@ export async function triageThreads(runIdRaw: unknown, threads: unknown) {
     from: normalizeEmail(parseAddress(str(t?.latest_from, 300)) || ""),
     date: Date.parse(str(t?.latest_date, 100)) || 0,
   }));
+  // Contact-form mails all come from kontakt@: each belongs to the customer who filled in the form.
+  const forms = list.filter((t) => t.from === CONTACT_FORM_SENDER);
+  if (forms.length) {
+    const subs = await loadSubmissions(forms.map((t) => t.date));
+    for (const t of forms) {
+      t.latest_from_us = false;
+      t.from = normalizeEmail(matchSubmission(subs, t.date)?.email ?? "");
+    }
+  }
   const ids = list.map((t) => t.thread_id);
   const nowIso = new Date().toISOString();
   const [{ data: claims }, { data: convs }, { data: known }] = await Promise.all([
@@ -357,7 +425,7 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
   if (!Array.isArray(messagesRaw) || !messagesRaw.length) throw new ToolError("messages måste innehålla minst ett meddelande");
   const settings = await getEmailSettings({ fresh: true });
   const own = ownAddresses(settings);
-  const messages = (messagesRaw as GmailMessageInput[]).slice(-30).map((m) => ({ ...m, id: gmailId(m?.id), from_us: isFromUs(m, own) }));
+  const messages = (await unwrapContactForm((messagesRaw as GmailMessageInput[]).slice(-30))).map((m) => ({ ...m, id: gmailId(m?.id), from_us: isFromUs(m, own) }));
   // A placeholder instead of the real text would be stored in the inbox for good (messages are
   // deduped on their Gmail id), so refuse it and let Claude read the thread properly.
   if (messages.some((m) => !m.from_us && /^\s*\(?\s*(stor|lång|large|long)\s+(tråd|thread)/i.test(str(m.text, 200)))) {
@@ -442,6 +510,14 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
     if ((waiting ?? []).some((d: any) => !testOnly(d))) return { action: "none", reason: "Ett svar väntar redan på ägarens godkännande" };
   }
 
+  // The customer often writes the same thing in the form and by e-mail. If we have answered in any
+  // thread since this message, it is answered: never a second reply to the same question.
+  if (latestAt && (await repliedElsewhereSince(customer, conv.id, latestAt))) {
+    await supabaseService.from("email_conversations").update({ needs_reply: false }).eq("id", conv.id);
+    await recordSkip(run.id, threadId, latest.id, "Besvarad i en annan tråd");
+    return { action: "none", reason: "Kunden har redan fått svar i en annan tråd efter det här mejlet" };
+  }
+
   if (mirrorOnly) {
     await recordSkip(run.id, threadId, latest.id, "Besvaras i kundens nyaste tråd");
     return { action: "none", reason: "Registrerad. Besvaras tillsammans med kundens nyaste tråd." };
@@ -489,6 +565,19 @@ async function siblingThreads(c: ConvRow): Promise<string> {
   if (!data?.length) return "";
   const parts = await Promise.all(data.map(async (s: any) => `Tråd "${s.subject ?? ""}":\n${(await threadText(s.id, 6)).text}`));
   return `KUNDENS ANDRA MEJLTRÅDAR (senaste ${LOOKBACK_DAYS} dagarna). Besvara allt kunden har frågat i ett enda svar, och upprepa inte det vi redan har svarat i en annan tråd:\n\n${parts.join("\n\n")}`;
+}
+
+async function repliedElsewhereSince(customer: string, convId: string, since: string): Promise<boolean> {
+  const { count } = await supabaseService
+    .from("email_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("direction", "outbound")
+    .eq("template_key", "support_reply")
+    .eq("status", "sent")
+    .ilike("to_email", customer)
+    .neq("conversation_id", convId)
+    .gt("sent_at", since);
+  return (count ?? 0) > 0;
 }
 
 /** Replies Claude has sent to this customer (every thread) in the last LOOKBACK_DAYS. */

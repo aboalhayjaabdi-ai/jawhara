@@ -53,7 +53,16 @@ export async function GET(req: NextRequest) {
     error_count: result.errors.length,
   });
   if (result.errors.length) {
-    await logIntegrationError("cron_sync", result.errors.join("; "), { source, pulledCount: result.pulledCount });
+    // A store that stays down fails every five minutes: log the same error once per six hours
+    // (cron_sync_runs.error_count still shows every failed run).
+    const message = result.errors.join("; ");
+    const { count } = await supabaseService
+      .from("integration_errors")
+      .select("id", { count: "exact", head: true })
+      .eq("source", "cron_sync")
+      .eq("message", message)
+      .gte("created_at", new Date(Date.now() - 6 * 3_600_000).toISOString());
+    if (!count) await logIntegrationError("cron_sync", message, { source, pulledCount: result.pulledCount });
   }
 
   // Shipments that Shopify accepted but whose remaining steps (Supabase rows, 17TRACK, shipping

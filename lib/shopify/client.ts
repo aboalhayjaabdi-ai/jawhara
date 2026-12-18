@@ -39,7 +39,11 @@ async function getAccessToken(store: StoreKey): Promise<string> {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: "client_credentials" }),
   });
-  if (!res.ok) throw new Error(`Failed to mint Shopify access token: ${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    // Shopify answers a locked or closed store with a whole HTML page: keep only its readable text.
+    const body = (await res.text()).replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    throw new Error(`Failed to mint Shopify access token: ${res.status} ${body.slice(0, 200)}`);
+  }
 
   const json = (await res.json()) as { access_token: string; expires_in: number };
   cachedTokens.set(store, { value: json.access_token, expiresAt: Date.now() + json.expires_in * 1000 });

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { decideGmail, isTestRecipient, MAX_REVISIONS, type GmailDecisionInput } from "@/lib/email/claude/policy";
 import { handleRpcMessage, bearerMatches, TOOLS, SUPPORTED_PROTOCOL_VERSIONS } from "@/lib/email/claude/mcp";
 import { agentInstructions, SCHEDULED_TASK_PROMPT } from "@/lib/email/claude/instructions";
-import { parseAddress, sameReply, isAutomatedSender, ToolError } from "@/lib/email/claude/agent";
+import { parseAddress, sameReply, isAutomatedSender, matchSubmission, ToolError } from "@/lib/email/claude/agent";
 import { DEFAULT_AI, APPROVAL_RULES, AI_CATEGORIES, parseEmailSettings, type AiSettings, type AiMode } from "@/lib/email/system/settings";
 import { EMOJI_RE } from "./helpers";
 
@@ -250,4 +250,16 @@ test("Claude never answers over the owner's head; the per-customer cap is a sett
   const b = decideGmail(input({ ownerRepliedRecently: true }));
   assert.equal(b.action, "draft");
   assert.ok(b.reasons.includes("owner_handling"));
+});
+
+test("a contact-form mail belongs to the customer who filled in the form", () => {
+  const subs = [
+    { name: "A", email: "a@example.com", body: "x", created_at: "2026-12-16T14:25:55Z" },
+    { name: "B", email: "b@example.com", body: "y", created_at: "2026-12-16T14:30:00Z" },
+  ];
+  const at = Date.parse("2026-12-16T14:25:56Z");
+  assert.equal(matchSubmission(subs, at)?.email, "a@example.com");
+  assert.equal(matchSubmission(subs, at, "E-post: B@example.com")?.email, "b@example.com");
+  assert.equal(matchSubmission(subs, at, "E-post: c@example.com"), null);
+  assert.equal(matchSubmission(subs, at + 3_600_000), null);
 });
