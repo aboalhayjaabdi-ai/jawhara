@@ -24,7 +24,8 @@ Regler:
 - Har kunden redan fått texten i tråden: upprepa den inte, svara kort på det kunden frågar om.
 - Frågar kunden hur varan ska skickas tillbaka: säg att returinstruktionerna kommer i ett separat mejl.
 - Be aldrig kunden rapportera till Klarna att varan är returnerad innan den är skickad, och skriv aldrig att vi har tagit emot en retur som inte har kommit fram.
-- Har kunden redan fått eller accepterat ett erbjudande om delåterbetalning, eller inte betalat med Klarna: lova ingen återbetalning och fyll i owner_action.
+- Har vi tidigare erbjudit 30, 40 eller 50 % men kunden vill returnera: skicka texten ovan och nämn inte erbjudandet.
+- Har kunden accepterat ett erbjudande om delåterbetalning, eller inte betalat med Klarna: lova ingen återbetalning och fyll i owner_action.
 $kb$, 64
 where not exists (select 1 from knowledge_base_entries where title = 'Retur av gammal order');
 
