@@ -10,7 +10,7 @@ import { siteUrl } from "@/lib/email/system/design";
 import { displayOrderNumber, loadOrderContext } from "@/lib/email/system/order-context";
 import { describeOrder, gatherFacts, loadKnowledge } from "@/lib/email/ai/facts";
 import { cleanReply, guardReply } from "@/lib/email/ai/prompt";
-import { isOldOrderReturn, offersPartialRefund } from "@/lib/email/ai/old-orders";
+import { isKlarnaReply, isOldOrderReturn, OLD_ORDER_MARK, offersPartialRefund } from "@/lib/email/ai/old-orders";
 import { reasonLabel } from "@/lib/email/ai/rules";
 import { threadText } from "@/lib/email/ai/thread";
 import { decideGmail, offTopicDelivery, GMAIL_SYSTEM_REASONS, type GmailDecisionInput } from "./policy";
@@ -455,7 +455,8 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
   }
   // A conversation cannot go on forever: after maxAutoRepliesPerCustomer replies in LOOKBACK_DAYS
   // Claude stops answering. It reads the mail and flags the owner only if something needs them.
-  if (await customerReplyCount(customer) >= settings.ai.maxAutoRepliesPerCustomer) {
+  const klarnaDone = await hasKlarnaReply(customer);
+  if (!klarnaDone && (await customerReplyCount(customer)) >= settings.ai.maxAutoRepliesPerCustomer) {
     return { action: "owner_check", reason: `Kunden har redan fått ${settings.ai.maxAutoRepliesPerCustomer} svar de senaste ${LOOKBACK_DAYS} dagarna. Svara inte. Anropa skip_thread med latest_message_id ${latest.id} och needs_owner true bara om ägaren behöver kolla på mejlet, annars false.` };
   }
   // The owner's rule: customer e-mails unanswered for more than LOOKBACK_DAYS are left as they are.
@@ -523,6 +524,20 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
     return { action: "none", reason: "Registrerad. Besvaras tillsammans med kundens nyaste tråd." };
   }
 
+  // Return of an old order: the customer gets the Klarna reply and nothing more. The owner is flagged.
+  if (klarnaDone) {
+    await notify({
+      kind: "owner_action",
+      priority: "high",
+      title: `${conv.customer_name ?? conv.customer_email} har skrivit igen om sin retur`,
+      body: `${str(latest.text, 300).trim()}\nKunden har redan fått mejlet om Klarna. Claude svarar inte mer.`,
+      link: `/admin/email/inkorg/${conv.id}`,
+      dedupeKey: `klarna_followup:${latest.id}`,
+    });
+    await recordSkip(run.id, threadId, latest.id, "Har redan fått mejlet om Klarna, ägaren flaggad");
+    return { action: "none", reason: "Kunden har redan fått mejlet om Klarna. Svara inte. Ägaren är flaggad." };
+  }
+
   const { data: claimed, error: claimError } = await supabaseService.rpc("claude_claim_thread", { p_thread: threadId, p_run: run.id, p_message: latest.id, p_minutes: CLAIM_MINUTES });
   if (claimError) throw new ToolError(`Kunde inte reservera tråden: ${claimError.message}`);
   if (!claimed) return { action: "none", reason: "Tråden hanteras av en annan körning" };
@@ -577,6 +592,32 @@ async function repliedElsewhereSince(customer: string, convId: string, since: st
     .ilike("to_email", customer)
     .neq("conversation_id", convId)
     .gt("sent_at", since);
+  return (count ?? 0) > 0;
+}
+
+/** Has the customer already got the one reply about returning an old order, in any thread? */
+async function hasKlarnaReply(customer: string): Promise<boolean> {
+  const { data: sent } = await supabaseService
+    .from("email_messages")
+    .select("text_body")
+    .eq("direction", "outbound")
+    .eq("template_key", "support_reply")
+    .eq("status", "sent")
+    .ilike("to_email", customer)
+    .ilike("text_body", "%klarna%")
+    .limit(50);
+  if ((sent ?? []).some((m: any) => isKlarnaReply(m.text_body))) return true;
+  // Replies in other languages are found through the draft they were sent from.
+  const { data: convs } = await supabaseService.from("email_conversations").select("id").ilike("customer_email", customer).limit(100);
+  const ids = (convs ?? []).map((c: any) => c.id as string);
+  if (!ids.length) return false;
+  const { count } = await supabaseService
+    .from("ai_reply_drafts")
+    .select("id", { count: "exact", head: true })
+    .in("conversation_id", ids)
+    .in("status", ["auto_sent", "sent"])
+    .eq("category", "return")
+    .like("facts->>text", `%${OLD_ORDER_MARK}%`);
   return (count ?? 0) > 0;
 }
 
@@ -829,14 +870,14 @@ export async function confirmReply(runIdRaw: unknown, input: Record<string, unkn
     await releaseClaim(threadId, run.id);
     await bump(run.id, "replied");
     const ownerRules = ((draft.facts as any)?.owner_rules ?? []) as string[];
-    // Returns of old orders: the owner wants no notice unless something has to be decided.
-    const quiet = isOldOrderReturn(draft.category, (draft.facts as any)?.text) && !draft.owner_action && !ownerRules.some((r) => URGENT_RULES.has(r));
-    if (!quiet && (draft.owner_action || ownerRules.length)) {
+    // Returns of old orders: the owner contacts the customer from here on, so always flag them.
+    const oldReturn = isOldOrderReturn(draft.category, (draft.facts as any)?.text);
+    if (oldReturn || draft.owner_action || ownerRules.length) {
       await notify({
         kind: "owner_action",
         priority: ownerRules.some((r) => URGENT_RULES.has(r)) ? "urgent" : "high",
         title: `Claude har svarat ${conv.customer_name ?? conv.customer_email} – din åtgärd behövs`,
-        body: [draft.owner_action, draft.internal_summary, ownerRules.length ? `Gäller: ${ownerRules.map(reasonLabel).join(", ")}` : ""].filter(Boolean).join("\n"),
+        body: [oldReturn ? "Retur av gammal order. Kunden har fått mejlet om Klarna och Claude svarar inte mer. Kontakta kunden om returen." : "", draft.owner_action, draft.internal_summary, ownerRules.length ? `Gäller: ${ownerRules.map(reasonLabel).join(", ")}` : ""].filter(Boolean).join("\n"),
         link,
         dedupeKey: `owner_action:${draft.id}`,
       });

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { decideGmail, offTopicDelivery, isTestRecipient, MAX_REVISIONS, type GmailDecisionInput } from "@/lib/email/claude/policy";
 import { isScheduledHour, missedRuns } from "@/lib/email/claude/schedule";
 import { cancellationLine } from "@/lib/email/ai/facts";
-import { isOldOrder, isOldOrderReturn, offersPartialRefund, OLD_ORDER_LINE } from "@/lib/email/ai/old-orders";
+import { isKlarnaReply, isOldOrder, isOldOrderReturn, offersPartialRefund, OLD_ORDER_LINE } from "@/lib/email/ai/old-orders";
 import { handleRpcMessage, bearerMatches, TOOLS, SUPPORTED_PROTOCOL_VERSIONS } from "@/lib/email/claude/mcp";
 import { agentInstructions, SCHEDULED_TASK_PROMPT } from "@/lib/email/claude/instructions";
 import { parseAddress, sameReply, isAutomatedSender, matchSubmission, ToolError } from "@/lib/email/claude/agent";
@@ -306,4 +306,11 @@ test("old orders (not starting with 9): own return reply, never a partial refund
   assert.equal(offersPartialRefund("Vi kan erbjuda dig 30 % av orderns värde tillbaka."), true);
   assert.equal(offersPartialRefund("Ange att du har returnerat varan men inte fått återbetalning."), false);
   assert.equal(decideGmail(input({ category: "return", guardReasons: ["old_order_offer"] })).action, "revise");
+});
+
+test("the Klarna reply is recognised, so the customer never gets another answer", () => {
+  assert.equal(isKlarnaReply("1. Öppna Klarna-appen och välj ditt köp.\n2. Välj att rapportera ett problem."), true);
+  assert.equal(isKlarnaReply("Det enda du behöver göra nu är att rapportera ett problem via Klarna:"), true);
+  assert.equal(isKlarnaReply("Om du har öppnat ett ärende hos Klarna kan du avsluta det."), false);
+  assert.equal(isKlarnaReply(null), false);
 });

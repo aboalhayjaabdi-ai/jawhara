@@ -140,7 +140,8 @@ Principer:
 - Retur av gamla ordrar, nummer som inte börjar på 9 (migration 0083): ingen trappa utan ett eget svar,
   eftersom åtkomsten till betalningssystemet är förlorad. Svaret ber bara kunden rapportera ett problem
   via Klarna och nämner inte att varan ska skickas tillbaka (migration 0084). Texten ligger i kunskapsbasen, "Retur av gammal
-  order". Ägaren får ingen notis och skickar QR-koden själv (`lib/email/ai/old-orders.ts`).
+  order". Kunden får bara det mejlet. Ägaren flaggas när det har skickats och varje gång kunden skriver igen,
+  och Claude svarar inte mer (migration 0085, `lib/email/ai/old-orders.ts`, `hasKlarnaReply`).
 
 ## Kvar att göra (i den här ordningen)
 
