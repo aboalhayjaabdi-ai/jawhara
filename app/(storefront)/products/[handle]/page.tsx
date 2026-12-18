@@ -1,41 +1,101 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getProductByHandle, getAllProductHandles, isEligibleForWalletPromo, isEligibleForThreeForTwo, getProductCollectionHandles } from "@/lib/queries";
+import { getProductByHandle, isEligibleForGiftPromo, isEligibleForThreeForTwo } from "@/lib/queries";
+import { PRODUCT_INTROS } from "@/lib/product-intros";
+import { getColorName, getColorOptions } from "@/lib/product-colors";
+import { SITE_URL, clip, jsonLd, openGraphFor, stripHtml } from "@/lib/seo";
+import { isVariantAvailable } from "@/lib/inventory";
 import { getProductTemplateContent } from "@/lib/product-templates";
 import { ProductDetail } from "@/components/product/product-detail";
 import { RelatedProducts } from "@/components/product/related-products";
 import { ComplementaryProducts } from "@/components/product/complementary-products";
 import { BLACK_MONTH } from "@/lib/campaign";
-import { getDeliveryTimeNote } from "@/lib/delivery-time";
 
-export const revalidate = 60;
+export const revalidate = 900; // admin edits refresh these pages at once (revalidatePath); this only bounds staleness from other changes (e.g. stock after orders)
 
-// Required for revalidate to actually take effect on this dynamic segment -- see
-// getAllProductHandles's comment in lib/queries.ts for the full story (confirmed via the real
-// build output: this route was always compiled "ƒ Dynamic", never respecting revalidate, without
-// this). dynamicParams defaults to true, so a product added after this build still generates (and
-// then caches) correctly on its own first visit.
+// generateStaticParams is required for revalidate to take effect on this dynamic segment (without
+// it the route compiled as "ƒ Dynamic" and was rendered on every request). It returns no handles:
+// building every product on each deploy fired thousands of queries at the small Supabase database
+// within minutes and took it down twice on 2026-11-17. Each page is rendered on its first visit
+// instead (dynamicParams defaults to true) and then cached; admin edits still refresh it at once.
 export async function generateStaticParams() {
-  const handles = await getAllProductHandles();
-  return handles.map((handle) => ({ handle }));
+  return [];
 }
 
-function stripHtml(html: string | null): string | undefined {
-  if (!html) return undefined;
-  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160) || undefined;
+type SeoProduct = { handle: string; title: string; seo_title: string | null; seo_description: string | null; description_html: string | null };
+
+/**
+ * Many products are the same model in another colour and share one title ("H armband smal" x49),
+ * which gave dozens of pages the identical <title>. The colour the product is sold as
+ * (lib/product-colors.ts) tells them apart; it is only added when the title doesn't already say it.
+ */
+function seoTitle(p: SeoProduct): string {
+  if (p.seo_title) return p.seo_title;
+  const color = getColorName(p.handle);
+  return color && !p.title.toLowerCase().includes(color.toLowerCase()) ? `${p.title} – ${color}` : p.title;
+}
+
+/** Own SEO text if set, else the product's own intro paragraph (unique per product), else its description. */
+function seoDescription(p: SeoProduct): string {
+  if (p.seo_description) return clip(p.seo_description);
+  const intro = PRODUCT_INTROS[p.handle];
+  if (intro) return clip(intro);
+  const body = stripHtml(p.description_html);
+  return clip(body ? `${seoTitle(p)}. ${body}` : `${seoTitle(p)} från Jawhara.`);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
   const { handle } = await params;
   const product = await getProductByHandle(handle);
   if (!product) return {};
-  const title = product.seo_title || product.title;
-  const description = product.seo_description || stripHtml(product.description_html);
+  const title = seoTitle(product);
+  const description = seoDescription(product);
   return {
     title,
     description,
     alternates: { canonical: `/products/${handle}` },
-    openGraph: { title, description, images: product.images[0] ? [product.images[0]] : undefined },
+    openGraph: openGraphFor({ title, description, path: `/products/${handle}`, images: product.images.slice(0, 4) }),
+  };
+}
+
+/** schema.org Product for rich results: price, stock and (when there are any) review stars. */
+function productJsonLd(product: NonNullable<Awaited<ReturnType<typeof getProductByHandle>>>) {
+  const url = `${SITE_URL}/products/${product.handle}`;
+  const offers = product.variants.map((v) => ({
+    "@type": "Offer",
+    url,
+    price: Number(v.price).toFixed(2),
+    priceCurrency: "SEK",
+    itemCondition: "https://schema.org/NewCondition",
+    availability: isVariantAvailable(
+      { productStatus: product.status, inventoryTracked: v.inventory_tracked, inventoryPolicy: v.inventory_policy, inventoryQuantity: v.inventory_quantity },
+      1
+    )
+      ? "https://schema.org/InStock"
+      : "https://schema.org/OutOfStock",
+  }));
+  const ratings = product.reviews.map((r) => Number(r.rating)).filter((n) => n >= 1 && n <= 5);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: seoTitle(product),
+    url,
+    image: product.images.slice(0, 6),
+    description: PRODUCT_INTROS[product.handle] ?? (stripHtml(product.description_html) || undefined),
+    // No sku: the catalogue's SKU field holds the material ("18K GULDPLÄTERAT TITAN STÅL"), not an article number.
+    brand: { "@type": "Brand", name: "Jawhara" },
+    offers: offers.length === 1 ? offers[0] : offers,
+    ...(ratings.length > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1),
+            reviewCount: ratings.length,
+            bestRating: 5,
+            worstRating: 1,
+          },
+        }
+      : {}),
   };
 }
 
@@ -44,11 +104,11 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
   const product = await getProductByHandle(handle);
   if (!product) notFound();
 
-  const [content, walletPromoEligible, threeForTwoEligible, collectionHandles] = await Promise.all([
+  const [content, giftPromoEligible, threeForTwoEligible, colorOptions] = await Promise.all([
     getProductTemplateContent(product.template_suffix),
-    isEligibleForWalletPromo(product.shopify_id ?? null),
+    isEligibleForGiftPromo(product.id, product.shopify_id ?? null),
     isEligibleForThreeForTwo(product.id),
-    getProductCollectionHandles(product.id),
+    getColorOptions(product.handle),
   ]);
 
   // Black Month additions (lib/campaign.ts). The 3 för 2 box only appears on products that are
@@ -56,10 +116,10 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
   const isBag = (BLACK_MONTH.bagTemplateKeys as readonly string[]).includes(product.template_suffix ?? "");
   const promoBox = BLACK_MONTH.active && threeForTwoEligible ? { heading: BLACK_MONTH.threeForTwo.pdpHeading, body: BLACK_MONTH.threeForTwo.pdpBody } : null;
   const salePriceNote = BLACK_MONTH.active && isBag ? BLACK_MONTH.bagPriceNote : null;
-  // Bag delivery-time box (lib/delivery-time.ts): "H väskor" (incl. Noélle Mini) -> regular, other bags -> 3–4 weeks.
-  const deliveryTimeNote = getDeliveryTimeNote(collectionHandles);
 
   return (
+    <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productJsonLd(product)) }} />
     <ProductDetail
       productId={product.id}
       title={product.title}
@@ -70,16 +130,25 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
       variants={product.variants}
       sizeOptions={product.sizeOptions}
       reviews={product.reviews}
-      content={content}
+      content={
+        content && {
+          ...content,
+          // The product's own intro (lib/product-intros.ts) replaces the category template's.
+          introParagraph: PRODUCT_INTROS[product.handle] ?? content.introParagraph,
+          // The offer box's text only reaches the page when this product is in the live offer.
+          offerMessage: giftPromoEligible ? content.offerMessage : null,
+        }
+      }
       relatedProducts={<RelatedProducts productId={product.id} excludeHandle={product.handle} />}
       complementaryProducts={<ComplementaryProducts productId={product.id} />}
       variantImageIndex={product.variantImageIndex}
       variantGallery={product.variantGallery}
-      walletPromoEligible={walletPromoEligible}
+      giftPromoEligible={giftPromoEligible}
       threeForTwoEligible={threeForTwoEligible}
+      colorOptions={colorOptions}
       promoBox={promoBox}
       salePriceNote={salePriceNote}
-      deliveryTimeNote={deliveryTimeNote}
     />
+    </>
   );
 }

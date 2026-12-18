@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { updateCollectionSeo } from "@/app/admin/(authenticated)/collections/[id]/actions/core";
+import { Card } from "./ui";
+import { toast } from "./confirm-dialog";
 
 export function CollectionSeoForm({ collectionId, initial }: { collectionId: string; initial: { seoTitle: string | null; seoDescription: string | null } }) {
   const [seoTitle, setSeoTitle] = useState(initial.seoTitle ?? "");
   const [seoDescription, setSeoDescription] = useState(initial.seoDescription ?? "");
-  const [status, setStatus] = useState<"idle" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -14,38 +15,35 @@ export function CollectionSeoForm({ collectionId, initial }: { collectionId: str
     setError(null);
     startTransition(async () => {
       const result = await updateCollectionSeo(collectionId, { seoTitle: seoTitle || null, seoDescription: seoDescription || null });
-      if (result.ok) {
-        setStatus("saved");
-        setTimeout(() => setStatus("idle"), 2000);
-      } else setError(result.error);
+      if (result.ok) toast("SEO-inställningarna sparades");
+      else setError(result.error);
     });
   }
 
+  const dirty = seoTitle !== (initial.seoTitle ?? "") || seoDescription !== (initial.seoDescription ?? "");
+
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Sökmotoroptimering</div>
-        {status === "saved" && <span className="text-xs text-emerald-600">Sparat</span>}
+    <Card title="Sökmotorlistning" bodyClassName="space-y-3">
+      <label className="block">
+        <span className="flex items-baseline justify-between">
+          <span className="adm-label">Sidtitel</span>
+          <span className={`text-xs tabular-nums ${seoTitle.length > 70 ? "text-[#c70a24]" : "text-gray-500"}`}>{seoTitle.length}/70</span>
+        </span>
+        <input value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} className="adm-input w-full" />
+      </label>
+      <label className="block">
+        <span className="flex items-baseline justify-between">
+          <span className="adm-label">Metabeskrivning</span>
+          <span className={`text-xs tabular-nums ${seoDescription.length > 160 ? "text-[#c70a24]" : "text-gray-500"}`}>{seoDescription.length}/160</span>
+        </span>
+        <textarea value={seoDescription} onChange={(e) => setSeoDescription(e.target.value)} rows={3} className="adm-textarea w-full resize-y" />
+      </label>
+      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
+      <div className="flex justify-end">
+        <button type="button" onClick={save} disabled={isPending || !dirty} className="adm-btn-primary">
+          {isPending ? "Sparar…" : "Spara"}
+        </button>
       </div>
-      <div className="space-y-3">
-        <div>
-          <label className="text-xs text-gray-500">SEO-titel</label>
-          <input value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="text-xs text-gray-500">SEO-beskrivning</label>
-          <textarea
-            value={seoDescription}
-            onChange={(e) => setSeoDescription(e.target.value)}
-            rows={3}
-            className="mt-1 w-full resize-none rounded-md border border-gray-200 px-3 py-2 text-sm"
-          />
-        </div>
-      </div>
-      {error && <div className="mt-2 text-sm text-rose-600">{error}</div>}
-      <button type="button" onClick={save} disabled={isPending} className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50">
-        {isPending ? "Sparar…" : "Spara"}
-      </button>
-    </div>
+    </Card>
   );
 }

@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { getAdminSessionForLayout } from "@/lib/admin/auth";
-import { AdminSidebar } from "@/components/admin/admin-sidebar";
-import { AdminMobileNav } from "@/components/admin/admin-mobile-nav";
-import { AdminTopbar } from "@/components/admin/admin-topbar";
+import { createAuthServerClient } from "@/lib/supabase/server-auth";
+import { applyToFulfillFilter } from "@/lib/admin/orders-filters";
+import { AdminShell } from "@/components/admin/admin-shell";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // middleware.ts already checks admin_users membership before reaching here too -- this is the
@@ -25,14 +25,32 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     locale = (adminRow.locale as "sv" | "zh") ?? "sv";
   }
 
+  // The "Ordrar" badge in the navigation (Shopify's unfulfilled-orders count). A single head-only
+  // count query; a failure just hides the badge rather than breaking the whole admin.
+  let ordersToFulfill = 0;
+  try {
+    const supabase = await createAuthServerClient();
+    const { count } = await applyToFulfillFilter(supabase.from("orders").select("id", { count: "exact", head: true }));
+    ordersToFulfill = count ?? 0;
+  } catch (err) {
+    console.error("orders-to-fulfill badge count failed", err);
+  }
+
+  // "E-post" badge: unread customer conversations (not shown to fulfillment staff).
+  let emailUnread = 0;
+  if (role !== "fulfillment_staff") {
+    try {
+      const supabase = await createAuthServerClient();
+      const { count } = await supabase.from("email_conversations").select("id", { count: "exact", head: true }).eq("is_read", false).is("archived_at", null);
+      emailUnread = count ?? 0;
+    } catch (err) {
+      console.error("email unread badge count failed", err);
+    }
+  }
+
   return (
-    <div className="flex min-h-screen bg-gray-50">
-      <AdminSidebar role={role} locale={locale} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <AdminTopbar email={user?.email ?? null} role={role} />
-        <main className="flex-1 px-5 py-6 pb-24 lg:px-8 lg:py-8 lg:pb-8">{children}</main>
-      </div>
-      <AdminMobileNav email={user?.email ?? null} role={role} locale={locale} />
-    </div>
+    <AdminShell email={user?.email ?? null} role={role} locale={locale} counts={{ ordersToFulfill, emailUnread }}>
+      {children}
+    </AdminShell>
   );
 }

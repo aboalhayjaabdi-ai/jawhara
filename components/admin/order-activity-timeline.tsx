@@ -1,7 +1,7 @@
 import { supabaseService } from "@/lib/supabase/service-client";
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" });
 }
 
 const ACTION_LABELS: Record<string, string> = {
@@ -17,6 +17,9 @@ const ACTION_LABELS: Record<string, string> = {
   "orders.bulk_fulfill": "Massleverans",
   "orders.create_manual": "Manuell order skapad",
   "orders.mark_paid_manual": "Markerad som betald manuellt",
+  "email.delay_notice_sent": "Förseningsmejl skickat till kunden",
+  "email.delivery_check_sent": "Leveranskoll-mejl skickat till kunden",
+  "email.tracking_reminder_sent": "Påminnelse om spårningsnummer skickad",
 };
 
 /**
@@ -34,16 +37,17 @@ export async function OrderActivityTimeline({ orderId }: { orderId: string }) {
   if (!entries || entries.length === 0) return null;
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Aktivitet</div>
-      <ol className="space-y-3">
+    <section className="adm-card adm-card-pad">
+      <h2 className="adm-card-title mb-3">Tidslinje</h2>
+      <ol className="relative ml-1.5 border-l border-gray-200">
         {entries.map((entry) => (
-          <li key={entry.id} className="border-l-2 border-gray-200 pl-3 text-sm">
-            <div className="font-medium text-gray-900">{ACTION_LABELS[entry.action] ?? entry.action}</div>
-            <div className="text-xs text-gray-400">{formatDate(entry.created_at)}</div>
+          <li key={entry.id} className="relative pb-3 pl-4 last:pb-0">
+            <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-gray-400" aria-hidden />
+            <div className="text-[13px] font-medium text-gray-900">{ACTION_LABELS[entry.action] ?? entry.action}</div>
+            <div className="text-xs text-gray-500">{formatDate(entry.created_at)}</div>
           </li>
         ))}
       </ol>
-    </div>
+    </section>
   );
 }

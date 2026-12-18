@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { checkVerifiedPurchase } from "@/lib/admin/review-verified-purchase";
 
@@ -17,7 +17,7 @@ export type CreateReviewInput = {
 export type CreateReviewResult = { ok: true; reviewId: string } | { ok: false; error: string };
 
 export async function createReview(input: CreateReviewInput): Promise<CreateReviewResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   if (!input.productId) return { ok: false, error: "Välj en produkt." };
   if (input.rating < 1 || input.rating > 5) return { ok: false, error: "Betyg måste vara mellan 1 och 5." };

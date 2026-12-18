@@ -91,15 +91,15 @@ export function ManualOrderForm() {
 
   if (checkoutUrl) {
     return (
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
+      <div className="adm-card adm-card-pad">
         <div className="text-sm font-medium text-gray-900">Fakturan är skapad i Shopify.</div>
         <p className="mt-2 text-sm text-gray-500">Skicka denna betalningslänk till kunden. Ordern dyker upp i orderlistan när kunden har betalat.</p>
         <div className="mt-3 flex items-center gap-2">
-          <input readOnly value={checkoutUrl} className="flex-1 rounded-md border border-gray-200 px-3 py-2 text-sm text-gray-700" />
+          <input readOnly value={checkoutUrl} className="adm-input flex-1 text-gray-700" />
           <button
             type="button"
             onClick={() => navigator.clipboard.writeText(checkoutUrl)}
-            className="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-800"
+            className="adm-btn-primary"
           >
             Kopiera
           </button>
@@ -110,30 +110,30 @@ export function ManualOrderForm() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Kund</div>
+      <div className="adm-card adm-card-pad">
+        <div className="mb-3 adm-card-title">Kund</div>
         <input
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="E-post"
           type="email"
-          className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+          className="adm-input w-full"
         />
       </div>
 
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Artiklar</div>
+      <div className="adm-card adm-card-pad">
+        <div className="mb-3 adm-card-title">Artiklar</div>
 
         <div className="relative">
           <input
             value={query}
             onChange={(e) => search(e.target.value)}
             placeholder="Sök produkt…"
-            className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+            className="adm-input w-full"
           />
           {searching && <div className="mt-1 text-xs text-gray-400">Söker…</div>}
           {results.length > 0 && (
-            <div className="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white shadow-lg">
+            <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-[var(--adm-shadow-pop)]">
               {results.map((product) => (
                 <div key={product.id} className="border-b border-gray-100 last:border-0">
                   <div className="px-3 py-1.5 text-xs font-medium text-gray-900">{product.title}</div>
@@ -165,7 +165,7 @@ export function ManualOrderForm() {
                 min={1}
                 value={line.quantity}
                 onChange={(e) => updateLine(i, { quantity: Math.max(1, Number(e.target.value)) })}
-                className="w-16 rounded-md border border-gray-200 px-2 py-1 text-right text-sm"
+                className="adm-input adm-input-sm w-16 text-right"
               />
               <input
                 type="number"
@@ -173,9 +173,9 @@ export function ManualOrderForm() {
                 step="0.01"
                 value={line.unitPrice}
                 onChange={(e) => updateLine(i, { unitPrice: Math.max(0, Number(e.target.value)) })}
-                className="w-20 rounded-md border border-gray-200 px-2 py-1 text-right text-sm"
+                className="adm-input adm-input-sm w-20 text-right"
               />
-              <button type="button" onClick={() => removeLine(i)} className="text-xs text-rose-600 hover:text-rose-700">
+              <button type="button" onClick={() => removeLine(i)} className="text-xs text-[#c70a24] hover:text-[#8e0b21]">
                 Ta bort
               </button>
             </div>
@@ -191,18 +191,28 @@ export function ManualOrderForm() {
         )}
       </div>
 
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
-        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Betalning</div>
-        <div className="flex gap-4 text-sm">
-          <label className="flex items-center gap-2">
-            <input type="radio" checked={paymentMode === "shopify_invoice"} onChange={() => setPaymentMode("shopify_invoice")} />
-            Skicka betalningslänk (Shopify)
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="radio" checked={paymentMode === "mark_paid"} onChange={() => setPaymentMode("mark_paid")} />
-            Redan betald (markera manuellt)
-          </label>
-        </div>
+      <div className="adm-card adm-card-pad">
+        <div className="mb-3 adm-card-title">Betalning</div>
+        <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <legend className="sr-only">Betalningssätt</legend>
+          {(
+            [
+              ["shopify_invoice", "Betalningslänk (Shopify)", "Skapar ett utkast i Shopify och ger en länk som kunden betalar via. Ordern skapas när kunden betalat."],
+              ["mark_paid", "Redan betald", "För betalningar utanför systemet (t.ex. kontant eller banköverföring). Lagret dras direkt."],
+            ] as const
+          ).map(([mode, title, help]) => (
+            <label
+              key={mode}
+              className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 ${paymentMode === mode ? "border-gray-900 bg-gray-50" : "border-gray-200 hover:border-gray-300"}`}
+            >
+              <input type="radio" name="payment-mode" checked={paymentMode === mode} onChange={() => setPaymentMode(mode)} className="mt-0.5 h-4 w-4" />
+              <span>
+                <span className="block text-[13px] font-medium text-gray-900">{title}</span>
+                <span className="block text-xs text-gray-500">{help}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
 
         <div className="mt-4">
           <textarea
@@ -210,17 +220,18 @@ export function ManualOrderForm() {
             onChange={(e) => setNote(e.target.value)}
             rows={2}
             placeholder="Anteckning (valfritt)"
-            className="w-full resize-none rounded-md border border-gray-200 px-3 py-2 text-sm"
+            aria-label="Anteckning"
+            className="adm-textarea w-full resize-y"
           />
         </div>
 
-        {error && <div className="mt-3 text-sm text-rose-600">{error}</div>}
+        {error && <div role="alert" className="adm-banner adm-banner-critical mt-3">{error}</div>}
 
         <button
           type="button"
           onClick={submit}
           disabled={isPending}
-          className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+          className="adm-btn-primary mt-4"
         >
           {isPending ? "Skapar…" : "Skapa order"}
         </button>

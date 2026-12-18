@@ -4,6 +4,9 @@ import { getWebAnalyticsMetrics, type WebAnalyticsRange } from "@/lib/admin/web-
 import { DateRangePicker } from "@/components/admin/date-range-picker";
 import { VisitsTrendChart } from "@/components/admin/visits-trend-chart";
 import { ConversionFunnel } from "@/components/admin/conversion-funnel";
+import { PageHeader } from "@/components/admin/ui";
+
+export const metadata = { title: "Webbplatsstatistik" };
 
 const RANGE_OPTIONS: { value: WebAnalyticsRange; label: string }[] = [
   { value: "today", label: "Idag" },
@@ -48,8 +51,12 @@ export default async function WebAnalyticsPage({
   const headlineTiles = [
     { label: "Besök", value: formatCount(metrics.visits), sub: `${formatCount(metrics.uniqueVisitors)} unika besökare` },
     { label: "Produktvisningar", value: formatCount(metrics.productViews), sub: null },
-    { label: "Genomförda köp", value: formatCount(metrics.purchases), sub: null },
-    { label: "Konverteringsgrad", value: `${metrics.conversionRate.toFixed(1)}%`, sub: null },
+    { label: "Genomförda köp", value: formatCount(metrics.purchases), sub: "Betalda ordrar från webbutiken" },
+    {
+      label: "Konverteringsgrad",
+      value: `${metrics.conversionRate.toLocaleString("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`,
+      sub: "Köp per besök",
+    },
   ];
 
   const secondaryTiles = [
@@ -68,61 +75,62 @@ export default async function WebAnalyticsPage({
 
   const totalTrafficSessions = metrics.trafficSources.reduce((sum, s) => sum + s.sessions, 0);
 
+  const Tile = ({ t }: { t: { label: string; value: string; sub: string | null } }) => (
+    <div className="bg-white px-4 py-3 md:px-5 md:py-4">
+      <div className="text-[13px] font-medium text-gray-600">{t.label}</div>
+      <div className="mt-1 text-lg font-semibold tabular-nums text-gray-900 md:text-xl">{t.value}</div>
+      {t.sub && <div className="mt-0.5 text-xs text-gray-500">{t.sub}</div>}
+    </div>
+  );
+
   return (
-    <div className="max-w-6xl">
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Webbplatsstatistik</h1>
-        <DateRangePicker current={range} from={from} to={to} basePath="/admin/analytics" options={RANGE_OPTIONS} />
-      </div>
+    <div className="adm-page-wide">
+      <PageHeader title="Webbplatsstatistik" actions={<DateRangePicker current={range} from={from} to={to} basePath="/admin/analytics" options={RANGE_OPTIONS} />} />
 
-      <div className="-mx-5 mb-4 flex gap-4 overflow-x-auto px-5 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+      <section aria-label="Nyckeltal" className="adm-card mb-4 grid grid-cols-2 gap-px overflow-hidden bg-gray-100 lg:grid-cols-4">
         {headlineTiles.map((t) => (
-          <div key={t.label} className="min-w-[160px] flex-shrink-0 rounded-lg border border-gray-200 bg-white p-5 lg:min-w-0">
-            <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{t.label}</div>
-            <div className="mt-2 text-2xl font-semibold text-gray-900">{t.value}</div>
-            {t.sub && <div className="mt-1 text-xs text-gray-400">{t.sub}</div>}
-          </div>
+          <Tile key={t.label} t={t} />
         ))}
-      </div>
+      </section>
 
-      <div className="-mx-5 mb-8 flex gap-4 overflow-x-auto px-5 pb-1 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+      <section aria-label="Köpbeteende" className="adm-card mb-4 grid grid-cols-1 gap-px overflow-hidden bg-gray-100 min-[420px]:grid-cols-3">
         {secondaryTiles.map((t) => (
-          <div key={t.label} className="min-w-[160px] flex-shrink-0 rounded-lg border border-gray-200 bg-white p-5 lg:min-w-0">
-            <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{t.label}</div>
-            <div className="mt-2 text-2xl font-semibold text-gray-900">{t.value}</div>
-            {t.sub && <div className="mt-1 text-xs text-gray-400">{t.sub}</div>}
-          </div>
+          <Tile key={t.label} t={t} />
         ))}
-      </div>
+      </section>
 
-      <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Konverteringstratt</h2>
+      <div className="mb-4 adm-card adm-card-pad">
+        <h2 className="mb-4 adm-card-title">Konverteringstratt</h2>
         <ConversionFunnel stages={funnelStages} />
+        <p className="adm-help mt-4">
+          Besök, visningar, varukorg och kassa räknas bara för besökare som har godkänt cookies. Köp räknas från alla betalda ordrar i webbutiken, så andelen köp kan bli något
+          högre än den verkliga.
+        </p>
       </div>
 
-      <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6">
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Besök över tid</h2>
+      <div className="mb-4 adm-card adm-card-pad">
+        <h2 className="mb-4 adm-card-title">Besök över tid</h2>
         <VisitsTrendChart data={metrics.dailyVisits.map((d) => ({ date: d.date, visits: d.visits }))} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 bg-white p-6">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Trafikkällor</h2>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="adm-card adm-card-pad">
+          <h2 className="mb-4 adm-card-title">Trafikkällor</h2>
           {metrics.trafficSources.length === 0 ? (
-            <p className="text-sm text-gray-400">Inga besök under perioden.</p>
+            <p className="text-[13px] text-gray-500">Inga besök under perioden.</p>
           ) : (
             <div className="flex flex-col gap-3">
               {metrics.trafficSources.map((s) => (
                 <div key={s.source}>
-                  <div className="mb-1 flex items-center justify-between text-sm">
+                  <div className="mb-1 flex items-center justify-between text-[13px]">
                     <span className="font-medium text-gray-900">{TRAFFIC_SOURCE_LABELS[s.source] ?? s.source}</span>
                     <span className="text-gray-500">
-                      {formatCount(s.sessions)} <span className="text-xs text-gray-400">({formatPct(s.sessions, totalTrafficSessions)})</span>
+                      {formatCount(s.sessions)} <span className="text-xs text-gray-500">({formatPct(s.sessions, totalTrafficSessions)})</span>
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-gray-100">
+                  <div className="h-1.5 w-full rounded-full bg-gray-100">
                     <div
-                      className="h-2 rounded-full bg-gray-900"
+                      className="h-1.5 rounded-full bg-gray-700"
                       style={{ width: `${totalTrafficSessions > 0 ? (s.sessions / totalTrafficSessions) * 100 : 0}%` }}
                     />
                   </div>
@@ -132,10 +140,10 @@ export default async function WebAnalyticsPage({
           )}
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-6">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Mest visade produkter</h2>
+        <div className="adm-card adm-card-pad">
+          <h2 className="mb-4 adm-card-title">Mest visade produkter</h2>
           {metrics.topProducts.length === 0 ? (
-            <p className="text-sm text-gray-400">Inga produktvisningar under perioden.</p>
+            <p className="text-[13px] text-gray-500">Inga produktvisningar under perioden.</p>
           ) : (
             <div className="divide-y divide-gray-100">
               {metrics.topProducts.map((p) => (
@@ -144,10 +152,10 @@ export default async function WebAnalyticsPage({
                   href={`/products/${p.productHandle}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center justify-between py-2.5 text-sm hover:text-gray-900"
+                  className="flex items-center justify-between gap-3 py-2 text-[13px] hover:bg-gray-50"
                 >
-                  <span className="font-medium text-gray-900">{p.productTitle ?? p.productHandle}</span>
-                  <span className="text-gray-500">{formatCount(p.views)} visningar</span>
+                  <span className="min-w-0 truncate font-medium text-gray-900">{p.productTitle ?? p.productHandle}</span>
+                  <span className="flex-shrink-0 tabular-nums text-gray-500">{formatCount(p.views)} visningar</span>
                 </a>
               ))}
             </div>

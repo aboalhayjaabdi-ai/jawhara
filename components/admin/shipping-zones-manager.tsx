@@ -11,252 +11,275 @@ import {
   deleteShippingRate,
 } from "@/app/admin/(authenticated)/settings/shipping/actions";
 import type { ShippingZone } from "@/lib/admin/shipping-zones";
+import { confirmAction, toast } from "@/components/admin/confirm-dialog";
+import { Dialog } from "@/components/admin/dialog";
+import { IconEdit, IconGlobe, IconPlus, IconTrash } from "@/components/admin/icons";
+
+type Rate = ShippingZone["rates"][number];
+type ZoneDraft = { id: string | null; name: string; countries: string };
+type RateDraft = { id: string | null; zoneId: string; zoneName: string; name: string; price: string; minOrderValue: string };
 
 function formatSek(amount: number) {
   return `${amount.toLocaleString("sv-SE")} kr`;
 }
 
-function RateRow({ rate }: { rate: ShippingZone["rates"][number] }) {
+function parseCountries(text: string) {
+  return text
+    .split(/[,\s]+/)
+    .map((c) => c.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+/**
+ * Zones and their rates. Deliberately holds no local copy of `zones` – every change calls
+ * router.refresh() after a successful Server Action, so the Server Component parent passes a fresh
+ * `zones` prop (the lesson from components/admin/redirects-list.tsx). Add/edit happen in dialogs;
+ * deletes ask first and report failures.
+ */
+export function ShippingZonesManager({ zones }: { zones: ShippingZone[] }) {
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(rate.name);
-  const [price, setPrice] = useState(rate.price);
-  const [minOrderValue, setMinOrderValue] = useState<string>(rate.minOrderValue != null ? String(rate.minOrderValue) : "");
+  const [zoneDraft, setZoneDraft] = useState<ZoneDraft | null>(null);
+  const [rateDraft, setRateDraft] = useState<RateDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function save() {
-    setError(null);
+  function run(action: () => Promise<{ ok: boolean; error?: string }>, success: string, after?: () => void) {
     startTransition(async () => {
-      const result = await updateShippingRate(rate.id, name, price, minOrderValue.trim() === "" ? null : Number(minOrderValue));
+      const result = await action();
       if (result.ok) {
-        setEditing(false);
+        toast(success);
+        after?.();
         router.refresh();
       } else {
-        setError(result.error);
+        setError(result.error ?? "Något gick fel");
       }
     });
   }
 
-  function remove() {
-    if (!confirm(`Ta bort fraktalternativet "${rate.name}"?`)) return;
-    startTransition(async () => {
-      await deleteShippingRate(rate.id);
-      router.refresh();
-    });
-  }
-
-  if (editing) {
-    return (
-      <div className="flex flex-wrap items-end gap-2 rounded-md border border-gray-200 bg-gray-50 p-2">
-        <input value={name} onChange={(e) => setName(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" placeholder="Namn" />
-        <input type="number" min={0} step="1" value={price} onChange={(e) => setPrice(Number(e.target.value))} className="w-20 rounded-md border border-gray-200 px-2 py-1 text-sm" />
-        <input
-          type="number"
-          min={0}
-          step="1"
-          value={minOrderValue}
-          onChange={(e) => setMinOrderValue(e.target.value)}
-          placeholder="Min. ordervärde"
-          className="w-28 rounded-md border border-gray-200 px-2 py-1 text-sm"
-        />
-        {error && <span className="text-xs text-rose-600">{error}</span>}
-        <button type="button" onClick={save} disabled={isPending} className="rounded-md bg-gray-900 px-2 py-1 text-xs text-white disabled:opacity-50">
-          Spara
-        </button>
-        <button type="button" onClick={() => setEditing(false)} className="text-xs text-gray-500">
-          Avbryt
-        </button>
-      </div>
+  function saveZone() {
+    if (!zoneDraft) return;
+    setError(null);
+    const countries = parseCountries(zoneDraft.countries);
+    run(
+      () => (zoneDraft.id ? updateShippingZone(zoneDraft.id, zoneDraft.name, countries) : createShippingZone(zoneDraft.name, countries)),
+      zoneDraft.id ? "Zonen sparades" : "Zonen skapades",
+      () => setZoneDraft(null)
     );
   }
 
-  return (
-    <div className="flex items-center justify-between rounded-md border border-gray-100 px-3 py-2 text-sm">
-      <div>
-        <span className="font-medium text-gray-900">{rate.name}</span>{" "}
-        <span className="text-gray-500">— {rate.price === 0 ? "Fri frakt" : formatSek(rate.price)}</span>
-        {rate.minOrderValue != null && <span className="ml-1 text-xs text-gray-400">(vid order ≥ {formatSek(rate.minOrderValue)})</span>}
-      </div>
-      <div className="flex gap-3 text-xs">
-        <button type="button" onClick={() => setEditing(true)} className="text-gray-500 hover:text-gray-900">
-          Redigera
-        </button>
-        <button type="button" onClick={remove} disabled={isPending} className="text-rose-600 hover:text-rose-700">
-          Ta bort
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function AddRateForm({ zoneId }: { zoneId: string }) {
-  const router = useRouter();
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState(0);
-  const [minOrderValue, setMinOrderValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  function add() {
+  function saveRate() {
+    if (!rateDraft) return;
     setError(null);
+    const price = Number(rateDraft.price.replace(",", "."));
+    const min = rateDraft.minOrderValue.trim() === "" ? null : Number(rateDraft.minOrderValue.replace(",", "."));
+    if (!Number.isFinite(price) || (min !== null && !Number.isFinite(min))) {
+      setError("Ange belopp som siffror.");
+      return;
+    }
+    run(
+      () => (rateDraft.id ? updateShippingRate(rateDraft.id, rateDraft.name, price, min) : createShippingRate(rateDraft.zoneId, rateDraft.name, price, min)),
+      rateDraft.id ? "Fraktalternativet sparades" : "Fraktalternativet lades till",
+      () => setRateDraft(null)
+    );
+  }
+
+  async function removeZone(zone: ShippingZone) {
+    const ok = await confirmAction({
+      title: `Ta bort zonen ”${zone.name}”?`,
+      message: `Zonen och dess ${zone.rates.length} fraktalternativ tas bort.`,
+      confirmLabel: "Ta bort",
+      destructive: true,
+    });
+    if (!ok) return;
     startTransition(async () => {
-      const result = await createShippingRate(zoneId, name, price, minOrderValue.trim() === "" ? null : Number(minOrderValue));
+      const result = await deleteShippingZone(zone.id);
       if (result.ok) {
-        setName("");
-        setPrice(0);
-        setMinOrderValue("");
+        toast("Zonen togs bort");
         router.refresh();
-      } else {
-        setError(result.error);
-      }
+      } else toast(result.error, { error: true });
     });
   }
 
-  return (
-    <div className="flex flex-wrap items-end gap-2 pt-1">
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Namn, t.ex. Standardfrakt" className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-      <input type="number" min={0} step="1" value={price} onChange={(e) => setPrice(Number(e.target.value))} className="w-20 rounded-md border border-gray-200 px-2 py-1 text-sm" />
-      <input
-        type="number"
-        min={0}
-        step="1"
-        value={minOrderValue}
-        onChange={(e) => setMinOrderValue(e.target.value)}
-        placeholder="Min. ordervärde (valfritt)"
-        className="w-36 rounded-md border border-gray-200 px-2 py-1 text-sm"
-      />
-      {error && <span className="text-xs text-rose-600">{error}</span>}
-      <button type="button" onClick={add} disabled={isPending || !name.trim()} className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-50">
-        + Lägg till fraktalternativ
-      </button>
-    </div>
-  );
-}
+  async function removeRate(rate: Rate) {
+    const ok = await confirmAction({ title: `Ta bort ”${rate.name}”?`, confirmLabel: "Ta bort", destructive: true });
+    if (!ok) return;
+    startTransition(async () => {
+      const result = await deleteShippingRate(rate.id);
+      if (result.ok) {
+        toast("Fraktalternativet togs bort");
+        router.refresh();
+      } else toast(result.error, { error: true });
+    });
+  }
 
-function ZoneCard({ zone }: { zone: ShippingZone }) {
-  const router = useRouter();
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(zone.name);
-  const [countriesText, setCountriesText] = useState(zone.countries.join(", "));
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  function save() {
+  const openZone = (zone?: ShippingZone) => {
     setError(null);
-    const countries = countriesText.split(",").map((c) => c.trim()).filter(Boolean);
-    startTransition(async () => {
-      const result = await updateShippingZone(zone.id, name, countries);
-      if (result.ok) {
-        setEditing(false);
-        router.refresh();
-      } else {
-        setError(result.error);
-      }
-    });
-  }
-
-  function remove() {
-    if (!confirm(`Ta bort zonen "${zone.name}" och alla dess fraktalternativ?`)) return;
-    startTransition(async () => {
-      await deleteShippingZone(zone.id);
-      router.refresh();
-    });
-  }
+    setZoneDraft(zone ? { id: zone.id, name: zone.name, countries: zone.countries.join(", ") } : { id: null, name: "", countries: "" });
+  };
+  const openRate = (zone: ShippingZone, rate?: Rate) => {
+    setError(null);
+    setRateDraft(
+      rate
+        ? { id: rate.id, zoneId: zone.id, zoneName: zone.name, name: rate.name, price: String(rate.price), minOrderValue: rate.minOrderValue != null ? String(rate.minOrderValue) : "" }
+        : { id: null, zoneId: zone.id, zoneName: zone.name, name: "", price: "0", minOrderValue: "" }
+    );
+  };
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
-      <div className="mb-3 flex items-center justify-between">
-        {editing ? (
-          <div className="flex flex-wrap items-end gap-2">
-            <input value={name} onChange={(e) => setName(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-            <input value={countriesText} onChange={(e) => setCountriesText(e.target.value)} placeholder="SE, DK, NO" className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-            {error && <span className="text-xs text-rose-600">{error}</span>}
-            <button type="button" onClick={save} disabled={isPending} className="rounded-md bg-gray-900 px-2 py-1 text-xs text-white disabled:opacity-50">
-              Spara
+    <div className="flex flex-col gap-4">
+      {zones.map((zone) => (
+        <section key={zone.id} className="adm-card overflow-hidden">
+          <div className="adm-card-header">
+            <div className="flex min-w-0 items-center gap-2">
+              <IconGlobe className="h-4 w-4 flex-shrink-0 text-gray-500" />
+              <div className="min-w-0">
+                <h2 className="adm-card-title truncate">{zone.name}</h2>
+                <div className="truncate text-xs text-gray-500">{zone.countries.join(", ") || "Inga länder"}</div>
+              </div>
+            </div>
+            <div className="flex flex-shrink-0 items-center">
+              <button type="button" onClick={() => openZone(zone)} aria-label={`Redigera zonen ${zone.name}`} title="Redigera zon" className="adm-btn-plain adm-btn-icon">
+                <IconEdit className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => removeZone(zone)} disabled={isPending} aria-label={`Ta bort zonen ${zone.name}`} title="Ta bort zon" className="adm-btn-plain adm-btn-icon hover:text-[#8e0b21]">
+                <IconTrash className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+          {zone.rates.length === 0 ? (
+            <p className="px-4 py-4 text-[13px] text-gray-500">Inga fraktalternativ i zonen ännu.</p>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {zone.rates.map((rate) => (
+                <li key={rate.id} className="flex items-center gap-2 px-4 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-medium text-gray-900">{rate.name}</div>
+                    {rate.minOrderValue != null && <div className="text-xs text-gray-500">Vid order från {formatSek(rate.minOrderValue)}</div>}
+                  </div>
+                  <span className="flex-shrink-0 text-[13px] tabular-nums text-gray-900">{rate.price === 0 ? "Fri frakt" : formatSek(rate.price)}</span>
+                  <button type="button" onClick={() => openRate(zone, rate)} aria-label={`Redigera ${rate.name}`} title="Redigera" className="adm-btn-plain adm-btn-icon flex-shrink-0">
+                    <IconEdit className="h-4 w-4" />
+                  </button>
+                  <button type="button" onClick={() => removeRate(rate)} disabled={isPending} aria-label={`Ta bort ${rate.name}`} title="Ta bort" className="adm-btn-plain adm-btn-icon flex-shrink-0 hover:text-[#8e0b21]">
+                    <IconTrash className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="border-t border-gray-100 px-3 py-2">
+            <button type="button" onClick={() => openRate(zone)} className="adm-btn-plain adm-btn-sm">
+              <IconPlus className="h-4 w-4" /> Lägg till fraktalternativ
             </button>
-            <button type="button" onClick={() => setEditing(false)} className="text-xs text-gray-500">
+          </div>
+        </section>
+      ))}
+
+      {zones.length === 0 && <p className="adm-card px-4 py-10 text-center text-[13px] text-gray-500">Inga fraktzoner ännu.</p>}
+
+      <div>
+        <button type="button" onClick={() => openZone()} className="adm-btn">
+          <IconPlus className="h-4 w-4" /> Lägg till zon
+        </button>
+      </div>
+
+      <Dialog
+        open={zoneDraft !== null}
+        onClose={() => !isPending && setZoneDraft(null)}
+        title={zoneDraft?.id ? "Redigera zon" : "Ny zon"}
+        size="sm"
+        footer={
+          <>
+            <button type="button" onClick={() => setZoneDraft(null)} disabled={isPending} className="adm-btn">
               Avbryt
             </button>
-          </div>
-        ) : (
-          <div>
-            <div className="font-medium text-gray-900">{zone.name}</div>
-            <div className="text-xs text-gray-400">{zone.countries.join(", ")}</div>
-          </div>
-        )}
-        {!editing && (
-          <div className="flex gap-3 text-xs">
-            <button type="button" onClick={() => setEditing(true)} className="text-gray-500 hover:text-gray-900">
-              Redigera zon
+            <button type="button" onClick={saveZone} disabled={isPending} className="adm-btn-primary">
+              {isPending ? "Sparar…" : "Spara"}
             </button>
-            <button type="button" onClick={remove} disabled={isPending} className="text-rose-600 hover:text-rose-700">
-              Ta bort zon
-            </button>
-          </div>
+          </>
+        }
+      >
+        {zoneDraft && (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveZone();
+            }}
+          >
+            <label className="block">
+              <span className="adm-label">Namn</span>
+              <input value={zoneDraft.name} onChange={(e) => setZoneDraft({ ...zoneDraft, name: e.target.value })} placeholder="t.ex. Norden" className="adm-input w-full" />
+            </label>
+            <label className="block">
+              <span className="adm-label">Länder</span>
+              <input
+                value={zoneDraft.countries}
+                onChange={(e) => setZoneDraft({ ...zoneDraft, countries: e.target.value })}
+                placeholder="SE, DK, NO, FI"
+                autoCapitalize="characters"
+                className="adm-input w-full"
+              />
+              <span className="adm-help">Landskoder med två bokstäver, separerade med kommatecken.</span>
+            </label>
+            {error && <div className="adm-banner adm-banner-critical">{error}</div>}
+            <button type="submit" hidden />
+          </form>
         )}
-      </div>
+      </Dialog>
 
-      <div className="space-y-1.5">
-        {zone.rates.map((r) => (
-          <RateRow key={r.id} rate={r} />
-        ))}
-        {zone.rates.length === 0 && <p className="text-xs text-gray-400">Inga fraktalternativ i den här zonen ännu.</p>}
-      </div>
-      <AddRateForm zoneId={zone.id} />
-    </div>
-  );
-}
-
-function AddZoneForm() {
-  const router = useRouter();
-  const [name, setName] = useState("");
-  const [countriesText, setCountriesText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  function add() {
-    setError(null);
-    const countries = countriesText.split(",").map((c) => c.trim()).filter(Boolean);
-    startTransition(async () => {
-      const result = await createShippingZone(name, countries);
-      if (result.ok) {
-        setName("");
-        setCountriesText("");
-        router.refresh();
-      } else {
-        setError(result.error);
-      }
-    });
-  }
-
-  return (
-    <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-4">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Ny zon</div>
-      <div className="flex flex-wrap items-end gap-2">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Namn, t.ex. Norden" className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
-        <input value={countriesText} onChange={(e) => setCountriesText(e.target.value)} placeholder="Länder, t.ex. DK, NO, FI" className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
-        {error && <span className="text-xs text-rose-600">{error}</span>}
-        <button type="button" onClick={add} disabled={isPending || !name.trim()} className="rounded-md bg-gray-900 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">
-          Lägg till zon
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// Deliberately holds no local copy of `zones` -- every CRUD sub-component calls router.refresh()
-// after a successful Server Action, which re-renders the Server Component parent and passes this
-// component a fresh `zones` prop. Reading the prop directly (instead of seeding useState from it
-// once) is what makes that actually show up -- a lesson already learned once in this project
-// (components/admin/redirects-list.tsx's fix, Phase 1 of the admin-completion roadmap).
-export function ShippingZonesManager({ zones }: { zones: ShippingZone[] }) {
-  return (
-    <div className="space-y-4">
-      {zones.map((zone) => (
-        <ZoneCard key={zone.id} zone={zone} />
-      ))}
-      <AddZoneForm />
+      <Dialog
+        open={rateDraft !== null}
+        onClose={() => !isPending && setRateDraft(null)}
+        title={rateDraft?.id ? "Redigera fraktalternativ" : `Nytt fraktalternativ i ${rateDraft?.zoneName ?? ""}`}
+        size="sm"
+        footer={
+          <>
+            <button type="button" onClick={() => setRateDraft(null)} disabled={isPending} className="adm-btn">
+              Avbryt
+            </button>
+            <button type="button" onClick={saveRate} disabled={isPending} className="adm-btn-primary">
+              {isPending ? "Sparar…" : "Spara"}
+            </button>
+          </>
+        }
+      >
+        {rateDraft && (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveRate();
+            }}
+          >
+            <label className="block">
+              <span className="adm-label">Namn</span>
+              <input value={rateDraft.name} onChange={(e) => setRateDraft({ ...rateDraft, name: e.target.value })} placeholder="t.ex. Standardfrakt" className="adm-input w-full" />
+            </label>
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+              <label className="block">
+                <span className="adm-label">Pris (kr)</span>
+                <input type="number" min={0} step="1" inputMode="decimal" value={rateDraft.price} onChange={(e) => setRateDraft({ ...rateDraft, price: e.target.value })} className="adm-input w-full" />
+                <span className="adm-help">0 = fri frakt</span>
+              </label>
+              <label className="block">
+                <span className="adm-label">Minsta ordervärde (valfritt)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="1"
+                  inputMode="decimal"
+                  value={rateDraft.minOrderValue}
+                  onChange={(e) => setRateDraft({ ...rateDraft, minOrderValue: e.target.value })}
+                  className="adm-input w-full"
+                />
+              </label>
+            </div>
+            {error && <div className="adm-banner adm-banner-critical">{error}</div>}
+            <button type="submit" hidden />
+          </form>
+        )}
+      </Dialog>
     </div>
   );
 }

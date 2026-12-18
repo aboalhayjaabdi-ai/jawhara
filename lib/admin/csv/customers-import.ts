@@ -9,6 +9,7 @@
 // A blank cell always means "leave this field unchanged" on update, same convention as products.
 import { supabaseService } from "@/lib/supabase/service-client";
 import { parseCsv, toBoolOrNull, str } from "./parse";
+import { escapeLike } from "@/lib/like";
 
 export type ParsedCustomerRow = {
   rowNumber: number;
@@ -150,7 +151,7 @@ export async function commitCustomersImport(rows: ParsedCustomerRow[], actorId: 
 async function commitOneRow(row: ParsedCustomerRow): Promise<CommitRowResult> {
   let existing: { id: string } | null = null;
   if (row.email) {
-    const { data } = await supabaseService.from("customers").select("id").ilike("email", row.email).maybeSingle();
+    const { data } = await supabaseService.from("customers").select("id").ilike("email", escapeLike(row.email)).maybeSingle();
     existing = data;
   }
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { computeCheckoutTotals, type CartLineInput } from "@/lib/discounts";
+import { computeCheckoutTotals, parseCartLines } from "@/lib/discounts";
 
 // Read-only. The single authoritative place the cart drawer and /kassa's order-summary panel
 // both call to compute what a customer will pay -- same function app/api/checkout/route.ts uses
@@ -9,10 +9,11 @@ import { computeCheckoutTotals, type CartLineInput } from "@/lib/discounts";
 // Supabase -- a client can send any variantId/qty/code it likes, never a price.
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
-  const cart: CartLineInput[] = body?.cart;
-  const discountCode: string | null = body?.discountCode || null;
+  // Whole quantities 1-99, at most 50 lines (lib/discounts.ts parseCartLines).
+  const cart = parseCartLines(body?.cart);
+  const discountCode: string | null = typeof body?.discountCode === "string" && body.discountCode.trim() ? body.discountCode.slice(0, 64) : null;
 
-  if (!Array.isArray(cart)) {
+  if (!cart) {
     return NextResponse.json({ error: "Ogiltig varukorg." }, { status: 400 });
   }
   if (cart.length === 0) {

@@ -1,4 +1,4 @@
-import { sendEmail } from "./send";
+import { sendEmail, type SendEmailResult } from "./send";
 import { refundNotificationTemplate, type OrderLineItem } from "./templates";
 import { getLiveEmailTemplate } from "@/lib/admin/email-templates";
 
@@ -12,9 +12,15 @@ export async function sendRefundNotificationEmail(params: {
   refundAmount: number;
   reason?: string | null;
   items?: OrderLineItem[];
-}) {
-  const { to, ...templateParams } = params;
+  orderId?: string | null;
+  refundId?: string | null;
+  partial?: boolean;
+}): Promise<SendEmailResult> {
+  const { to, orderId, refundId, ...templateParams } = params;
   const content = await getLiveEmailTemplate("refund_notification");
   const { subject, html } = refundNotificationTemplate(content, templateParams);
-  await sendEmail({ to, subject, html });
+  return sendEmail(
+    { to, subject, html },
+    { idempotencyKey: refundId ? `refund-notification/${refundId}` : undefined, meta: { automationKey: "refund_completed", templateKey: "refund_notification", orderId: orderId ?? null } }
+  );
 }

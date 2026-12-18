@@ -27,9 +27,15 @@ export function applyDiscountsListFilters<T extends { or: Function; eq: Function
   filters: DiscountsListFilters
 ): T {
   let q: any = query;
-  if (filters.q) q = q.or(`title.ilike.%${filters.q}%,code.ilike.%${filters.q}%`);
+  if (filters.q) {
+    // Characters with meaning in a PostgREST or() expression / LIKE pattern are neutralised so a
+    // search for e.g. "20%" or "a,b" can't break (or widen) the filter.
+    const term = filters.q.trim().replace(/[\\%_]/g, "\\$&").replace(/[,()"]/g, " ");
+    if (term) q = q.or(`title.ilike.%${term}%,code.ilike.%${term}%`);
+  }
   if (filters.kind) q = q.eq("kind", filters.kind);
   if (filters.status) q = q.eq("status", filters.status);
-  q = q.order(filters.sort ?? "created_at", { ascending: filters.dir === "asc" });
+  const sort = filters.sort && ["title", "created_at", "starts_at"].includes(filters.sort) ? filters.sort : "created_at";
+  q = q.order(sort, { ascending: filters.dir === "asc" });
   return q;
 }

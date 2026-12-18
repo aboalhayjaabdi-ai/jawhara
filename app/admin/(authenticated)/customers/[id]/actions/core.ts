@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -10,7 +10,7 @@ export async function updateCustomerCore(
   customerId: string,
   input: { firstName: string; lastName: string; email: string; phone: string }
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   const { error } = await supabaseService
     .from("customers")
@@ -30,7 +30,7 @@ export async function updateCustomerCore(
 }
 
 export async function updateCustomerNote(customerId: string, note: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { error } = await supabaseService.from("customers").update({ note: note.trim() || null }).eq("id", customerId);
   if (error) return { ok: false, error: error.message };
 
@@ -40,7 +40,7 @@ export async function updateCustomerNote(customerId: string, note: string): Prom
 }
 
 export async function updateCustomerTags(customerId: string, tags: string[]): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const cleaned = Array.from(new Set(tags.map((t) => t.trim()).filter(Boolean)));
   const { error } = await supabaseService.from("customers").update({ tags: cleaned }).eq("id", customerId);
   if (error) return { ok: false, error: error.message };
@@ -55,7 +55,7 @@ export async function updateCustomerTags(customerId: string, tags: string[]): Pr
  * Shopify itself tracks (a consent *change* has its own timestamp, distinct from when the
  * customer record was first created or imported). */
 export async function updateMarketingConsent(customerId: string, accepts: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { error } = await supabaseService
     .from("customers")
     .update({ accepts_marketing: accepts, marketing_consent_updated_at: new Date().toISOString() })

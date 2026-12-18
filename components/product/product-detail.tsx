@@ -10,8 +10,11 @@ import type { ProductTemplateContent } from "@/lib/product-templates";
 import type { VariantGallery } from "@/lib/queries";
 import { addRecentlyViewed } from "@/lib/recently-viewed";
 import { trackViewContent } from "@/lib/marketing/events";
-import { SALE_LABEL } from "@/lib/campaign";
+import { BLACK_MONTH, SALE_LABEL } from "@/lib/campaign";
+import { SaleCountdown } from "@/components/product/sale-countdown";
+import type { ColorOption } from "@/lib/product-colors";
 import { ProductGallery } from "@/components/product/product-gallery";
+import { ReviewSubmitSection } from "@/components/product/review-submit-section";
 
 type Variant = {
   id: string;
@@ -30,6 +33,7 @@ type Review = {
   author_name: string | null;
   body: string | null;
   verified_buyer: boolean;
+  photo_urls?: string[] | null;
   created_at: string;
   merchant_reply_body: string | null;
   merchant_reply_at: string | null;
@@ -330,11 +334,11 @@ export function ProductDetail({
   complementaryProducts,
   variantImageIndex,
   variantGallery,
-  walletPromoEligible,
+  giftPromoEligible,
   threeForTwoEligible,
   promoBox = null,
   salePriceNote = null,
-  deliveryTimeNote = null,
+  colorOptions = null,
 }: {
   // products.id -- same id the Meta/Google feed uses as g:id, needed so ViewContent/AddToCart
   // content_ids actually match a real catalog item instead of a variant id the catalog has no
@@ -360,11 +364,11 @@ export function ProductDetail({
   /** Set for products tagged "galleri-per-variant" (e.g. Noélle Mini): the gallery then shows only
    * the selected variant's photo first, followed by the shared photos -- see getProductByHandle. */
   variantGallery: VariantGallery | null;
-  /** Resolved server-side by the parent page via lib/queries.ts's isEligibleForWalletPromo --
-   * whether this product's real shopify_id is in the live "Valfri Plånbok" discount's
-   * buy_item_ids. Gates the whole offer box (content.offerMessage), since some products share the
+  /** Resolved server-side by the parent page via lib/queries.ts's isEligibleForGiftPromo --
+   * whether this product is on the buy side of the live "Valfritt Smycke" discount (buy a bag,
+   * get any piece of jewelry free). Gates the whole offer box (content.offerMessage), since some products share the
    * same display template without being discount-eligible. */
-  walletPromoEligible: boolean;
+  giftPromoEligible: boolean;
   /** Resolved server-side by the parent page via lib/queries.ts's isEligibleForThreeForTwo --
    * same real, live "3 för 2" collection scope the grid cards (ProductCard) use, so the badge
    * keeps showing on this product's own page instead of disappearing on click, matching "Rea". */
@@ -375,10 +379,8 @@ export function ProductDetail({
   /** Short line under the price, only rendered while the selected variant has a compare-at price
    * (e.g. "Black Month-pris · Fri frakt inom Sverige" on bags). */
   salePriceNote?: string | null;
-  /** Delivery-time box under the price on bag pages ("Leveranstid: 3–4 veckor" or
-   * none at all for H bags). Decided server-side from collections via lib/delivery-time.ts;
-   * null (all non-bag products) renders nothing. */
-  deliveryTimeNote?: string | null;
+  /** The same model in other colours (lib/product-colors.ts), each its own product page. */
+  colorOptions?: ColorOption[] | null;
 }) {
   // With a per-variant gallery, land on the color whose photo the collection cards show (position
   // 0) rather than simply the first variant in the list.
@@ -403,6 +405,7 @@ export function ProductDetail({
   const galleryJumpIndex = variant && !variantGallery ? variantImageIndex[variant.id] : undefined;
 
   const onSale = variant?.compare_at_price != null && variant.compare_at_price > variant.price;
+  const savePercent = onSale ? Math.round((1 - variant!.price / variant!.compare_at_price!) * 100) : 0;
   const avgRating = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : null;
 
   useEffect(() => {
@@ -448,9 +451,15 @@ export function ProductDetail({
               {SALE_LABEL}
             </div>
           )}
-          {threeForTwoEligible && (
-            <div className="absolute right-4 top-4 z-10 bg-fg px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-bg">
-              3 för 2
+          {(savePercent > 0 || threeForTwoEligible) && (
+            // Right-hand corner: red "Spara 52%" (opposite the campaign label), then 3 för 2 under it.
+            <div className="absolute right-4 top-4 z-10 flex flex-col items-end gap-1">
+              {savePercent > 0 && (
+                <div className="bg-[#d93a32] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-white">Spara {savePercent}%</div>
+              )}
+              {threeForTwoEligible && (
+                <div className="bg-fg px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-bg">3 för 2</div>
+              )}
             </div>
           )}
         </div>
@@ -480,18 +489,6 @@ export function ProductDetail({
             <p className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">{salePriceNote}</p>
           )}
 
-          {deliveryTimeNote && (
-            <div className="mt-4 flex items-center gap-3 border border-line bg-[#f7f7f7] px-4 py-3">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0" aria-hidden>
-                <path d="M3 7h11v9H3z" />
-                <path d="M14 10h4l3 3v3h-7z" />
-                <circle cx="7" cy="19" r="1.6" />
-                <circle cx="17.5" cy="19" r="1.6" />
-              </svg>
-              <span className="text-[13px] font-medium leading-5 tracking-[0.02em]">{deliveryTimeNote}</span>
-            </div>
-          )}
-
           {promoBox && (
             <div className="mt-5 border border-line bg-[#f7f7f7] px-4 py-3.5">
               <div className="text-[11px] font-semibold uppercase tracking-[0.18em]">{promoBox.heading}</div>
@@ -499,8 +496,43 @@ export function ProductDetail({
             </div>
           )}
 
+          {/* Red countdown to the end of the campaign on every product with a campaign price: under the
+              3 för 2 box on jewelry, under the price line on bags. */}
+          {BLACK_MONTH.active && (onSale || promoBox) && (
+            <div className={promoBox ? "mt-2.5" : ""}>
+              <SaleCountdown endsAt={BLACK_MONTH.saleEndsAt} />
+            </div>
+          )}
+
           {content?.introParagraph && (
             <p className="mt-4 text-sm leading-6 text-muted">{content.introParagraph}</p>
+          )}
+
+          {colorOptions && (
+            <div className="mt-8">
+              <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">
+                Färg — {colorOptions.find((c) => c.current)?.color}
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                {colorOptions.map((c) => (
+                  <Link
+                    key={c.handle}
+                    href={`/products/${c.handle}`}
+                    // Replaces the current history entry instead of adding one, so the browser's back
+                    // button returns to wherever the visitor came from (collection, start page), not
+                    // through every colour they looked at.
+                    replace
+                    scroll={false}
+                    aria-label={c.color}
+                    aria-current={c.current ? "true" : undefined}
+                    title={c.color}
+                    className={`btn-fx relative h-14 w-14 overflow-hidden border bg-[#f0efeb] ${c.current ? "border-fg" : "border-line"}`}
+                  >
+                    {c.image && <Image src={c.image} alt={c.color} fill sizes="56px" className="object-contain p-1" />}
+                  </Link>
+                ))}
+              </div>
+            </div>
           )}
 
           {sizeOptions.length > 1 && (
@@ -531,8 +563,8 @@ export function ProductDetail({
           )}
 
           {/* The whole offer box (not just its link) is hidden on products that aren't in the live
-              "Valfri Plånbok" discount -- the box would otherwise promise a deal checkout won't give. */}
-          {content?.offerMessage && walletPromoEligible && (
+              "Valfritt Smycke" discount -- the box would otherwise promise a deal checkout won't give. */}
+          {content?.offerMessage && giftPromoEligible && (
             <div className="relative mt-6 border border-line p-1">
               <div className="border border-line/60 bg-[#f7f7f7] p-5">
                 <div className="flex items-start justify-between gap-4">
@@ -551,8 +583,8 @@ export function ProductDetail({
                     </div>
                   </div>
                   {content.offerMessage.image && (
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden sm:h-20 sm:w-20">
-                      <Image src={content.offerMessage.image} alt="" fill className="object-contain" sizes="80px" />
+                    <div className="relative -my-2 h-24 w-24 shrink-0 sm:h-28 sm:w-28">
+                      <Image src={content.offerMessage.image} alt="" fill className="object-contain" sizes="112px" />
                     </div>
                   )}
                 </div>
@@ -562,7 +594,7 @@ export function ProductDetail({
                     href={content.offerMessage.href}
                     className="btn-fx mt-5 flex h-12 w-full max-w-xs items-center justify-center gap-2 border border-fg text-xs font-semibold uppercase tracking-[0.18em]"
                   >
-                    Välj din plånbok
+                    Välj ditt smycke
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
                       <path d="M5 12h14" />
                       <path d="M13 6l6 6-6 6" />
@@ -644,23 +676,39 @@ export function ProductDetail({
         </div>
       </div>
 
-      {reviews.length > 0 && (
-        <div id="recensioner" className="mt-16 border-t border-line pt-16">
-          <div className="max-w-[760px]">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted">Recensioner</div>
-            <h2 className="mt-2.5 text-[26px]">Vad kunder säger</h2>
-            {avgRating != null && (
-              <div className="mt-5 flex items-center gap-3">
-                <span className="text-xl">{stars(avgRating)}</span>
-                <span className="text-sm text-muted">
-                  {avgRating.toFixed(1)} av 5 — {reviews.length} {reviews.length === 1 ? "recension" : "recensioner"}
-                </span>
-              </div>
-            )}
-            {reviews.map((r, i) => (
+      <div id="recensioner" className="mt-16 border-t border-line pt-16">
+        <div className="max-w-[760px]">
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted">Recensioner</div>
+          <h2 className="mt-2.5 text-[26px]">Vad kunder säger</h2>
+          {avgRating != null && (
+            <div className="mt-5 flex items-center gap-3">
+              <span className="text-xl">{stars(avgRating)}</span>
+              <span className="text-sm text-muted">
+                {avgRating.toFixed(1)} av 5 — {reviews.length} {reviews.length === 1 ? "recension" : "recensioner"}
+              </span>
+            </div>
+          )}
+          {reviews.length === 0 && <p className="mt-5 text-sm text-muted">Bli först med att recensera den här produkten.</p>}
+
+          <Suspense fallback={null}>
+            <ReviewSubmitSection productId={productId} />
+          </Suspense>
+
+          {reviews.length > 0 &&
+            reviews.map((r, i) => (
               <div key={i} className="mt-6 border-t border-line pt-6">
                 <div className="text-xs tracking-wide">{stars(r.rating)}</div>
                 {r.body && <p className="mt-3 text-sm leading-6">&ldquo;{r.body}&rdquo;</p>}
+                {Array.isArray(r.photo_urls) && r.photo_urls.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {r.photo_urls.map((url) => (
+                      <a key={url} href={url} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt="Kundens bild" loading="lazy" className="h-20 w-20 border border-line object-cover" />
+                      </a>
+                    ))}
+                  </div>
+                )}
                 <div className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">
                   {r.author_name ?? "Anonym"}
                   {r.verified_buyer && " · Verifierat köp"}
@@ -673,9 +721,8 @@ export function ProductDetail({
                 )}
               </div>
             ))}
-          </div>
         </div>
-      )}
+      </div>
 
       {content?.uspBlock && (
         <div className="mt-16 border-t border-line pt-14">
