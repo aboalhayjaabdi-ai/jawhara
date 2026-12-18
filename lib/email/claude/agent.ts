@@ -10,6 +10,7 @@ import { siteUrl } from "@/lib/email/system/design";
 import { displayOrderNumber, loadOrderContext } from "@/lib/email/system/order-context";
 import { describeOrder, gatherFacts, loadKnowledge } from "@/lib/email/ai/facts";
 import { cleanReply, guardReply } from "@/lib/email/ai/prompt";
+import { isOldOrderReturn, offersPartialRefund } from "@/lib/email/ai/old-orders";
 import { reasonLabel } from "@/lib/email/ai/rules";
 import { threadText } from "@/lib/email/ai/thread";
 import { decideGmail, offTopicDelivery, GMAIL_SYSTEM_REASONS, type GmailDecisionInput } from "./policy";
@@ -665,6 +666,7 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
   const { data: asked } = await supabaseService.from("email_messages").select("subject, text_body").eq("provider_id", `gmail:${claim.gmail_message_id}`).maybeSingle();
   const guards: GmailDecisionInput["guardReasons"] = guardReply(reply, facts.allowedRefs);
   if (asked && offTopicDelivery(category, stripQuoted(asked.text_body ?? ""), reply)) guards.push("off_topic_delivery");
+  if (isOldOrderReturn(category, facts.text) && offersPartialRefund(reply)) guards.push("old_order_offer");
   const lookback = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString();
   const [{ count: autoCount }, { count: humanReplies }, { count: ownerReplies }] = await Promise.all([
     supabaseService.from("ai_reply_drafts").select("id", { count: "exact", head: true }).eq("conversation_id", conv.id).eq("status", "auto_sent"),
@@ -815,7 +817,9 @@ export async function confirmReply(runIdRaw: unknown, input: Record<string, unkn
     await releaseClaim(threadId, run.id);
     await bump(run.id, "replied");
     const ownerRules = ((draft.facts as any)?.owner_rules ?? []) as string[];
-    if (draft.owner_action || ownerRules.length) {
+    // Returns of old orders: the owner wants no notice unless something has to be decided.
+    const quiet = isOldOrderReturn(draft.category, (draft.facts as any)?.text) && !draft.owner_action && !ownerRules.some((r) => URGENT_RULES.has(r));
+    if (!quiet && (draft.owner_action || ownerRules.length)) {
       await notify({
         kind: "owner_action",
         priority: ownerRules.some((r) => URGENT_RULES.has(r)) ? "urgent" : "high",

@@ -24,6 +24,7 @@ export const GMAIL_SYSTEM_REASONS = {
   unverified_fact: "Svaret nämner uppgifter som inte finns i underlaget",
   unverified_link: "Svaret innehåller en länk som inte är verifierad",
   chinese_text: "Svaret innehåller kinesisk text",
+  old_order_offer: "Ordern är gammal: erbjud ingen delåterbetalning. Följ \"Retur av gammal order\" i butiksinformationen",
   off_topic_delivery: "Kunden skriver om en retur, men svaret tar upp leverans eller spårning. Stryk det och svara bara på returen",
   first_person: "Svaret skriver \"jag\" i stället för \"vi\"",
   empty_reply: "Svaret är tomt",
@@ -58,7 +59,7 @@ export type GmailDecisionInput = {
   autoRepliesInThread: number;
   /** The owner has answered this customer by hand in the last 14 days. */
   ownerRepliedRecently?: boolean;
-  guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person" | "off_topic_delivery">;
+  guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person" | "off_topic_delivery" | "old_order_offer">;
   replyLength: number;
   /** 1 for the first proposal, 2 after one revision, ... */
   attempt: number;

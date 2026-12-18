@@ -137,6 +137,10 @@ Principer:
   Kvar i ett normalt köp: orderbekräftelse (Shopify), skickad, levererad och recension. Vid behov:
   försenad, finns att hämta och påminnelse, misslyckad leverans, retur och återbetalning.
 
+- Retur av gamla ordrar, nummer som inte börjar på 9 (migration 0083): ingen trappa utan ett eget svar,
+  eftersom åtkomsten till betalningssystemet är förlorad. Texten ligger i kunskapsbasen, "Retur av gammal
+  order". Ägaren får ingen notis och skickar QR-koden själv (`lib/email/ai/old-orders.ts`).
+
 ## Kvar att göra (i den här ordningen)
 
 Klart (2026-12-10):

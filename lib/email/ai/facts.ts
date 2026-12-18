@@ -3,6 +3,7 @@ import { loadOrderContext, displayOrderNumber, isPaid, type OrderContext } from 
 import { CASE_STATUSES } from "@/lib/email/cases";
 import { formatDate, formatSek, htmlToText, stockholmDateKey } from "@/lib/email/system/format";
 import { siteUrl } from "@/lib/email/system/design";
+import { isOldOrder, OLD_ORDER_LINE } from "./old-orders";
 import { deliveryTimeLines } from "@/lib/email/system/delivery-times";
 
 if (typeof window !== "undefined") {
@@ -73,6 +74,7 @@ export function describeOrder(ctx: OrderContext): { lines: string[]; refs: strin
   if (ctx.cancelledAt) lines.push(`Ordern är avbruten (${formatDate(ctx.cancelledAt)}).`);
   const cancel = cancellationLine({ createdAt: ctx.createdAt, cancelledAt: ctx.cancelledAt, shipped: ctx.shipments.length > 0 });
   if (cancel) lines.push(cancel);
+  if (isOldOrder(ctx.orderNumber)) lines.push(OLD_ORDER_LINE);
   lines.push("Artiklar:");
   for (const row of ctx.itemRows) {
     const parts = [`${row.quantity} st ${row.title}`];

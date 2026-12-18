@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { decideGmail, offTopicDelivery, isTestRecipient, MAX_REVISIONS, type GmailDecisionInput } from "@/lib/email/claude/policy";
 import { isScheduledHour, missedRuns } from "@/lib/email/claude/schedule";
 import { cancellationLine } from "@/lib/email/ai/facts";
+import { isOldOrder, isOldOrderReturn, offersPartialRefund, OLD_ORDER_LINE } from "@/lib/email/ai/old-orders";
 import { handleRpcMessage, bearerMatches, TOOLS, SUPPORTED_PROTOCOL_VERSIONS } from "@/lib/email/claude/mcp";
 import { agentInstructions, SCHEDULED_TASK_PROMPT } from "@/lib/email/claude/instructions";
 import { parseAddress, sameReply, isAutomatedSender, matchSubmission, ToolError } from "@/lib/email/claude/agent";
@@ -294,4 +295,15 @@ test("schedule: weekdays 07-18, weekends 10-15 Swedish time; nights are not miss
   const friday = new Date("2026-12-18T17:05:00Z");
   assert.equal(missedRuns(friday, new Date("2026-12-19T08:50:00Z")), 0);
   assert.equal(missedRuns(friday, new Date("2026-12-19T11:20:00Z")), 3);
+});
+
+test("old orders (not starting with 9): own return reply, never a partial refund offer", () => {
+  for (const n of ["#SE107039", "SE13803", "#1042"]) assert.equal(isOldOrder(n), true, n);
+  for (const n of ["#9010359", "9010359", "", null]) assert.equal(isOldOrder(n), false, String(n));
+  assert.equal(isOldOrderReturn("return", `Order #SE107039\n${OLD_ORDER_LINE}`), true);
+  assert.equal(isOldOrderReturn("return", "Order #9010359"), false);
+  assert.equal(isOldOrderReturn("delivery", OLD_ORDER_LINE), false);
+  assert.equal(offersPartialRefund("Vi kan erbjuda dig 30 % av orderns värde tillbaka."), true);
+  assert.equal(offersPartialRefund("Ange att du har returnerat varan men inte fått återbetalning."), false);
+  assert.equal(decideGmail(input({ category: "return", guardReasons: ["old_order_offer"] })).action, "revise");
 });
