@@ -1,7 +1,9 @@
 import "./env";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideGmail, isTestRecipient, MAX_REVISIONS, type GmailDecisionInput } from "@/lib/email/claude/policy";
+import { decideGmail, offTopicDelivery, isTestRecipient, MAX_REVISIONS, type GmailDecisionInput } from "@/lib/email/claude/policy";
+import { isScheduledHour, missedRuns } from "@/lib/email/claude/schedule";
+import { cancellationLine } from "@/lib/email/ai/facts";
 import { handleRpcMessage, bearerMatches, TOOLS, SUPPORTED_PROTOCOL_VERSIONS } from "@/lib/email/claude/mcp";
 import { agentInstructions, SCHEDULED_TASK_PROMPT } from "@/lib/email/claude/instructions";
 import { parseAddress, sameReply, isAutomatedSender, matchSubmission, ToolError } from "@/lib/email/claude/agent";
@@ -262,4 +264,34 @@ test("a contact-form mail belongs to the customer who filled in the form", () =>
   assert.equal(matchSubmission(subs, at, "E-post: B@example.com")?.email, "b@example.com");
   assert.equal(matchSubmission(subs, at, "E-post: c@example.com"), null);
   assert.equal(matchSubmission(subs, at + 3_600_000), null);
+});
+
+test("a reply about a return never talks about the delivery unless the customer asked", () => {
+  const ask = "Hej, jag skulle vilja returnera denna vara, den är för liten. Finns det någon kod?";
+  const bad = "Du har 14 dagars öppet köp. Spårningen visar att paketet är under transport.";
+  assert.equal(offTopicDelivery("return", ask, bad), true);
+  assert.equal(offTopicDelivery("return", ask, "Ditt paket är på väg."), true);
+  assert.equal(offTopicDelivery("return", ask, "Vi skickar returinstruktioner med en QR-kod via mejl."), false);
+  assert.equal(offTopicDelivery("return", "Jag vill returnera men har inte fått paketet, var är det?", bad), false);
+  assert.equal(offTopicDelivery("delivery", "När kommer det?", bad), false);
+  assert.equal(decideGmail(input({ category: "return", guardReasons: ["off_topic_delivery"] })).action, "revise");
+});
+
+test("an order can be cancelled for 24 hours, then only returned", () => {
+  const order = { createdAt: "2026-12-17T13:05:00Z", cancelledAt: null, shipped: false };
+  assert.match(cancellationLine(order) ?? "", /senast 18 december.*14:05/);
+  assert.match(cancellationLine({ ...order, shipped: true }) ?? "", /kan inte avbrytas/);
+  assert.equal(cancellationLine({ ...order, cancelledAt: "2026-12-17T14:00:00Z" }), null);
+});
+
+test("schedule: weekdays 07-18, weekends 10-15 Swedish time; nights are not missed runs", () => {
+  assert.equal(isScheduledHour(new Date("2026-12-18T06:00:00Z")), true); // fre 07
+  assert.equal(isScheduledHour(new Date("2026-12-18T17:00:00Z")), true); // fre 18
+  assert.equal(isScheduledHour(new Date("2026-12-18T18:00:00Z")), false);
+  assert.equal(isScheduledHour(new Date("2026-12-19T08:00:00Z")), false); // lör 09
+  assert.equal(isScheduledHour(new Date("2026-12-19T14:00:00Z")), true); // lör 15
+  assert.equal(isScheduledHour(new Date("2026-07-01T05:00:00Z")), true); // sommartid 07
+  const friday = new Date("2026-12-18T17:05:00Z");
+  assert.equal(missedRuns(friday, new Date("2026-12-19T08:50:00Z")), 0);
+  assert.equal(missedRuns(friday, new Date("2026-12-19T11:20:00Z")), 3);
 });

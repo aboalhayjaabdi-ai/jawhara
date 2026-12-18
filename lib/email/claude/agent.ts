@@ -3,7 +3,7 @@ import { storeForNode } from "@/lib/shopify/client";
 import { syncSingleShopifyOrder } from "@/lib/shopify/order-sync-shared";
 import { getEmailSettings, AI_CATEGORIES, type AiCategory, type EmailSettings } from "@/lib/email/system/settings";
 import { notify } from "@/lib/email/system/notifications";
-import { ingestInbound, refreshConversation } from "@/lib/email/inbox/ingest";
+import { ingestInbound, refreshConversation, stripQuoted } from "@/lib/email/inbox/ingest";
 import { replySubject } from "@/lib/email/inbox/reply";
 import { htmlToText, normalizeEmail, normalizeSearch, isValidEmail } from "@/lib/email/system/format";
 import { siteUrl } from "@/lib/email/system/design";
@@ -12,7 +12,7 @@ import { describeOrder, gatherFacts, loadKnowledge } from "@/lib/email/ai/facts"
 import { cleanReply, guardReply } from "@/lib/email/ai/prompt";
 import { reasonLabel } from "@/lib/email/ai/rules";
 import { threadText } from "@/lib/email/ai/thread";
-import { decideGmail, GMAIL_SYSTEM_REASONS } from "./policy";
+import { decideGmail, offTopicDelivery, GMAIL_SYSTEM_REASONS, type GmailDecisionInput } from "./policy";
 import { agentInstructions, LOOKBACK_DAYS } from "./instructions";
 import { pollShipments } from "@/lib/email/automations/tracking-poll";
 import { deliveryTimeLines, deliveryTimesFor, describeDeliveryTime } from "@/lib/email/system/delivery-times";
@@ -662,7 +662,9 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
   const reply = cleanReply(str(input.reply, 20_000));
 
   const facts = await gatherFacts(conv);
-  const guards = guardReply(reply, facts.allowedRefs);
+  const { data: asked } = await supabaseService.from("email_messages").select("subject, text_body").eq("provider_id", `gmail:${claim.gmail_message_id}`).maybeSingle();
+  const guards: GmailDecisionInput["guardReasons"] = guardReply(reply, facts.allowedRefs);
+  if (asked && offTopicDelivery(category, stripQuoted(asked.text_body ?? ""), reply)) guards.push("off_topic_delivery");
   const lookback = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString();
   const [{ count: autoCount }, { count: humanReplies }, { count: ownerReplies }] = await Promise.all([
     supabaseService.from("ai_reply_drafts").select("id", { count: "exact", head: true }).eq("conversation_id", conv.id).eq("status", "auto_sent"),
@@ -691,7 +693,7 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
   const label = (r: string) => (GMAIL_SYSTEM_REASONS as Record<string, string>)[r] ?? reasonLabel(r);
 
   if (decision.action === "revise") {
-    return { action: "revise", attempt_next: attempt + 1, reasons: decision.reasons.map(label), hint: "Ta bort eller rätta det som inte finns i fakta (länkar, ordernummer, spårningsnummer), skriv allt på svenska utan kinesiska tecken och skicka in igen." };
+    return { action: "revise", attempt_next: attempt + 1, reasons: decision.reasons.map(label), hint: "Rätta det som står i reasons. Ta bort eller rätta det som inte finns i fakta (länkar, ordernummer, spårningsnummer), skriv allt på svenska utan kinesiska tecken och skicka in igen." };
   }
   if (decision.action === "skip") {
     await releaseClaim(threadId, run.id);

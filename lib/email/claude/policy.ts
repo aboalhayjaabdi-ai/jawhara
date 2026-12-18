@@ -24,11 +24,22 @@ export const GMAIL_SYSTEM_REASONS = {
   unverified_fact: "Svaret nämner uppgifter som inte finns i underlaget",
   unverified_link: "Svaret innehåller en länk som inte är verifierad",
   chinese_text: "Svaret innehåller kinesisk text",
+  off_topic_delivery: "Kunden skriver om en retur, men svaret tar upp leverans eller spårning. Stryk det och svara bara på returen",
   first_person: "Svaret skriver \"jag\" i stället för \"vi\"",
   empty_reply: "Svaret är tomt",
 } as const;
 
 export const MAX_REVISIONS = 2;
+
+/**
+ * A reply about a return must not talk about where the parcel is, unless the customer asked about
+ * it: whoever wants to return an item has usually already received it.
+ */
+export function offTopicDelivery(category: string, customerText: string, reply: string): boolean {
+  if (category !== "return") return false;
+  const asked = /leverans|levere|spår(a|nin)|fraktbolag|inte (fått|kommit)|när kommer|var är|på väg|track|deliver|arriv|not received|where is/i.test(customerText);
+  return !asked && /på väg|under transport|spårning|sorteringscentral|inte levererat|on (its|the) way|in transit|tracking/i.test(reply);
+}
 
 const ORDER_CATEGORIES = new Set<AiCategory>(["delivery", "order", "return", "complaint", "payment"]);
 
@@ -47,7 +58,7 @@ export type GmailDecisionInput = {
   autoRepliesInThread: number;
   /** The owner has answered this customer by hand in the last 14 days. */
   ownerRepliedRecently?: boolean;
-  guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person">;
+  guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person" | "off_topic_delivery">;
   replyLength: number;
   /** 1 for the first proposal, 2 after one revision, ... */
   attempt: number;

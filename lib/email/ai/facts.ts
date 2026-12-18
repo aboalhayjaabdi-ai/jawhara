@@ -56,12 +56,23 @@ function formatDateTime(isoStr: string): string {
   return new Date(isoStr).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 }
 
+const CANCEL_WINDOW_MS = 24 * 3_600_000;
+
+/** Owner's rule: an order can be cancelled within 24 hours of the purchase, if nothing has shipped. */
+export function cancellationLine(order: { createdAt: string; cancelledAt: string | null; shipped: boolean }): string | null {
+  if (order.cancelledAt) return null;
+  if (order.shipped) return "Avbokning: ordern har skickats och kan inte avbrytas. Kunden kan returnera när paketet har kommit fram.";
+  return `Avbokning: kan avbrytas om kunden skrev senast ${formatDateTime(new Date(Date.parse(order.createdAt) + CANCEL_WINDOW_MS).toISOString())} (24 timmar från köpet). Skrev kunden senare: ordern kan inte avbrytas, men returneras när paketet har kommit fram.`;
+}
+
 export function describeOrder(ctx: OrderContext): { lines: string[]; refs: string[] } {
   const lines: string[] = [];
   const refs = [displayOrderNumber(ctx.orderNumber), ctx.orderNumber, ctx.trackingPageUrl];
   lines.push(`Order ${displayOrderNumber(ctx.orderNumber)}, lagd ${formatDate(ctx.createdAt)}.`);
   lines.push(`Betalning: ${financialText(ctx)}. Ordervärde ${formatSek(ctx.total)} (varav frakt ${formatSek(ctx.shipping)}).`);
   if (ctx.cancelledAt) lines.push(`Ordern är avbruten (${formatDate(ctx.cancelledAt)}).`);
+  const cancel = cancellationLine({ createdAt: ctx.createdAt, cancelledAt: ctx.cancelledAt, shipped: ctx.shipments.length > 0 });
+  if (cancel) lines.push(cancel);
   lines.push("Artiklar:");
   for (const row of ctx.itemRows) {
     const parts = [`${row.quantity} st ${row.title}`];

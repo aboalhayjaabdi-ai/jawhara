@@ -15,7 +15,7 @@ Kund ──mejl──▶ Gmail (support@jawhara.se, Google Workspace)
                   ▲   │
      svar i tråden│   │ läser trådar (Gmail-kopplingen i Claude)
                   │   ▼
-        Claude Pro, schemalagd uppgift i molnet (varje timme)
+        Claude Pro, schemalagd uppgift i molnet (vardagar 07-18, helger 10-15)
                       │  verktyg: start_run, triage_threads, prepare_thread, submit_reply,
                       │  confirm_reply, order_details, product_info, skip_thread, finish_run
                       ▼
@@ -94,7 +94,7 @@ Workspace connectors, custom connectors, usage credits).
      - inloggning: API key → Authorization: Bearer, med värdet från steg 1.
 4. **Claude, schemalagd uppgift:**
    - Gå till Cowork → Scheduled → New task.
-   - Välj **varje timme** och **ingen mapp**.
+   - Välj **varje timme** (vardagar 07–18, en andra uppgift för helger 10–15) och **ingen mapp**.
    - Klistra in texten från admin → E-post → Claude, eller `SCHEDULED_TASK_PROMPT` i
      `lib/email/claude/instructions.ts`.
    - Sätt uppgiftens godkännandeläge så att Gmail- och Jawhara-verktygen får köras i schemalagda

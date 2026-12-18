@@ -124,6 +124,19 @@ Principer:
   ägaren tar över. Kunder i ai.noReplyCustomers besvaras aldrig av Claude. Har ägaren själv svarat kunden de senaste 14 dagarna blir svaret ett utkast
   (owner_handling); Claude söker i Gmail efter kundens andra trådar och följer ägarens beslut.
 
+### Ägarens besked 2026-12-18 (migration 0082)
+
+- Claude kör måndag–fredag varje timme 07–18 och lördag–söndag varje timme 10–15, svensk tid. Röda dagar
+  följer veckodagen. Schemat ligger i två schemalagda uppgifter i Claude; `lib/email/claude/schedule.ts`
+  är bara till för att admin inte ska varna för nätterna.
+- Claude svarar bara på det mejlet handlar om. Tar ett retursvar upp spårning eller leverans utan att
+  kunden har frågat, måste det skrivas om (`offTopicDelivery`).
+- Avbokning inom 24 timmar från köpet, räknat från när kunden skrev. Därefter hänvisas kunden till retur.
+- Avstängda mejl: beställningen behandlas, påminnelse om spårning, spårningsuppdatering, ute för
+  leverans, "Har du fått ditt paket?", returen behandlas, återbetalning godkänd, ärende avslutat.
+  Kvar i ett normalt köp: orderbekräftelse (Shopify), skickad, levererad och recension. Vid behov:
+  försenad, finns att hämta och påminnelse, misslyckad leverans, retur och återbetalning.
+
 ## Kvar att göra (i den här ordningen)
 
 Klart (2026-12-10):

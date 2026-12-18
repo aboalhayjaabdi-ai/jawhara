@@ -1,3 +1,4 @@
+import { missedRuns } from "@/lib/email/claude/schedule";
 import Link from "next/link";
 import { PageHeader, Card, Banner, Badge, EmptyState } from "@/components/admin/ui";
 import { CopyButton } from "@/components/admin/copy-button";
@@ -117,7 +118,7 @@ export default async function ClaudePage() {
   }
 
   const last = o.lastWorkRun;
-  const stale = last && Date.now() - Date.parse(last.started_at) > 3 * 3_600_000;
+  const stale = last && missedRuns(new Date(last.started_at), new Date()) >= 3;
   return (
     <>
       <PageHeader title="Claude-kundservice" subtitle="Claude läser och besvarar kundmejl i Gmail med ditt Claude-abonnemang. Allt nedan kommer från Claudes faktiska körningar." />
