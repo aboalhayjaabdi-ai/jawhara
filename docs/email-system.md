@@ -119,9 +119,9 @@ Principer:
 - Mejl från kontakt@jawhara.se är kontaktformuläret, alltså en kund. Kopplingen slår upp kunden i
   contact_submissions (tid och adress). Har kunden redan fått svar i en annan tråd efter mejlet
   besvaras det inte igen.
-- Varje kundmejl besvaras en gång. Skriver kunden igen besvaras det nya mejlet, men efter 3 svar
-  till samma kund på 14 dagar (alla trådar, ai.maxAutoRepliesPerCustomer) svarar Claude inte mer:
-  ägaren tar över. Kunder i ai.noReplyCustomers besvaras aldrig av Claude. Har ägaren själv svarat kunden de senaste 14 dagarna blir svaret ett utkast
+- Varje kundmejl besvaras en gång. Skriver kunden igen besvaras det nya mejlet, men efter 5 svar
+  till samma kund på 14 dagar (alla trådar, ai.maxAutoRepliesPerCustomer) svarar Claude inte mer.
+  Ägaren får en notis bara om mejlet behöver kollas (owner_check, skip_thread med needs_owner). Kunder i ai.noReplyCustomers besvaras aldrig av Claude. Har ägaren själv svarat kunden de senaste 14 dagarna blir svaret ett utkast
   (owner_handling); Claude söker i Gmail efter kundens andra trådar och följer ägarens beslut.
 
 ### Ägarens besked 2026-12-18 (migration 0082)
@@ -138,7 +138,8 @@ Principer:
   försenad, finns att hämta och påminnelse, misslyckad leverans, retur och återbetalning.
 
 - Retur av gamla ordrar, nummer som inte börjar på 9 (migration 0083): ingen trappa utan ett eget svar,
-  eftersom åtkomsten till betalningssystemet är förlorad. Texten ligger i kunskapsbasen, "Retur av gammal
+  eftersom åtkomsten till betalningssystemet är förlorad. Svaret ber bara kunden rapportera ett problem
+  via Klarna och nämner inte att varan ska skickas tillbaka (migration 0084). Texten ligger i kunskapsbasen, "Retur av gammal
   order". Ägaren får ingen notis och skickar QR-koden själv (`lib/email/ai/old-orders.ts`).
 
 ## Kvar att göra (i den här ordningen)

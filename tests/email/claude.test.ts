@@ -249,7 +249,7 @@ test("MCP route: also reads the key from CLAUDE_MCP_SECRET_NEW", async () => {
 test("Claude never answers over the owner's head; the per-customer cap is a setting", () => {
   const s = parseEmailSettings({ ai: { noReplyCustomers: [" Kund@Example.com "] } });
   assert.deepEqual(s.ai.noReplyCustomers, ["kund@example.com"]);
-  assert.equal(s.ai.maxAutoRepliesPerCustomer, 3);
+  assert.equal(s.ai.maxAutoRepliesPerCustomer, 5);
   const b = decideGmail(input({ ownerRepliedRecently: true }));
   assert.equal(b.action, "draft");
   assert.ok(b.reasons.includes("owner_handling"));

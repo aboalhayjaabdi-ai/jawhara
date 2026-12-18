@@ -151,8 +151,8 @@ export const TOOLS: ToolDef[] = [
   {
     name: "skip_thread",
     title: "Hoppa över tråd",
-    description: "För trådar som inte är kundmejl (nyhetsbrev, reklam, aviseringar, spam). Tråden tas upp igen om ett nytt meddelande kommer.",
-    inputSchema: { type: "object", properties: { run_id: runId, thread_id: threadId, latest_message_id: { type: "string" }, reason: { type: "string" } }, required: ["run_id", "thread_id", "latest_message_id", "reason"] },
+    description: "För trådar som inte är kundmejl (nyhetsbrev, reklam, aviseringar, spam) och för owner_check från prepare_thread. Tråden tas upp igen om ett nytt meddelande kommer.",
+    inputSchema: { type: "object", properties: { run_id: runId, thread_id: threadId, latest_message_id: { type: "string" }, reason: { type: "string" }, needs_owner: { type: "boolean", description: "Bara vid owner_check: true om ägaren behöver kolla på mejlet. Ägaren får då en notis med reason." } }, required: ["run_id", "thread_id", "latest_message_id", "reason"] },
   },
   {
     name: "report_problem",

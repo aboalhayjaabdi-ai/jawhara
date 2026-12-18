@@ -162,7 +162,7 @@ export const DEFAULT_AI: AiSettings = {
   holdRules: Object.fromEntries(APPROVAL_RULES.map(([k]) => [k, false])) as Record<ApprovalRule, boolean>,
   gmailAddress: "",
   noReplyCustomers: [],
-  maxAutoRepliesPerCustomer: 3,
+  maxAutoRepliesPerCustomer: 5,
   scheduleNote: "Varje timme",
 };
 

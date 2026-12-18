@@ -34,7 +34,7 @@ const handlers: Record<string, ToolHandler> = {
   submit_reply: (a) => submitReply(a.run_id, a),
   confirm_reply: (a) => confirmReply(a.run_id, a),
   start_approved_send: (a) => startApprovedSend(a.run_id, a.draft_id),
-  skip_thread: (a) => skipThread(a.run_id, a.thread_id, a.latest_message_id, a.reason),
+  skip_thread: (a) => skipThread(a.run_id, a.thread_id, a.latest_message_id, a.reason, a.needs_owner === true),
   report_problem: (a) => reportProblem(a.run_id, a.message),
   finish_run: (a) => finishRun(a.run_id, a),
 };

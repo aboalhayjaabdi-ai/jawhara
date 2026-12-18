@@ -454,10 +454,9 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
     return { action: "none", reason: "Ägaren svarar den här kunden själv. Svara inte." };
   }
   // A conversation cannot go on forever: after maxAutoRepliesPerCustomer replies in LOOKBACK_DAYS
-  // the owner takes over (the thread stays unanswered in the admin inbox).
+  // Claude stops answering. It reads the mail and flags the owner only if something needs them.
   if (await customerReplyCount(customer) >= settings.ai.maxAutoRepliesPerCustomer) {
-    await recordSkip(run.id, threadId, latest.id, "Taket för svar till kunden är nått");
-    return { action: "none", reason: `Kunden har redan fått ${settings.ai.maxAutoRepliesPerCustomer} svar de senaste ${LOOKBACK_DAYS} dagarna. Ägaren tar över. Svara inte.` };
+    return { action: "owner_check", reason: `Kunden har redan fått ${settings.ai.maxAutoRepliesPerCustomer} svar de senaste ${LOOKBACK_DAYS} dagarna. Svara inte. Anropa skip_thread med latest_message_id ${latest.id} och needs_owner true bara om ägaren behöver kolla på mejlet, annars false.` };
   }
   // The owner's rule: customer e-mails unanswered for more than LOOKBACK_DAYS are left as they are.
   const latestMs = Date.parse(str(latest.date, 100));
@@ -621,9 +620,22 @@ async function syncOurMessagesKeepOpen(conv: ConvRow, threadId: string, ours: Gm
   await refreshConversation(conv.id);
 }
 
-export async function skipThread(runIdRaw: unknown, threadIdRaw: unknown, messageIdRaw: unknown, reason: unknown) {
+export async function skipThread(runIdRaw: unknown, threadIdRaw: unknown, messageIdRaw: unknown, reason: unknown, needsOwner = false) {
   const run = await touchRun(runIdRaw);
-  return recordSkip(run.id, gmailId(threadIdRaw), gmailId(messageIdRaw), reason);
+  const threadId = gmailId(threadIdRaw);
+  const messageId = gmailId(messageIdRaw);
+  if (needsOwner) {
+    const conv = await convForThread(threadId);
+    await notify({
+      kind: "owner_action",
+      priority: "high",
+      title: `${conv?.customer_name ?? conv?.customer_email ?? "En kund"} behöver svar från dig`,
+      body: `${str(reason, 200) || "Kunden har skrivit igen."}\nClaude svarar inte mer den här kunden. Mejlet finns i Gmail.`,
+      link: conv ? `/admin/email/inkorg/${conv.id}` : "/admin/email/claude",
+      dedupeKey: `owner_check:${messageId}`,
+    });
+  }
+  return recordSkip(run.id, threadId, messageId, reason);
 }
 
 async function recordSkip(runId: string, threadId: string, messageId: string, reason: unknown) {
