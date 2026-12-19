@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 export async function updateHtmlPage(id: string, handle: string, title: string, bodyHtml: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!title.trim()) return { ok: false, error: "Titel krävs." };
 
   const { error } = await supabaseService
@@ -23,7 +23,7 @@ export async function updateHtmlPage(id: string, handle: string, title: string, 
 }
 
 export async function updateFaqPage(id: string, handle: string, title: string, items: { q: string; a: string }[]): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!title.trim()) return { ok: false, error: "Titel krävs." };
   const cleaned = items.filter((i) => i.q.trim() && i.a.trim());
   if (cleaned.length === 0) return { ok: false, error: "Minst en fråga och ett svar krävs." };
@@ -41,7 +41,7 @@ export async function updateFaqPage(id: string, handle: string, title: string, i
 }
 
 export async function updateContactPage(id: string, handle: string, title: string, intro: string, emailNote: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!title.trim()) return { ok: false, error: "Titel krävs." };
 
   const { error } = await supabaseService

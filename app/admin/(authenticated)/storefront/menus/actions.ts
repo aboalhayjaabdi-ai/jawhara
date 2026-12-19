@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { reorderMenuItems, addMenuItem, updateMenuItem, deleteMenuItem } from "@/lib/admin/storefront-menus";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -12,7 +12,7 @@ export type ActionResult = { ok: true } | { ok: false; error: string };
 // (menus render in the root (storefront) layout, present on every route) so it's reflected
 // immediately rather than waiting out any cache window.
 export async function reorderMenuItemsAction(menuId: string, orderedIds: string[]): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const result = await reorderMenuItems(menuId, orderedIds);
   if (!result.ok) return result;
   await logAdminAction(admin.adminId, "storefront.reorder_menu_items", "storefront_menu", menuId, { orderedIds });
@@ -21,7 +21,7 @@ export async function reorderMenuItemsAction(menuId: string, orderedIds: string[
 }
 
 export async function addMenuItemAction(menuId: string, title: string, href: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const result = await addMenuItem(menuId, title, href);
   if (!result.ok) return result;
   await logAdminAction(admin.adminId, "storefront.add_menu_item", "storefront_menu", menuId, { title, href });
@@ -31,7 +31,7 @@ export async function addMenuItemAction(menuId: string, title: string, href: str
 }
 
 export async function updateMenuItemAction(itemId: string, title: string, href: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const result = await updateMenuItem(itemId, title, href);
   if (!result.ok) return result;
   await logAdminAction(admin.adminId, "storefront.update_menu_item", "storefront_menu_item", itemId, { title, href });
@@ -40,7 +40,7 @@ export async function updateMenuItemAction(itemId: string, title: string, href: 
 }
 
 export async function deleteMenuItemAction(itemId: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const result = await deleteMenuItem(itemId);
   if (!result.ok) return result;
   await logAdminAction(admin.adminId, "storefront.delete_menu_item", "storefront_menu_item", itemId, {});

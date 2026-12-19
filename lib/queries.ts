@@ -39,6 +39,20 @@ export type ProductCard = {
   threeForTwo: boolean;
 };
 
+/**
+ * Variants in the order Shopify lists them (by Shopify's variant id, which grows in the order the
+ * variants were added), so "17 cm (Standard)" comes before "19 cm" and sizes run 16, 17, 18, 19.
+ * The database returns embedded rows in no fixed order. Variants without a Shopify id come last.
+ */
+export function inShopifyOrder<T extends { shopify_id?: string | null }>(variants: T[]): T[] {
+  const key = (v: T) => (v.shopify_id && /^\d+$/.test(v.shopify_id) ? BigInt(v.shopify_id) : null);
+  return [...variants].sort((a, b) => {
+    const x = key(a), y = key(b);
+    if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1;
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+}
+
 function cheapestVariant<T extends { price: number }>(variants: T[]) {
   return variants.reduce((min, v) => (v.price < min.price ? v : min), variants[0]);
 }
@@ -52,6 +66,7 @@ function toCard(
     media: { storage_path: string; position: number; variant_id?: string | null }[];
     product_variants: {
       id?: string;
+      shopify_id?: string | null;
       sku?: string | null;
       price: number;
       compare_at_price: number | null;
@@ -66,6 +81,7 @@ function toCard(
   },
   threeForTwoCollectionIds: Set<string>
 ): ProductCard {
+  p = { ...p, product_variants: inShopifyOrder(p.product_variants) };
   const sorted = [...p.media].sort((a, b) => a.position - b.position);
   const variant = p.product_variants.length ? cheapestVariant(p.product_variants) : null;
   // Real per-variant image links, same mechanism as getProductByHandle's variantImageIndex --
@@ -124,7 +140,7 @@ export async function getCollectionProductCards(handle: string, limit: number, o
     supabase
       .from("collection_products")
       .select(
-        "position, products!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
+        "position, products!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
       )
       .eq("collection_id", collection.id)
       .eq("products.status", "active")
@@ -158,7 +174,7 @@ export async function getProductCardsByIds(ids: string[]): Promise<ProductCard[]
     supabase
       .from("products")
       .select(
-        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
+        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
       )
       .eq("status", "active")
       .in("id", ids),
@@ -174,7 +190,7 @@ export async function getAllProductCards(limit: number, offset = 0): Promise<{ c
     supabase
       .from("products")
       .select(
-        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))",
+        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))",
         { count: "exact" }
       )
       .eq("status", "active")
@@ -211,6 +227,7 @@ type RawProductRow = {
   media: { storage_path: string; position: number; variant_id?: string | null }[];
   product_variants: {
     id?: string;
+    shopify_id?: string | null;
     sku?: string | null;
     price: number;
     compare_at_price: number | null;
@@ -299,7 +316,7 @@ export async function getFilteredCollectionProducts(
     supabase
       .from("collection_products")
       .select(
-        "products!inner(id, title, handle, status, created_at, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
+        "products!inner(id, title, handle, status, created_at, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
       )
       .eq("collection_id", collection.id)
       .eq("products.status", "active"),
@@ -316,7 +333,7 @@ export async function getFilteredAllProducts(options: CollectionFilterOptions, l
     supabase
       .from("products")
       .select(
-        "id, title, handle, status, created_at, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
+        "id, title, handle, status, created_at, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
       )
       .eq("status", "active"),
     getThreeForTwoCollectionIds(),
@@ -346,12 +363,15 @@ export async function getCollectionsByHandles(handles: string[]) {
 
 // cache()'d for the same reason as getProductByHandle -- the collection page's generateMetadata()
 // and its page component both call this with the same handle.
+// A database error (timeout, outage) is thrown, never read as "no such row": during a background
+// refresh that keeps the last good page cached instead of replacing it with a 404.
 export const getCollectionMeta = cache(async (handle: string) => {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("collections")
     .select("title, handle, description_html, image_url, seo_title, seo_description, template_suffix")
     .eq("handle", handle)
     .single();
+  if (error && error.code !== "PGRST116") throw new Error(`collection ${handle}: ${error.message}`);
   return data;
 });
 
@@ -388,18 +408,23 @@ export type ProductFeedItem = {
   // collection with a "contains <handle>" match recreates a per-collection product set in
   // Commerce Manager, which is how a specific collection gets imported for a Meta ad set.
   collectionHandles: string[];
+  // In the active "3 för 2" discount's collection scope (today: jewellery only) -- feed-only
+  // marker so the Meta catalog ad template can show its "3 FÖR 2" text on these products alone.
+  threeForTwo: boolean;
 };
 
 /** collection_products has well over 1000 rows, past PostgREST's default page cap -- paginates
  * explicitly instead of trusting one unbounded select to return everything, which would silently
  * truncate the feed's collection labels to whatever sorted into the first page. */
-async function fetchAllCollectionProductLinks(): Promise<{ product_id: string; collections: { handle: string } | null }[]> {
+async function fetchAllCollectionProductLinks(): Promise<
+  { product_id: string; collections: { handle: string; shopify_id: string | null } | null }[]
+> {
   const PAGE_SIZE = 1000;
-  const all: { product_id: string; collections: { handle: string } | null }[] = [];
+  const all: { product_id: string; collections: { handle: string; shopify_id: string | null } | null }[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data } = await supabase
       .from("collection_products")
-      .select("product_id, collections(handle)")
+      .select("product_id, collections(handle, shopify_id)")
       .range(offset, offset + PAGE_SIZE - 1);
     const page = (data ?? []) as any[];
     all.push(...page);
@@ -412,7 +437,7 @@ async function fetchAllCollectionProductLinks(): Promise<{ product_id: string; c
  * (app/feed/products.xml). Every value here is already-real Supabase data -- nothing is invented
  * for the feed. */
 export async function getProductFeedItems(): Promise<ProductFeedItem[]> {
-  const [{ data }, collectionLinks] = await Promise.all([
+  const [{ data }, collectionLinks, threeForTwoCollectionIds] = await Promise.all([
     supabase
       .from("products")
       .select(
@@ -421,10 +446,14 @@ export async function getProductFeedItems(): Promise<ProductFeedItem[]> {
       .eq("status", "active")
       .order("title", { ascending: true }),
     fetchAllCollectionProductLinks(),
+    getThreeForTwoCollectionIds(),
   ]);
 
   const collectionHandlesByProductId = new Map<string, string[]>();
+  const threeForTwoProductIds = new Set<string>();
   for (const link of collectionLinks) {
+    const shopifyId = link.collections?.shopify_id;
+    if (shopifyId && threeForTwoCollectionIds.has(shopifyId)) threeForTwoProductIds.add(link.product_id);
     const handle = link.collections?.handle;
     if (!handle) continue;
     const existing = collectionHandlesByProductId.get(link.product_id) ?? [];
@@ -446,6 +475,7 @@ export async function getProductFeedItems(): Promise<ProductFeedItem[]> {
       price: card.price,
       compareAtPrice: card.compareAtPrice,
       collectionHandles: collectionHandlesByProductId.get(p.id) ?? [],
+      threeForTwo: threeForTwoProductIds.has(p.id),
       currency: "SEK",
       available: card.available,
     };
@@ -487,21 +517,24 @@ export type VariantGallery = {
 // this same query (a real FK, reviews.product_id -> products.id, so PostgREST can nest it) rather
 // than a second sequential round trip -- this alone used to add a full extra request to the
 // critical path of every product page.
+// A database error (timeout, outage) is thrown, never read as "no such row": during a background
+// refresh that keeps the last good page cached instead of replacing it with a 404.
 export const getProductByHandle = cache(async (handle: string) => {
-  const { data: product } = await supabase
+  const { data: product, error } = await supabase
     .from("products")
     .select(
-      "id, shopify_id, title, handle, description_html, vendor, tags, seo_title, seo_description, status, template_suffix, media(shopify_id, storage_path, position, alt_text, variant_id), product_variants(id, title, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), reviews(rating, author_name, body, verified_buyer, created_at, merchant_reply_body, merchant_reply_at)"
+      "id, shopify_id, title, handle, description_html, vendor, tags, seo_title, seo_description, status, template_suffix, media(shopify_id, storage_path, position, alt_text, variant_id), product_variants(id, shopify_id, title, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), reviews(rating, author_name, body, verified_buyer, created_at, merchant_reply_body, merchant_reply_at, photo_urls)"
     )
     .eq("handle", handle)
     .single();
+  if (error && error.code !== "PGRST116") throw new Error(`product ${handle}: ${error.message}`);
   if (!product) return null;
 
   const reviews = [...product.reviews].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
 
   const sortedMedia = [...product.media].sort((a, b) => a.position - b.position);
   const images = sortedMedia.map((m) => mediaUrl(m.storage_path));
-  const variants = [...product.product_variants];
+  const variants = inShopifyOrder(product.product_variants);
   const options = Array.from(new Set(variants.map((v) => v.option1).filter(Boolean))) as string[];
 
   // Real per-variant image links (Shopify's own variant.image), where that data exists -- lets
@@ -535,24 +568,51 @@ export const getProductByHandle = cache(async (handle: string) => {
   return { ...product, images, variants, sizeOptions: options, reviews: reviews ?? [], variantImageIndex, variantGallery };
 });
 
-/** Real-time eligibility check for the "Valfri Plånbok" wallet promo link -- matches the exact
- * product-for-product BXGY shape against the live `discounts` table (public-read RLS, no secrets
- * in that table), so the link only ever appears on bags genuinely in an active promotion's
- * buy_item_ids, not just products sharing the same display template. Never touches
- * lib/discounts.ts's checkout-time calculation logic -- this is a read-only display gate. */
-export async function isEligibleForWalletPromo(productShopifyId: string | null): Promise<boolean> {
+/** Real-time eligibility check for the "Valfritt Smycke" gift offer box (buy a bag, get any piece
+ * of jewelry free) -- matches the live `discounts` table (public-read RLS, no secrets in that
+ * table): an active automatic buy-X-get-Y promotion whose buy side lists this product (by its
+ * shopify_id, or one of its collections) and whose get side is a DIFFERENT set (the "3 för 2"
+ * promotions use the same set on both sides and are deliberately not matched). So the box only
+ * ever appears on bags genuinely in the promotion, not just products sharing the same display
+ * template. Never touches lib/discounts.ts's checkout-time calculation logic -- this is a
+ * read-only display gate. */
+export async function isEligibleForGiftPromo(productId: string, productShopifyId: string | null): Promise<boolean> {
   if (!productShopifyId) return false;
   const { data } = await supabase
     .from("discounts")
-    .select("buy_item_ids")
+    .select("buy_item_type, buy_item_ids, get_item_type, get_item_ids")
     .eq("status", "active")
-    .eq("buy_item_type", "product")
-    .eq("get_item_type", "product");
-  return (data ?? []).some((d) => (d.buy_item_ids as string[] | null)?.includes(productShopifyId));
+    .eq("kind", "automatic")
+    .in("buy_item_type", ["product", "collection"])
+    .in("get_item_type", ["product", "collection"]);
+  const sameSet = (d: any) =>
+    d.buy_item_type === d.get_item_type &&
+    JSON.stringify([...((d.buy_item_ids as string[] | null) ?? [])].sort()) === JSON.stringify([...((d.get_item_ids as string[] | null) ?? [])].sort());
+  const gifts = (data ?? []).filter((d) => !sameSet(d));
+  if (gifts.some((d) => d.buy_item_type === "product" && (d.buy_item_ids as string[] | null)?.includes(productShopifyId))) return true;
+  if (!gifts.some((d) => d.buy_item_type === "collection")) return false;
+  const { data: rows } = await supabase.from("collection_products").select("collections(shopify_id)").eq("product_id", productId);
+  const collectionIds = new Set(((rows ?? []) as any[]).map((r) => r.collections?.shopify_id).filter(Boolean));
+  return gifts.some((d) => d.buy_item_type === "collection" && ((d.buy_item_ids as string[] | null) ?? []).some((id) => collectionIds.has(id)));
 }
 
+/** Whether a bag gift offer ("Valfritt Smycke": buy a bag, get a piece of jewelry) is active right
+ * now -- the one switch for every place that advertises it (admin: Rabatter -> status Aktiv/Utkast).
+ * Same buy/get shape test as isEligibleForGiftPromo above. */
+export const isGiftOfferActive = cache(async (): Promise<boolean> => {
+  const { data } = await supabase
+    .from("discounts")
+    .select("buy_item_type, buy_item_ids, get_item_type, get_item_ids")
+    .eq("status", "active")
+    .eq("kind", "automatic")
+    .in("buy_item_type", ["product", "collection"])
+    .in("get_item_type", ["product", "collection"]);
+  const sorted = (ids: unknown) => JSON.stringify([...((ids as string[] | null) ?? [])].sort());
+  return (data ?? []).some((d) => !(d.buy_item_type === d.get_item_type && sorted(d.buy_item_ids) === sorted(d.get_item_ids)));
+});
+
 /** Shopify collection IDs eligible for the real, currently-active "3 för 2" BXGY promotion (same
- * public-read `discounts` table isEligibleForWalletPromo above already reads, no secrets in it) --
+ * public-read `discounts` table isEligibleForGiftPromo above already reads, no secrets in it) --
  * used only to decide whether a product card shows a "3 för 2" badge, never duplicating
  * lib/discounts.ts's actual checkout-time pricing math. Matched by exact title, not just shape, so
  * a future unrelated collection-scoped BXGY discount (e.g. a different promotion later) can't make
@@ -573,7 +633,7 @@ export const getThreeForTwoCollectionIds = cache(async (): Promise<Set<string>> 
 });
 
 /** Same "3 för 2" eligibility as getThreeForTwoCollectionIds above, for a single product by its
- * internal id (not shopify_id) -- same shape as isEligibleForWalletPromo, so the PDP
+ * internal id (not shopify_id) -- same shape as isEligibleForGiftPromo, so the PDP
  * (app/(storefront)/products/[handle]/page.tsx) can keep showing the badge on the product page
  * itself, matching the "Rea" badge there, instead of only on grid cards. */
 export async function isEligibleForThreeForTwo(productId: string): Promise<boolean> {
@@ -582,13 +642,6 @@ export async function isEligibleForThreeForTwo(productId: string): Promise<boole
     getThreeForTwoCollectionIds(),
   ]);
   return ((data ?? []) as any[]).some((row) => row.collections?.shopify_id && threeForTwoCollectionIds.has(row.collections.shopify_id));
-}
-
-/** Handles of every collection a product belongs to (by internal id) -- used by the PDP to pick
- * the bag delivery-time box (lib/delivery-time.ts). */
-export async function getProductCollectionHandles(productId: string): Promise<string[]> {
-  const { data } = await supabase.from("collection_products").select("collections(handle)").eq("product_id", productId);
-  return ((data ?? []) as any[]).map((row) => row.collections?.handle).filter((h): h is string => typeof h === "string");
 }
 
 /** "Passar med" -- manually curated complementary products (product_complementary), entirely
@@ -600,7 +653,7 @@ export async function getComplementaryProductCards(productId: string, limit = 8)
     supabase
       .from("product_complementary")
       .select(
-        "position, products!product_complementary_complementary_product_id_fkey!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
+        "position, products!product_complementary_complementary_product_id_fkey!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
       )
       .eq("product_id", productId)
       .eq("products.status", "active")
@@ -618,7 +671,7 @@ export async function searchProductCards(query: string, limit = 24): Promise<Pro
     supabase
       .from("products")
       .select(
-        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
+        "id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id))"
       )
       .eq("status", "active")
       .ilike("title", `%${query}%`)
@@ -678,7 +731,7 @@ export async function getRelatedProductCards(productId: string, excludeHandle: s
       supabase
         .from("collection_products")
         .select(
-          "position, products!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
+          "position, products!inner(id, title, handle, status, media(storage_path, position, variant_id), product_variants(id, shopify_id, sku, price, compare_at_price, option1, option2, option3, inventory_quantity, inventory_tracked, inventory_policy), collection_products(collections(shopify_id)))"
         )
         .eq("collection_id", collection.id)
         .eq("products.status", "active")

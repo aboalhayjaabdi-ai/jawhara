@@ -1,0 +1,663 @@
+/*
+ * Jawhara Admin design system.
+ *
+ * Loaded only by app/admin/layout.tsx (never by the storefront). Shopify-Polaris-inspired: neutral
+ * grays (see the `gray` scale in tailwind.config.ts), white cards with a hairline border, compact
+ * 8px-radius controls, sentence-case semibold headings, and touch-sized controls on phones.
+ *
+ * Cascade: this file is its own Tailwind entry point. The component classes sit between Tailwind's
+ * preflight (@tailwind base) and the utilities (@tailwind utilities), each with single-class
+ * specificity, so they beat the preflight resets (button/a/h1, [type=button]) while a utility on
+ * the same element (mt-1, w-full, px-2, ...) still wins -- the classes set the look, utilities keep
+ * full control over layout. The few rules that deliberately beat utilities (form-control border
+ * color, the 16px phone font size that stops iOS from zooming into inputs) are marked as such.
+ * The storefront's app/globals.css is deliberately NOT loaded in the admin.
+ */
+
+@tailwind base;
+@tailwind components;
+
+.admin-root {
+  --adm-bg: #f1f1f1;
+  --adm-surface: #ffffff;
+  --adm-surface-hover: #f7f7f7;
+  --adm-surface-active: #f1f1f1;
+  --adm-surface-subdued: #f7f7f7;
+  --adm-border: #e3e3e3;
+  --adm-border-subdued: #ebebeb;
+  --adm-border-input: #c4c4c4;
+  --adm-border-input-hover: #a6a6a6;
+  --adm-text: #303030;
+  --adm-text-secondary: #616161;
+  --adm-text-subdued: #767676;
+  --adm-focus: #005bd3;
+  --adm-primary: #303030;
+  --adm-primary-hover: #1a1a1a;
+  --adm-critical: #c70a24;
+  --adm-critical-bg: #fee9e8;
+  --adm-success: #0c5132;
+  --adm-success-bg: #cdfee1;
+  --adm-warning: #5e4200;
+  --adm-warning-bg: #ffef9d;
+  --adm-info: #00527c;
+  --adm-info-bg: #e0f0ff;
+  --adm-radius-sm: 6px;
+  --adm-radius: 8px;
+  --adm-radius-lg: 12px;
+  --adm-shadow-card: 0 1px 0 0 rgba(26, 26, 26, 0.07);
+  --adm-shadow-pop: 0 4px 6px -2px rgba(26, 26, 26, 0.2), 0 0 0 1px rgba(26, 26, 26, 0.06);
+  --adm-control-h: 2.25rem;
+
+  background: var(--adm-bg);
+  color: var(--adm-text);
+  font-family: var(--font-inter), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv11", "ss01";
+}
+
+@media (pointer: coarse) {
+  .admin-root {
+    --adm-control-h: 2.75rem;
+  }
+}
+
+/* ---------------------------------------------------------------- Base form controls */
+
+.admin-root :where(input, select, textarea, button) {
+  font: inherit;
+  color: inherit;
+}
+
+/* Deliberately beats utilities: one consistent control border across every admin form, including
+   the many older `border-gray-200` inputs that were too faint to see on white. */
+.admin-root
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], [type="submit"], [type="button"], [type="hidden"]),
+    select,
+    textarea
+  ):not(.adm-bare) {
+  border-color: var(--adm-border-input);
+  border-radius: var(--adm-radius);
+  background-color: var(--adm-surface);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.admin-root
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], [type="submit"], [type="button"], [type="hidden"]),
+    select,
+    textarea
+  ):not(.adm-bare):hover {
+  border-color: var(--adm-border-input-hover);
+}
+.admin-root
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], [type="submit"], [type="button"], [type="hidden"]),
+    select,
+    textarea
+  ):not(.adm-bare):focus {
+  outline: none;
+  border-color: var(--adm-focus);
+  box-shadow: 0 0 0 1px var(--adm-focus);
+}
+.admin-root :is(input, select, textarea):disabled {
+  background-color: var(--adm-surface-subdued);
+  color: var(--adm-text-subdued);
+  cursor: not-allowed;
+}
+.admin-root ::placeholder {
+  color: #8a8a8a;
+  opacity: 1;
+}
+
+.admin-root select:not(.adm-bare):not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath fill='%23616161' d='M10 13.5 6 9h8z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.4rem center;
+  background-size: 1.1rem;
+  padding-right: 2rem !important;
+}
+
+.admin-root :where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--adm-primary);
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
+}
+
+/* Deliberately beats `text-sm`/`text-xs`: below 16px, iOS Safari zooms the whole page into any
+   focused field and never zooms back out, which made every admin form awkward on a phone. */
+@media (max-width: 767px) {
+  .admin-root :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select, textarea) {
+    font-size: 16px;
+  }
+}
+
+.admin-root :where(a, button, [role="button"], summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--adm-focus);
+  outline-offset: 1px;
+}
+
+/* ---------------------------------------------------------------- Layout */
+
+.adm-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 62rem;
+}
+.adm-page-wide {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 82rem;
+}
+.adm-page-narrow {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 48rem;
+}
+
+.adm-page-title {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--adm-text);
+}
+
+/* ---------------------------------------------------------------- Card */
+
+.adm-card {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius-lg);
+  box-shadow: var(--adm-shadow-card);
+}
+.adm-card-pad {
+  padding: 1rem;
+}
+@media (min-width: 768px) {
+  .adm-card-pad {
+    padding: 1rem 1.25rem;
+  }
+}
+.adm-card-section:where(.adm-card-section + *) {
+  border-top: 1px solid var(--adm-border-subdued);
+}
+.adm-card-title {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 650;
+  color: var(--adm-text);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.adm-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--adm-border-subdued);
+}
+@media (min-width: 768px) {
+  .adm-card-header {
+    padding: 0.75rem 1.25rem;
+  }
+}
+
+.adm-label {
+  display: block;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--adm-text);
+  margin-bottom: 0.25rem;
+}
+.adm-help {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--adm-text-secondary);
+}
+
+/* ---------------------------------------------------------------- Inputs */
+
+:is(.adm-input, .adm-select, .adm-textarea) {
+  display: block;
+  min-height: var(--adm-control-h);
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  border: 1px solid var(--adm-border-input);
+  border-radius: var(--adm-radius);
+  background: var(--adm-surface);
+  color: var(--adm-text);
+}
+.adm-textarea {
+  min-height: 5rem;
+}
+/* Date inputs: iOS Safari renders them with a native min-width wider than half a phone screen and
+   centred text, so in a two-column grid they ran past the card edge. Reset to a normal box. */
+.adm-date-input {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+.adm-date-input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+.adm-date-input::-webkit-datetime-edit {
+  padding: 0;
+}
+/* Empty + unfocused with our own translated hint drawn on top (see DateField). */
+.adm-date-input-hint-hidden,
+.adm-date-input-hint-hidden::-webkit-datetime-edit {
+  color: transparent;
+}
+/* Compact variant for inline table inputs (quantities, prices): small on desktop, still a full
+   touch target on phones. */
+.adm-input-sm:where(.adm-input, .adm-select) {
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+}
+@media (pointer: coarse) {
+  .adm-input-sm:where(.adm-input, .adm-select) {
+    min-height: 2.5rem;
+  }
+}
+
+/* ---------------------------------------------------------------- Buttons */
+
+:is(.adm-btn, .adm-btn-primary, .adm-btn-critical, .adm-btn-plain, .adm-btn-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--adm-radius);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, box-shadow 120ms ease, color 120ms ease, opacity 120ms ease;
+  text-decoration: none;
+}
+@media (pointer: coarse) {
+  :is(.adm-btn, .adm-btn-primary, .adm-btn-critical, .adm-btn-icon) {
+    min-height: 2.5rem;
+  }
+}
+.adm-btn {
+  background: var(--adm-surface);
+  color: var(--adm-text);
+  box-shadow: inset 0 -1px 0 0 #b5b5b5, inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+.adm-btn:hover {
+  background: var(--adm-surface-hover);
+}
+.adm-btn:active {
+  background: var(--adm-surface-active);
+  box-shadow: inset 0 1px 1px rgba(26, 26, 26, 0.12), inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+.adm-btn-primary {
+  background: var(--adm-primary);
+  color: #fff;
+  box-shadow: inset 0 -1px 0 1px rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
+}
+.adm-btn-primary:hover {
+  background: var(--adm-primary-hover);
+}
+.adm-btn-primary:active {
+  background: #000;
+  box-shadow: inset 0 2px 2px rgba(0, 0, 0, 0.5);
+}
+.adm-btn-critical {
+  background: var(--adm-critical);
+  color: #fff;
+  box-shadow: inset 0 -1px 0 1px rgba(142, 31, 11, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+}
+.adm-btn-critical:hover {
+  background: #a3001b;
+}
+.adm-btn-plain {
+  min-height: auto;
+  padding: 0;
+  background: transparent;
+  color: var(--adm-focus);
+  font-weight: 500;
+}
+.adm-btn-plain:hover {
+  text-decoration: underline;
+}
+.adm-btn-icon {
+  width: 2rem;
+  padding: 0;
+  background: transparent;
+  color: var(--adm-text-secondary);
+}
+@media (pointer: coarse) {
+  .adm-btn-icon {
+    width: 2.5rem;
+  }
+}
+.adm-btn-icon:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--adm-text);
+}
+:is(.adm-btn, .adm-btn-primary, .adm-btn-critical, .adm-btn-plain, .adm-btn-icon):is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.adm-btn-sm {
+  min-height: 1.75rem;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+}
+@media (pointer: coarse) {
+  .adm-btn-sm {
+    min-height: 2.25rem;
+  }
+}
+
+/* A row in an action menu (Popover with closeOnClick). */
+.adm-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--adm-radius);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+  color: var(--adm-text);
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .adm-menu-item {
+    min-height: 2.75rem;
+  }
+}
+.adm-menu-item:hover {
+  background: var(--adm-surface-hover);
+}
+.adm-menu-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.adm-link {
+  color: var(--adm-focus);
+  text-decoration: none;
+}
+.adm-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- Badge */
+
+.adm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--adm-radius);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 550;
+  white-space: nowrap;
+  background: #e3e3e3;
+  color: #4a4a4a;
+}
+.adm-badge-success {
+  background: var(--adm-success-bg);
+  color: var(--adm-success);
+}
+.adm-badge-warning {
+  background: var(--adm-warning-bg);
+  color: var(--adm-warning);
+}
+.adm-badge-critical {
+  background: #fedad9;
+  color: #8e0b21;
+}
+.adm-badge-info {
+  background: var(--adm-info-bg);
+  color: var(--adm-info);
+}
+.adm-badge-dark {
+  background: #303030;
+  color: #fff;
+}
+.adm-badge-dot::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+/* ---------------------------------------------------------------- Table */
+
+.adm-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.adm-table :where(thead th) {
+  background: var(--adm-surface-subdued);
+  color: var(--adm-text-secondary);
+  font-weight: 550;
+  font-size: 0.75rem;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--adm-border);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.adm-table :where(th, td) {
+  padding: 0.5rem 0.75rem;
+}
+.adm-table :where(th:first-child, td:first-child) {
+  padding-left: 1rem;
+}
+.adm-table :where(th:last-child, td:last-child) {
+  padding-right: 1rem;
+}
+.adm-table :where(tbody tr) {
+  transition: background-color 80ms ease;
+}
+.adm-table :where(tbody tr[aria-selected="true"]) {
+  background: #f1f6fe;
+}
+.adm-table :where(tbody td) {
+  border-bottom: 1px solid var(--adm-border-subdued);
+  vertical-align: middle;
+}
+.adm-table :where(tbody tr:last-child td) {
+  border-bottom: 0;
+}
+.adm-table :where(tbody tr:hover) {
+  background: var(--adm-surface-hover);
+}
+
+/* Horizontal scroll container for wide tables on small screens, with an edge fade hint. */
+.adm-scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* ---------------------------------------------------------------- Tabs (Shopify index tabs) */
+
+.adm-tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.5rem;
+}
+.adm-tabs::-webkit-scrollbar {
+  display: none;
+}
+.adm-tab {
+  flex-shrink: 0;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--adm-radius);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  color: var(--adm-text-secondary);
+  white-space: nowrap;
+}
+.adm-tab:hover {
+  background: var(--adm-surface-hover);
+  color: var(--adm-text);
+}
+.adm-tab:where([aria-current="page"], [aria-selected="true"]) {
+  background: var(--adm-surface-active);
+  color: var(--adm-text);
+}
+
+/* ---------------------------------------------------------------- Feedback */
+
+.adm-banner {
+  display: block;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--adm-radius-lg);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  background: var(--adm-surface-subdued);
+  border: 1px solid var(--adm-border);
+}
+.adm-banner-critical {
+  background: var(--adm-critical-bg);
+  border-color: #fecdca;
+  color: #8e0b21;
+}
+.adm-banner-success {
+  background: #effef4;
+  border-color: #b4fed2;
+  color: var(--adm-success);
+}
+.adm-banner-warning {
+  background: #fff8db;
+  border-color: #ffe58a;
+  color: var(--adm-warning);
+}
+.adm-banner-info {
+  background: #eaf4ff;
+  border-color: #cce4ff;
+  color: var(--adm-info);
+}
+
+@keyframes adm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.adm-spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: adm-spin 0.6s linear infinite;
+  opacity: 0.7;
+}
+
+@keyframes adm-shimmer {
+  0% {
+    background-position: -200px 0;
+  }
+  100% {
+    background-position: calc(200px + 100%) 0;
+  }
+}
+.adm-skeleton {
+  border-radius: var(--adm-radius);
+  background: linear-gradient(90deg, #ebebeb 0, #f5f5f5 40px, #ebebeb 80px) #ebebeb;
+  background-size: 200px 100%;
+  background-repeat: no-repeat;
+  animation: adm-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes adm-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+/* ---------------------------------------------------------------- Misc */
+
+.adm-kbd {
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #b5b5b5;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.adm-divider {
+  border-top: 1px solid var(--adm-border-subdued);
+}
+
+.admin-root :where(details > summary) {
+  list-style: none;
+}
+.admin-root :where(details > summary)::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-root *,
+  .admin-root *::before,
+  .admin-root *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .admin-root {
+    background: #fff;
+  }
+}
+
+@tailwind utilities;
+
+/* Day heading row inside a table grouped by date (orders list). */
+.adm-table tbody tr.adm-table-group td {
+  background: #f7f7f7;
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--adm-border-subdued);
+}
+.adm-table tbody tr.adm-table-group:hover {
+  background: transparent;
+}

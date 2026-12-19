@@ -22,30 +22,30 @@ export function NewDiscountForm() {
   }
 
   return (
-    <div className="space-y-4 rounded-lg border border-gray-200 bg-white p-6">
+    <div className="space-y-4 adm-card adm-card-pad">
       <div>
-        <label className="text-xs text-gray-500">Titel</label>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+        <label className="adm-label">Titel</label>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="adm-input w-full" />
       </div>
       <div>
-        <label className="text-xs text-gray-500">Typ</label>
-        <select value={kind} onChange={(e) => setKind(e.target.value as "automatic" | "code")} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm">
+        <label className="adm-label">Typ</label>
+        <select value={kind} onChange={(e) => setKind(e.target.value as "automatic" | "code")} className="adm-select w-full">
           <option value="automatic">Automatisk (gäller utan kod)</option>
           <option value="code">Rabattkod (kunden anger en kod)</option>
         </select>
       </div>
       {kind === "code" && (
         <div>
-          <label className="text-xs text-gray-500">Kod</label>
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="t.ex. SOMMAR20" className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm font-mono" />
+          <label className="adm-label">Kod</label>
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="t.ex. SOMMAR20" className="adm-input w-full font-mono" />
         </div>
       )}
-      {error && <div className="text-sm text-rose-600">{error}</div>}
+      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
       <button
         type="button"
         onClick={submit}
         disabled={isPending}
-        className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+        className="adm-btn-primary"
       >
         {isPending ? "Skapar…" : "Skapa rabatt"}
       </button>

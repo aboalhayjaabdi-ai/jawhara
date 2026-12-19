@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 export async function addTileItem(templateSuffix: string, childCollectionId: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { data: maxRow } = await supabaseService
     .from("collection_tile_items")
     .select("position")
@@ -29,7 +29,7 @@ export async function addTileItem(templateSuffix: string, childCollectionId: str
 }
 
 export async function removeTileItem(tileItemId: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { error } = await supabaseService.from("collection_tile_items").delete().eq("id", tileItemId);
   if (error) return { ok: false, error: error.message };
 
@@ -39,7 +39,7 @@ export async function removeTileItem(tileItemId: string): Promise<ActionResult> 
 }
 
 export async function reorderTileItems(templateSuffix: string, orderedIds: string[]): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   for (let i = 0; i < orderedIds.length; i++) {
     await supabaseService.from("collection_tile_items").update({ position: i }).eq("id", orderedIds[i]).eq("template_suffix", templateSuffix);
   }

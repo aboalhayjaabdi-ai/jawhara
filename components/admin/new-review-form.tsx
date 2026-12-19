@@ -57,9 +57,9 @@ export function NewReviewForm() {
   }
 
   return (
-    <div className="space-y-4 rounded-lg border border-gray-200 bg-white p-5">
+    <div className="space-y-4 adm-card adm-card-pad">
       <div>
-        <label className="text-xs text-gray-500">Produkt</label>
+        <label className="adm-label">Produkt</label>
         {selectedProduct ? (
           <div className="mt-1 flex items-center justify-between rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
             <span>{selectedProduct.title}</span>
@@ -73,7 +73,7 @@ export function NewReviewForm() {
               value={query}
               onChange={(e) => search(e.target.value)}
               placeholder="Sök produkt…"
-              className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+              className="adm-input w-full"
             />
             {isSearching && <div className="mt-1 text-xs text-gray-400">Söker…</div>}
             {results.length > 0 && (
@@ -98,10 +98,10 @@ export function NewReviewForm() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
         <div>
-          <label className="text-xs text-gray-500">Betyg</label>
-          <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm">
+          <label className="adm-label">Betyg</label>
+          <select value={rating} onChange={(e) => setRating(Number(e.target.value))} className="adm-select w-full">
             {[5, 4, 3, 2, 1].map((n) => (
               <option key={n} value={n}>
                 {n} stjärn{n === 1 ? "a" : "or"}
@@ -110,8 +110,8 @@ export function NewReviewForm() {
           </select>
         </div>
         <div>
-          <label className="text-xs text-gray-500">Status</label>
-          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm">
+          <label className="adm-label">Status</label>
+          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="adm-select w-full">
             <option value="approved">Godkänd (publiceras direkt)</option>
             <option value="pending">Väntar på granskning</option>
             <option value="rejected">Avvisad</option>
@@ -120,26 +120,26 @@ export function NewReviewForm() {
       </div>
 
       <div>
-        <label className="text-xs text-gray-500">Författare</label>
-        <input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Anonym" className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+        <label className="adm-label">Författare</label>
+        <input value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Anonym" className="adm-input w-full" />
       </div>
 
       <div>
-        <label className="text-xs text-gray-500">Text</label>
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+        <label className="adm-label">Text</label>
+        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="adm-input w-full" />
       </div>
 
       <div>
-        <label className="text-xs text-gray-500">Kundens e-post (valfritt)</label>
-        <input value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="namn@exempel.se" className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm" />
+        <label className="adm-label">Kundens e-post (valfritt)</label>
+        <input value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="namn@exempel.se" className="adm-input w-full" />
         <p className="mt-1 text-xs text-gray-400">
-          Om angiven kontrolleras automatiskt mot riktig orderhistorik om kunden faktiskt köpt produkten -- "Verifierat köp" sätts
+          Om angiven kontrolleras automatiskt mot riktig orderhistorik om kunden faktiskt köpt produkten – ”Verifierat köp” sätts
           endast när det stämmer, aldrig manuellt.
         </p>
       </div>
 
-      {error && <div className="text-sm text-rose-600">{error}</div>}
-      <button type="button" onClick={submit} disabled={isPending} className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50">
+      {error && <div className="text-[13px] text-[#c70a24]">{error}</div>}
+      <button type="button" onClick={submit} disabled={isPending} className="adm-btn-primary">
         {isPending ? "Skapar…" : "Skapa recension"}
       </button>
     </div>

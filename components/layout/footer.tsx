@@ -6,14 +6,16 @@ import type { NavLink } from "@/lib/queries";
 // editable via /admin/storefront/menus, originally seeded verbatim from these exact lists
 // (migration 0021_phase7_storefront_seed.sql, read from data/exports/menus.jsonl at the time).
 const FALLBACK_FOOTER_LINKS: NavLink[] = [
-  { title: "Startsida", href: "/pages/startsida" },
+  { title: "Startsida", href: "/" },
   { title: "Kontakta oss", href: "/pages/contact" },
   { title: "Spåra din beställning", href: "/pages/contact" },
   { title: "Vanliga frågor", href: "/pages/vanliga-fragor" },
 ];
 const FALLBACK_ABOUT_LINKS: NavLink[] = [{ title: "Om oss", href: "/pages/om-oss" }];
 const FALLBACK_TERMS_LINKS: NavLink[] = [
-  { title: "Köpvillkor", href: "/pages/aterbetalningspolicy" },
+  { title: "Köpvillkor", href: "/pages/kopvillkor" },
+  { title: "Frakt och retur", href: "/pages/frakt-och-retur" },
+  { title: "Integritetspolicy", href: "/pages/integritetspolicy" },
   { title: "Användarvillkor", href: "/pages/anvandarvillkor" },
 ];
 const FALLBACK_SOCIAL_LINKS: NavLink[] = [

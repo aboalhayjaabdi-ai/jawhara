@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { mediaUrl } from "@/lib/supabase/media";
@@ -13,8 +12,17 @@ import { ProductComplementaryManager } from "@/components/admin/product-compleme
 import { ProductSidebarActions } from "@/components/admin/product-sidebar-actions";
 import { VariantStockHistory } from "@/components/admin/variant-stock-history";
 import { FulfillmentProductDetail } from "@/components/admin/fulfillment-product-detail";
+import { PageHeader, Banner } from "@/components/admin/ui";
+import { IconExternal } from "@/components/admin/icons";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Produkt" };
+
+const STATUS_BADGE: Record<string, [string, string]> = {
+  active: ["adm-badge adm-badge-success", "Aktiv"],
+  draft: ["adm-badge adm-badge-info", "Utkast"],
+  archived: ["adm-badge", "Arkiverad"],
+};
 
 export default async function AdminProductDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ variant?: string }> }) {
   const { id } = await params;
@@ -32,11 +40,9 @@ export default async function AdminProductDetailPage({ params, searchParams }: {
   if (!product) {
     if (isFulfillmentStaff) {
       return (
-        <div className="max-w-6xl">
-          <Link href="/admin/products" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
-            {t(locale, "product.back")}
-          </Link>
-          <p className="mt-4 text-sm text-gray-500">{t(locale, "product.notFound")}</p>
+        <div className="adm-page">
+          <PageHeader title={t(locale, "products.title")} backHref="/admin/products" backLabel={t(locale, "product.back")} />
+          <Banner tone="warning">{t(locale, "product.notFound")}</Banner>
         </div>
       );
     }
@@ -77,13 +83,8 @@ export default async function AdminProductDetailPage({ params, searchParams }: {
     const images = [...(media ?? [])].sort((a, b) => a.position - b.position).map((m) => ({ id: m.id, url: mediaUrl(m.storage_path) }));
     const plainDescription = product.description_html ? product.description_html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : null;
     return (
-      <div className="max-w-6xl">
-        <div className="mb-6">
-          <Link href="/admin/products" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
-            {t(locale, "product.back")}
-          </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-gray-900">{product.title}</h1>
-        </div>
+      <div className="adm-page-wide">
+        <PageHeader title={product.title} backHref="/admin/products" backLabel={t(locale, "product.back")} subtitle={t(locale, "common.viewOnlyNotice")} />
         <FulfillmentProductDetail
           images={images}
           description={plainDescription}
@@ -106,16 +107,25 @@ export default async function AdminProductDetailPage({ params, searchParams }: {
   }
 
   return (
-    <div className="max-w-6xl">
-      <div className="mb-6">
-        <Link href="/admin/products" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
-          ← Produkter
-        </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-gray-900">{product.title}</h1>
-      </div>
+    <div className="adm-page-wide">
+      <PageHeader
+        title={product.title}
+        backHref="/admin/products"
+        backLabel="Tillbaka till produkter"
+        badges={STATUS_BADGE[product.status] && <span className={STATUS_BADGE[product.status][0]}>{STATUS_BADGE[product.status][1]}</span>}
+        subtitle={[product.vendor, product.source === "shopify" ? "Importerad från Shopify" : null].filter(Boolean).join(" · ") || undefined}
+        actions={
+          product.status === "active" && (
+            <a href={`/products/${product.handle}`} target="_blank" rel="noreferrer" className="adm-btn">
+              <IconExternal size={16} />
+              Visa i webbutiken
+            </a>
+          )
+        }
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-6">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4 lg:space-y-5">
           <ProductCoreForm
             productId={product.id}
             initial={{

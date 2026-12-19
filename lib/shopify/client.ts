@@ -1,5 +1,6 @@
 import { ProxyAgent, setGlobalDispatcher } from "undici";
-import { activeStore, orderStores, storeConfig, type StoreKey } from "./stores";
+import { supabaseService } from "@/lib/supabase/service-client";
+import { activeStore, orderStores, storeConfig, storeEnvName, type StoreKey } from "./stores";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/shopify/client.ts must never be imported into client code");
@@ -30,11 +31,7 @@ async function getAccessToken(store: StoreKey): Promise<string> {
 
   const { domain, clientId, clientSecret } = storeConfig(store);
   if (!domain || !clientId || !clientSecret) {
-    throw new Error(
-      store === "new"
-        ? "Missing NEW_SHOPIFY_STORE_DOMAIN/NEW_SHOPIFY_CLIENT_ID/NEW_SHOPIFY_CLIENT_SECRET."
-        : "Missing SHOPIFY_STORE_DOMAIN/SHOPIFY_CLIENT_ID/SHOPIFY_CLIENT_SECRET."
-    );
+    throw new Error(`Missing ${storeEnvName(store, "STORE_DOMAIN")}/${storeEnvName(store, "CLIENT_ID")}/${storeEnvName(store, "CLIENT_SECRET")}.`);
   }
 
   const res = await fetch(`https://${domain}/admin/oauth/access_token`, {
@@ -42,7 +39,11 @@ async function getAccessToken(store: StoreKey): Promise<string> {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: "client_credentials" }),
   });
-  if (!res.ok) throw new Error(`Failed to mint Shopify access token: ${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    // Shopify answers a locked or closed store with a whole HTML page: keep only its readable text.
+    const body = (await res.text()).replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    throw new Error(`Failed to mint Shopify access token: ${res.status} ${body.slice(0, 200)}`);
+  }
 
   const json = (await res.json()) as { access_token: string; expires_in: number };
   cachedTokens.set(store, { value: json.access_token, expiresAt: Date.now() + json.expires_in * 1000 });
@@ -112,6 +113,10 @@ export async function paginateAll<T>(
 export async function storeForNode(gid: string): Promise<StoreKey | null> {
   const candidates = orderStores();
   if (candidates.length === 1) return candidates[0];
+  // The order's own store, recorded when it was synced (orders.shopify_store). Only an order not
+  // yet recorded falls through to asking each store, which hands its id to the other stores' APIs.
+  const known = await recordedStoreForNode(gid);
+  if (known && candidates.includes(known)) return known;
   for (const store of candidates) {
     try {
       const data = await shopifyGraphQL<{ node: { id: string } | null }>(`query($id: ID!) { node(id: $id) { id } }`, { id: gid }, store);
@@ -121,4 +126,25 @@ export async function storeForNode(gid: string): Promise<StoreKey | null> {
     }
   }
   return null;
+}
+
+/** orders.shopify_store for an Order or Fulfillment GID, or null if not recorded (never throws). */
+async function recordedStoreForNode(gid: string): Promise<StoreKey | null> {
+  const m = /^gid:\/\/shopify\/(Order|Fulfillment)\/(\d+)/.exec(gid);
+  if (!m) return null;
+  try {
+    if (m[1] === "Order") {
+      const { data } = await supabaseService.from("orders").select("shopify_store").eq("shopify_id", m[2]).maybeSingle();
+      return asStoreKey(data?.shopify_store);
+    }
+    const { data } = await supabaseService.from("fulfillments").select("orders(shopify_store)").eq("shopify_id", m[2]).maybeSingle();
+    const order = (data as { orders: { shopify_store: string | null } | { shopify_store: string | null }[] | null } | null)?.orders;
+    return asStoreKey(Array.isArray(order) ? order[0]?.shopify_store : order?.shopify_store);
+  } catch {
+    return null;
+  }
+}
+
+function asStoreKey(v: string | null | undefined): StoreKey | null {
+  return v === "legacy" || v === "new" || v === "store3" ? v : null;
 }

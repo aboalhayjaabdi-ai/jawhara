@@ -1,78 +1,63 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import type { AdminLocale } from "@/lib/admin/auth";
+import { t } from "@/lib/admin/i18n";
+import { FilterChips, FilterSelect, ListSearchInput, SortSelect, useListParams, type FilterChip } from "./list-controls";
+import { IconFilter } from "./icons";
 
-export function ProductsFilterBar({ collections }: { collections: { id: string; title: string }[] }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [q, setQ] = useState(searchParams.get("q") ?? "");
+const STOCK_OPTIONS = [
+  ["low", "Lågt lager (5 eller färre)"],
+  ["out", "Slut i lager"],
+  ["untracked", "Lager spåras inte"],
+] as const;
+const SORT_OPTIONS = [
+  ["created_at:desc", "Senaste först"],
+  ["created_at:asc", "Äldsta först"],
+  ["title:asc", "Titel A–Ö"],
+  ["title:desc", "Titel Ö–A"],
+] as const;
 
-  function update(patch: Record<string, string | null>) {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [key, value] of Object.entries(patch)) {
-      if (value) params.set(key, value);
-      else params.delete(key);
-    }
-    params.delete("page");
-    router.push(`/admin/products?${params.toString()}`);
+/** Search (live, via the search engine), filters behind a toggle, sort, and applied-filter chips. */
+export function ProductsFilterBar({ collections = [], mode = "full", locale = "sv" }: { collections?: { id: string; title: string }[]; mode?: "full" | "fulfillment"; locale?: AdminLocale }) {
+  const { get } = useListParams();
+  const [open, setOpen] = useState(false);
+  const full = mode === "full";
+
+  const chips: FilterChip[] = [];
+  if (full) {
+    const col = collections.find((c) => c.id === get("collectionId"));
+    if (get("collectionId")) chips.push({ key: "collection", text: `Kollektion: ${col?.title ?? "vald"}`, clear: { collectionId: null } });
+    if (get("stockLevel")) chips.push({ key: "stock", text: `Lager: ${STOCK_OPTIONS.find(([v]) => v === get("stockLevel"))?.[1] ?? get("stockLevel")}`, clear: { stockLevel: null } });
+    if (get("vendor")) chips.push({ key: "vendor", text: `Leverantör: ${get("vendor")}`, clear: { vendor: null } });
   }
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && update({ q })}
-        onBlur={() => update({ q })}
-        placeholder="Sök titel eller leverantör…"
-        className="w-56 rounded-md border border-gray-200 px-3 py-1.5 text-sm"
-      />
-      <select
-        defaultValue={searchParams.get("status") ?? ""}
-        onChange={(e) => update({ status: e.target.value || null })}
-        className="rounded-md border border-gray-200 px-3 py-1.5 text-sm"
-      >
-        <option value="">Alla statusar</option>
-        <option value="active">Aktiv</option>
-        <option value="draft">Utkast</option>
-        <option value="archived">Arkiverad</option>
-      </select>
-      <select
-        defaultValue={searchParams.get("collectionId") ?? ""}
-        onChange={(e) => update({ collectionId: e.target.value || null })}
-        className="rounded-md border border-gray-200 px-3 py-1.5 text-sm"
-      >
-        <option value="">Alla kollektioner</option>
-        {collections.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.title}
-          </option>
-        ))}
-      </select>
-      <select
-        defaultValue={searchParams.get("stockLevel") ?? ""}
-        onChange={(e) => update({ stockLevel: e.target.value || null })}
-        className="rounded-md border border-gray-200 px-3 py-1.5 text-sm"
-      >
-        <option value="">Allt lager</option>
-        <option value="low">Lågt lager</option>
-        <option value="out">Slut i lager</option>
-        <option value="untracked">Ospårat lager</option>
-      </select>
-      <select
-        defaultValue={`${searchParams.get("sort") ?? "created_at"}:${searchParams.get("dir") ?? "desc"}`}
-        onChange={(e) => {
-          const [sort, dir] = e.target.value.split(":");
-          update({ sort, dir });
-        }}
-        className="rounded-md border border-gray-200 px-3 py-1.5 text-sm"
-      >
-        <option value="created_at:desc">Senaste först</option>
-        <option value="created_at:asc">Äldsta först</option>
-        <option value="title:asc">Titel A–Ö</option>
-        <option value="title:desc">Titel Ö–A</option>
-      </select>
+    <div className="border-b border-gray-200">
+      <div className="flex items-center gap-2 px-3 py-2">
+        <ListSearchInput placeholder={full ? "Sök titel, SKU, streckkod, variant, tagg, produkt-ID…" : t(locale, "products.searchPlaceholder")} ariaLabel={t(locale, "common.search")} clearLabel={t(locale, "common.clearSearch")} />
+        {full && (
+          <>
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={`adm-btn flex-shrink-0 ${open ? "bg-gray-100" : ""}`}>
+              <IconFilter size={16} />
+              <span className="hidden sm:inline">Filter</span>
+              {chips.length > 0 && <span className="rounded-full bg-[#303030] px-1.5 text-[11px] font-semibold leading-[18px] text-white">{chips.length}</span>}
+            </button>
+            <SortSelect options={SORT_OPTIONS} defaultValue="created_at:desc" className="adm-select hidden w-auto flex-shrink-0 sm:block" />
+          </>
+        )}
+      </div>
+      {full && open && (
+        <div className="grid grid-cols-1 gap-3 border-t border-gray-100 bg-gray-50 px-3 py-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+          <FilterSelect label="Kollektion" param="collectionId" options={collections.map((c) => [c.id, c.title] as const)} />
+          <FilterSelect label="Lager" param="stockLevel" options={STOCK_OPTIONS} />
+          <label className="block sm:hidden">
+            <span className="adm-label">Sortering</span>
+            <SortSelect options={SORT_OPTIONS} defaultValue="created_at:desc" className="adm-select w-full" />
+          </label>
+        </div>
+      )}
+      <FilterChips chips={chips} />
     </div>
   );
 }
