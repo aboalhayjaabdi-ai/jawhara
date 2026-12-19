@@ -7,6 +7,7 @@ import { RelatedProducts } from "@/components/product/related-products";
 import { ComplementaryProducts } from "@/components/product/complementary-products";
 import { BLACK_MONTH } from "@/lib/campaign";
 import { getDeliveryTimeNote } from "@/lib/delivery-time";
+import { getBagSizeSpec } from "@/lib/bag-size/spec";
 
 export const revalidate = 60;
 
@@ -58,6 +59,9 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
   const salePriceNote = BLACK_MONTH.active && isBag ? BLACK_MONTH.bagPriceNote : null;
   // Bag delivery-time box (lib/delivery-time.ts): "H väskor" (incl. Noélle Mini) -> regular, other bags -> 3–4 weeks.
   const deliveryTimeNote = getDeliveryTimeNote(collectionHandles);
+  // 3D size guide (lib/bag-size/spec.ts): only when the product's real width/height/depth can be
+  // read unambiguously -- otherwise null and no button, never invented measurements.
+  const bagSize = getBagSizeSpec({ title: product.title, descriptionHtml: product.description_html, tags: product.tags, templateSuffix: product.template_suffix });
 
   return (
     <ProductDetail
@@ -80,6 +84,7 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
       promoBox={promoBox}
       salePriceNote={salePriceNote}
       deliveryTimeNote={deliveryTimeNote}
+      bagSize={bagSize}
     />
   );
 }

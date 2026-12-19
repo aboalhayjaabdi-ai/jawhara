@@ -12,6 +12,8 @@ import { addRecentlyViewed } from "@/lib/recently-viewed";
 import { trackViewContent } from "@/lib/marketing/events";
 import { SALE_LABEL } from "@/lib/campaign";
 import { ProductGallery } from "@/components/product/product-gallery";
+import { BagSizeButton } from "@/components/product/bag-size-guide/bag-size-button";
+import type { BagSizeSpec } from "@/lib/bag-size/spec";
 
 type Variant = {
   id: string;
@@ -335,6 +337,7 @@ export function ProductDetail({
   promoBox = null,
   salePriceNote = null,
   deliveryTimeNote = null,
+  bagSize = null,
 }: {
   // products.id -- same id the Meta/Google feed uses as g:id, needed so ViewContent/AddToCart
   // content_ids actually match a real catalog item instead of a variant id the catalog has no
@@ -379,6 +382,10 @@ export function ProductDetail({
    * none at all for H bags). Decided server-side from collections via lib/delivery-time.ts;
    * null (all non-bag products) renders nothing. */
   deliveryTimeNote?: string | null;
+  /** Real bag measurements for the 3D size guide (lib/bag-size/spec.ts), resolved server-side.
+   * null (non-bags, or bags without unambiguous Bredd/Höjd/Djup) renders no button. The 3D code
+   * itself is a lazily loaded chunk, fetched only when the guide is opened. */
+  bagSize?: BagSizeSpec | null;
 }) {
   // With a per-variant gallery, land on the color whose photo the collection cards show (position
   // 0) rather than simply the first variant in the list.
@@ -529,6 +536,8 @@ export function ProductDetail({
               Storlekstabell
             </Link>
           )}
+
+          {bagSize && <BagSizeButton spec={bagSize} title={title} />}
 
           {/* The whole offer box (not just its link) is hidden on products that aren't in the live
               "Valfri Plånbok" discount -- the box would otherwise promise a deal checkout won't give. */}
