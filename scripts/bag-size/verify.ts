@@ -199,6 +199,9 @@ for (const shape of SHAPES) {
           check(shape === "clutch" ? world.min.y < grip && world.max.y > grip - 8 : world.max.y < grip, `${tag}: bag at the hand (bag ${world.min.y.toFixed(1)}-${world.max.y.toFixed(1)} cm, grip ${grip.toFixed(1)} cm)`);
         }
         if (mode === "shoulder") check(world.max.y < shoulderY - 20 && world.min.x > 0, `${tag}: bag under the shoulder, at the side`);
+        // ...and AT the side, not slid round behind the back: its front edge stays forward of the
+        // side's midline (z = 0), so at least part of the bag is always beside the hip.
+        if (mode === "shoulder") check(world.max.z > 0.9, `${tag}: bag at the side, not behind the body (front edge z ${world.max.z.toFixed(1)} cm)`);
         if (mode === "crossbody") check(world.min.z > 0 && world.max.y <= 0.61 * H, `${tag}: bag in front at the hip`);
         check(pl.straps.every((s) => s.points.every((p) => Number.isFinite(p.x + p.y + p.z))), `${tag}: strap geometry finite`);
         // Straps: continuous, never through the body or the dress, and resting ON the shoulder --

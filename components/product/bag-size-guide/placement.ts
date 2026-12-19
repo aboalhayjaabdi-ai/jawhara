@@ -287,11 +287,12 @@ function computePlacementUncached(shape: BagShape, mode: CarryMode, W: number, H
       return [{ radius: STRAP_RADIUS, points: drapeOverShoulder(front, back, xOnTop, H, STRAP_RADIUS), flat: { ...FLAT_STRAP, hint: X_AXIS.clone() }, rings: true }];
     };
     // The arm hangs outside the strap and rests against the bag: upper arm out just enough,
-    // forearm hanging down outside it. A deep bag (a big tote) can't sit under a relaxed arm, so --
-    // like in real life -- it is pushed a little back along the hip while the arm swings slightly
-    // forward in front of it. Of the combinations that keep the arm relaxed, the least contrived wins.
-    const MAX_NATURAL_ABDUCTION = 36;
-    const MAX_SHIFT = W / 2 + 10;
+    // forearm hanging down outside it. Under the armpit the bag pushes the arm out a little; a deep
+    // bag (a big tote) can also slide a little back along the hip while the arm swings slightly
+    // forward in front of it. It never slides so far that it hangs behind the body: most of the bag
+    // stays at the side. Of the combinations that keep the arm natural, the least contrived wins.
+    const MAX_NATURAL_ABDUCTION = 44;
+    const MAX_SHIFT = Math.max(4, W / 2 - 5);
     const solveFor = (z: number, shoulderFlexDeg: number, maxAbductionDeg?: number) => {
       const box = bagBox(x, top, z, W, Hb, D, true);
       const straps = strapsFor(z);
@@ -313,15 +314,13 @@ function computePlacementUncached(shape: BagShape, mode: CarryMode, W: number, H
     };
     let best: { pose: ArmPose; z: number; cost: number } | null = null;
     for (const flex of [0, 12, 22, 30]) {
-      for (let shift = 0; shift <= MAX_SHIFT; shift += 2) {
-        const cost = shift + flex * 0.35;
+      for (let shift = 0; shift <= MAX_SHIFT + 1e-6; shift += 2) {
+        const cost = shift * 0.8 + flex * 0.3;
         if (best && cost >= best.cost) break;
         const pose = solveFor(-shift, flex, MAX_NATURAL_ABDUCTION);
-        if (pose.abductionDeg <= MAX_NATURAL_ABDUCTION) {
-          const total = cost + pose.abductionDeg * 0.15;
-          if (!best || total < best.cost) best = { pose, z: -shift, cost: total };
-          break;
-        }
+        if (pose.abductionDeg > MAX_NATURAL_ABDUCTION) continue;
+        const total = cost + Math.max(0, pose.abductionDeg - 12) * 0.45;
+        if (!best || total < best.cost) best = { pose, z: -shift, cost: total };
       }
     }
     // Very deep bags: no relaxed pose exists, so take the bag at the shift limit with whatever lift
