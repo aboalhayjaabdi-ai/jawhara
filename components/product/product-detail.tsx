@@ -588,7 +588,7 @@ export function ProductDetail({
             </Link>
           )}
 
-          {bagSize && <BagSizeButton spec={bagSize} title={title} />}
+          {bagSize && <BagSizeButton spec={bagSize} title={title} image={galleryImages[0] ?? null} />}
 
           {/* The whole offer box (not just its link) is hidden on products that aren't in the live
               "Valfritt Smycke" discount -- the box would otherwise promise a deal checkout won't give. */}

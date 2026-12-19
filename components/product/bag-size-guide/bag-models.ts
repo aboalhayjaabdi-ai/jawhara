@@ -39,6 +39,8 @@ export type BagModel = {
   bodyMeshes: Mesh[];
   /** Where handles/straps attach on the top edge, in local coordinates. */
   topY: number;
+  /** For a shaped (photo) body: the top edge's height at local x, when it isn't flat at topY. */
+  topAt?: (x: number) => number;
   /** The bag's own materials (straps and handles are made of the same leather/fabric). */
   materials: BagMaterials;
   dispose(): void;

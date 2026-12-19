@@ -4,6 +4,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { STATURE_DEFAULT_CM, STATURE_MAX_CM, STATURE_MIN_CM } from "@/lib/bag-size/anthropometry";
 import { BAG_SHAPE_LABEL, CARRY_MODE_LABEL, formatCm, type BagSizeSpec, type CarryMode } from "@/lib/bag-size/spec";
 import { BACKGROUND, BagSizeScene, type ViewName } from "./scene";
+import jawharaImageLoader from "@/lib/image-loader";
+
+/** The product photo at a size that is sharp on the model but quick to load. */
+function bagPhotoUrl(src: string) {
+  return jawharaImageLoader({ src, width: 960 });
+}
 
 const VIEWS: { id: ViewName; label: string }[] = [
   { id: "front", label: "Framifrån" },
@@ -33,7 +39,7 @@ function Segmented<T extends string>({ options, value, onChange, label }: { opti
   );
 }
 
-export default function BagSizeModal({ spec, title, onClose }: { spec: BagSizeSpec; title: string; onClose: () => void }) {
+export default function BagSizeModal({ spec, title, image, onClose }: { spec: BagSizeSpec; title: string; image?: string | null; onClose: () => void }) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -44,6 +50,7 @@ export default function BagSizeModal({ spec, title, onClose }: { spec: BagSizeSp
   const [showDims, setShowDims] = useState(false);
   const [hintVisible, setHintVisible] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [photoShown, setPhotoShown] = useState(false);
   const headingId = useId();
   const sliderId = useId();
 
@@ -52,17 +59,18 @@ export default function BagSizeModal({ spec, title, onClose }: { spec: BagSizeSp
     if (!canvasRef.current || !labelsRef.current) return;
     let scene: BagSizeScene;
     try {
-      scene = new BagSizeScene(canvasRef.current, labelsRef.current, spec);
+      scene = new BagSizeScene(canvasRef.current, labelsRef.current, spec, image ? bagPhotoUrl(image) : null);
     } catch {
       setFailed(true);
       return;
     }
+    scene.onChange = () => setPhotoShown(scene.photoShown);
     sceneRef.current = scene;
     return () => {
       scene.dispose();
       sceneRef.current = null;
     };
-  }, [spec]);
+  }, [spec, image]);
 
   useEffect(() => {
     sceneRef.current?.setStature(stature);
@@ -83,7 +91,8 @@ export default function BagSizeModal({ spec, title, onClose }: { spec: BagSizeSp
     el.dataset.bagSize = `${m.bagWidthCm.toFixed(2)}x${m.bagHeightCm.toFixed(2)}x${m.bagDepthCm.toFixed(2)}`;
     el.dataset.mannequinHeight = m.mannequinHeightCm.toFixed(2);
     el.dataset.carryMode = mode;
-  }, [stature, mode]);
+    el.dataset.bagPhoto = photoShown ? "1" : "0";
+  }, [stature, mode, photoShown]);
 
   // Modal behaviour: lock page scroll, Escape closes, keep Tab inside the dialog.
   useEffect(() => {
@@ -246,8 +255,15 @@ export default function BagSizeModal({ spec, title, onClose }: { spec: BagSizeSp
           </label>
 
           <p className="mt-7 border-t border-black/10 pt-4 text-[11px] leading-[1.6] text-black/50">
-            Modellen illustrerar väskans storlek i förhållande till en kropp och är skalenlig: 1 cm är 1 cm. Väskan visas som en generell{" "}
-            {BAG_SHAPE_LABEL[spec.shape].toLowerCase()} och produktens utseende kan avvika. Handtag och rem är illustrerade och ingår inte i måtten.
+            Modellen illustrerar väskans storlek i förhållande till en kropp och är skalenlig: 1 cm är 1 cm.{" "}
+            {photoShown ? (
+              <>Väskans form och utseende är hämtade från produktbilden och anpassade till de exakta måtten; detaljer kan avvika.</>
+            ) : (
+              <>
+                Väskan visas som en generell {BAG_SHAPE_LABEL[spec.shape].toLowerCase()} och produktens utseende kan avvika.
+              </>
+            )}{" "}
+            Handtag och rem är illustrerade och ingår inte i måtten.
           </p>
         </aside>
       </div>

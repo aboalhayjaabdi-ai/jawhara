@@ -20,7 +20,7 @@ const BagSizeModal = dynamic(loadModal, {
   ),
 });
 
-export function BagSizeButton({ spec, title }: { spec: BagSizeSpec; title: string }) {
+export function BagSizeButton({ spec, title, image }: { spec: BagSizeSpec; title: string; image?: string | null }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const preload = useCallback(() => {
@@ -49,6 +49,7 @@ export function BagSizeButton({ spec, title }: { spec: BagSizeSpec; title: strin
         <BagSizeModal
           spec={spec}
           title={title}
+          image={image}
           onClose={() => {
             setOpen(false);
             buttonRef.current?.focus();

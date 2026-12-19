@@ -27,7 +27,9 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { STATURE_DEFAULT_CM, STATURE_MAX_CM } from "@/lib/bag-size/anthropometry";
 import { formatCm, type BagSizeSpec, type CarryMode } from "@/lib/bag-size/spec";
 import { createBagModel, type BagModel } from "./bag-models";
-import { flatStrapGeometry, strapRingGeometry } from "./strap-geometry";
+import { chainGeometry, flatStrapGeometry, strapRingGeometry } from "./strap-geometry";
+import { loadBagPhoto } from "./photo-bag";
+import { createPhotoBagModel } from "./photo-bag-model";
 import { createMannequin, type Mannequin } from "./mannequin";
 import { computePlacement } from "./placement";
 
@@ -68,10 +70,14 @@ export class BagSizeScene {
   private reducedMotion: boolean;
   private disposed = false;
 
+  /** True once the bag is shown in its own photo's shape and look (see loadPhoto). */
+  photoShown = false;
+
   constructor(
     private container: HTMLElement,
     private labelLayer: HTMLElement,
-    private spec: BagSizeSpec
+    private spec: BagSizeSpec,
+    photoUrl?: string | null
   ) {
     this.mode = spec.carryModes[0];
     this.reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -152,7 +158,35 @@ export class BagSizeScene {
     this.resize();
     this.setView("overview", true);
     this.loop();
+    if (photoUrl) void this.loadPhoto(photoUrl);
   }
+
+  /**
+   * Swap the generic model for one made from the product's own photo (its silhouette, colours and
+   * surface), once that has loaded and been checked against the real width and height. Until then,
+   * or if the photo can't be used, the generic model stays.
+   */
+  private async loadPhoto(url: string) {
+    const { widthCm: W, heightCm: H, depthCm: D } = this.spec;
+    const photo = await loadBagPhoto(url, W, H);
+    if (!photo || this.disposed) return;
+    const a = photo.analysis;
+    const model = createPhotoBagModel({ outline: a.outline, texture: photo.texture, bodyColor: a.bodyColor, strapColor: a.strapColor }, W, H, D, {
+      material: this.spec.material ?? "leather",
+      chain: this.spec.chain,
+    });
+    this.bagPivot.remove(this.bag.group);
+    this.bag.dispose();
+    this.bag = model;
+    this.bagPivot.add(model.group);
+    this.photoShown = true;
+    this.layout();
+    if (this.view === "detail") this.setView("detail", true);
+    this.onChange?.();
+  }
+
+  /** Called when something the UI may show changes (the photo model arriving). */
+  onChange?: () => void;
 
   // --- public API ------------------------------------------------------------------------------
 
@@ -279,12 +313,33 @@ export class BagSizeScene {
     this.bagPivot.rotation.y = p.bagRotationY;
 
     this.clearGroup(this.strapGroup);
+    // A shaped (photo) body's top isn't flat: straps and handles end on its real top edge.
+    const topAt = this.bag.topAt;
+    if (topAt) {
+      this.bagPivot.updateMatrixWorld(true);
+      const inv = this.bag.group.matrixWorld.clone().invert();
+      for (const s of p.straps) {
+        const n = s.points.length;
+        for (const i of new Set([0, 1, n - 2, n - 1])) {
+          if (i < 0 || i >= n) continue;
+          const local = s.points[i].clone().applyMatrix4(inv);
+          if (local.y < -3.5 || local.y > 0.6) continue;
+          // The bag only turns about y, so local y is world y.
+          s.points[i].y += topAt(local.x) - this.bag.topY;
+        }
+      }
+    }
     // Straps and handles are made of the bag's own leather/fabric; metal rings where a strap
-    // meets the bag.
+    // meets the bag; a chain strap is a chain.
     const { body, trim, metal } = this.bag.materials;
     for (const s of p.straps) {
       let geometry: BufferGeometry;
-      if (s.flat) {
+      if (s.flat && s.rings && this.spec.chain) {
+        const chain = new Mesh(chainGeometry(s.points, s.flat.hint), metal);
+        chain.castShadow = true;
+        this.strapGroup.add(chain);
+        continue;
+      } else if (s.flat) {
         geometry = flatStrapGeometry(s.points, s.flat.width, s.flat.thickness, s.flat.hint);
         if (s.rings) {
           for (const end of geometry.userData.ends as { at: Vector3; dir: Vector3; across: Vector3 }[]) {

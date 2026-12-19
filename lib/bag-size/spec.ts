@@ -37,6 +37,8 @@ export type BagSizeSpec = {
   carryModes: CarryMode[];
   /** Surface the generic model is rendered with (from the "Material:" line; leather by default). */
   material: BagMaterial;
+  /** The shoulder/crossbody strap is a metal chain ("kedjerem", "guldfärgad kedja"). */
+  chain?: "gold" | "silver";
   source: "tag" | "description";
 };
 
@@ -181,6 +183,17 @@ function shapeFromText(text: string): BagShape | null {
 const STRAP_PROSE_RE = /axelrem|axelband|kedjerem|\bkedja\b|\bkedjan\b|\brem\b|\bremmen\b/;
 const HANDLE_PROSE_RE = /handtag/;
 
+/**
+ * A chain strap: "kedjerem", or a chain with no separate strap mentioned ("guldfärgad kedja",
+ * "tunn kedja"). A chain that is only the handle ("kedja som handtag") or that comes alongside a
+ * leather strap ("handtag, kedja och avtagbar rem") isn't the strap that goes over the shoulder.
+ */
+function chainFrom(prose: string): "gold" | "silver" | undefined {
+  const chain = /kedjerem/.test(prose) || (/\bkedja\b/.test(prose) && !/kedja som handtag/.test(prose) && !/axelrem|axelband|\brem\b|\bremmen\b|läderrem/.test(prose));
+  if (!chain) return undefined;
+  return /silver/.test(prose) && !/guld/.test(prose) ? "silver" : "gold";
+}
+
 /** Size-only fallback for descriptions with no bag noun (only "Material/Mått/Axelrem" lines). */
 function shapeFromSize(w: number, h: number, d: number, hasStrap: boolean, hasHandle: boolean): BagShape {
   if (w >= 35 || h >= 30) return "tote";
@@ -248,7 +261,10 @@ export function getBagSizeSpec(product: {
   // An "axelväska" or crossbody bag has a strap even when no line says so; a flat bag that is only
   // a shoulder bag because of its handle (see shapeFromSize) doesn't.
   const strap = hasStrap || shape === "crossbody" || (shape === "shoulder" && !(dims.depthCm <= 4 && !hasStrap && !shapeFromText(prose) && !tagShape));
-  return { ...dims, shape, hasStrap: strap, carryModes: carryModesFor(shape, strap, dims.widthCm), material: materialFrom(lines, prose), source };
+  const spec: BagSizeSpec = { ...dims, shape, hasStrap: strap, carryModes: carryModesFor(shape, strap, dims.widthCm), material: materialFrom(lines, prose), source };
+  const chain = chainFrom(proseLc);
+  if (chain) spec.chain = chain;
+  return spec;
 }
 
 /** "25,5 cm" -- Swedish decimal comma, no trailing ",0". */

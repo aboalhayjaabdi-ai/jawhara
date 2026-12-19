@@ -109,3 +109,63 @@ export function strapRingGeometry(at: Vector3, dir: Vector3, across: Vector3, st
   g.translate(at.x + x.x * R * 0.55, at.y + x.y * R * 0.55, at.z + x.z * R * 0.55);
   return g;
 }
+
+/**
+ * A metal chain along a polyline (a chain strap): oval links, each turned a quarter turn from the
+ * last, as one merged geometry. Uses the same rotation-minimising frame idea as the flat strap, so
+ * the links don't spin round the chain.
+ */
+export function chainGeometry(points: Vector3[], hint: Vector3, linkLength = 1.15, wire = 0.11): BufferGeometry {
+  const curve = new CatmullRomCurve3(points, false, "centripetal");
+  const length = curve.getLength();
+  const pitch = linkLength * 0.74; // links overlap where they interlock
+  const count = Math.max(2, Math.floor(length / pitch));
+  const R = linkLength / 2 / 1.3 - wire / 2;
+  const link = new TorusGeometry(R, wire, 6, 14);
+  link.scale(1.3, 1, 1); // oval along its own x
+  link.deleteAttribute("uv");
+  const parts: BufferGeometry[] = [];
+  let side = hint.clone();
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const at = curve.getPointAt(t);
+    const x = curve.getTangentAt(t).normalize();
+    side = side.addScaledVector(x, -side.dot(x));
+    if (side.lengthSq() < 1e-6) side = new Vector3(0, 1, 0).cross(x);
+    side.normalize();
+    const up = x.clone().cross(side);
+    // Alternate links lie in the two planes through the chain's direction.
+    const y = i % 2 === 0 ? side : up;
+    const z = x.clone().cross(y);
+    const g = link.clone();
+    g.applyMatrix4(new Matrix4().makeBasis(x, y, z).setPosition(at));
+    parts.push(g);
+  }
+  link.dispose();
+  // Merge by hand (positions, normals, indices): no extra import for a simple, uniform mesh.
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const idx: number[] = [];
+  let offset = 0;
+  for (const g of parts) {
+    const p = g.getAttribute("position");
+    const nn = g.getAttribute("normal");
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nor.push(nn.getX(i), nn.getY(i), nn.getZ(i));
+    }
+    const index = g.getIndex()!;
+    for (let i = 0; i < index.count; i++) idx.push(index.getX(i) + offset);
+    offset += p.count;
+    g.dispose();
+  }
+  const out = new BufferGeometry();
+  out.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  out.setAttribute("normal", new Float32BufferAttribute(nor, 3));
+  out.setIndex(idx);
+  out.userData.ends = [
+    { at: curve.getPointAt(0), dir: curve.getTangentAt(0).normalize(), across: hint.clone() },
+    { at: curve.getPointAt(1), dir: curve.getTangentAt(1).normalize().negate(), across: hint.clone() },
+  ];
+  return out;
+}

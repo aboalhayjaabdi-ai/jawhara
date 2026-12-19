@@ -62,6 +62,17 @@ få knappen:
   medan armen svänger fram framför den, men aldrig så långt att den hamnar bakom kroppen
   (verify kontrollerar att framkanten alltid ligger framför sidans mittlinje).
 - Måttlinjerna är avstängda från början; kunden slår på dem med "Visa måttlinjer".
+- **Väskan efter produktbilden.** När guiden öppnas läses produktens första bild (den valda färgens
+  bild) i webbläsaren: bakgrunden tas bort, remmar, kedjor, handtag och hängen skalas bort, och kvar
+  blir väskans kropp. Dess kontur blir väskans form (med riktiga sidor i väskans djup, mjuka kanter
+  och lätt fylliga paneler) och själva bilden blir väskans yta, fram och bak. Sidorna får väskans
+  egen grundfärg och remmarna färgen de har på bilden; kedjeremmar ("kedjerem", "guldfärgad kedja")
+  ritas som en kedja i guld eller silver. Formen sträcks alltid till exakt B × H × D. Bilden används
+  bara om dess proportioner stämmer med måtten (höjd/bredd inom ungefär ±30 %); annars, och tills
+  bilden har laddats, visas den generella modellen. 2026-12-19 gick 192 av 205 väskbilder igenom;
+  de som inte gör det är främst vita väskor mot vit bakgrund och bilder med en bred rem framför
+  väskan. Koden: `photo-analysis.ts` (ren pixelanalys, testas i verify), `photo-bag.ts`
+  (laddning och textur) och `photo-bag-model.ts` (geometrin).
 - Väskorna får material efter raden "Material:" i beskrivningen: canvas, denim, linne, jacquard
   m.fl. ritas som vävt tyg (med läderkant, läderbotten och läderhandtag på totes), allt annat som
   narvat läder. Texturerna ritas i koden (inga bildfiler). Väskorna har mjukt fylliga sidor,

@@ -17,6 +17,8 @@ import { Box3, Matrix4, Mesh, Quaternion, Vector3 } from "three";
 import { createBagModel } from "@/components/product/bag-size-guide/bag-models";
 import { createMannequin } from "@/components/product/bag-size-guide/mannequin";
 import { computePlacement } from "@/components/product/bag-size-guide/placement";
+import { analyzeBagPhoto, photoMatchesSize } from "@/components/product/bag-size-guide/photo-analysis";
+import { createPhotoBagModel } from "@/components/product/bag-size-guide/photo-bag-model";
 import { HEAD, SHOULDER, armJoints, armRadiusAt, legAt, trunkAt, type ArmPose } from "@/lib/bag-size/anthropometry";
 import { getBagSizeSpec, parseMattValue, type BagShape, type CarryMode } from "@/lib/bag-size/spec";
 
@@ -96,6 +98,69 @@ for (const shape of SHAPES) {
     const s = box.getSize(new Vector3());
     check(near(s.x, W) && near(s.y, H) && near(s.z, D), `${shape} ${W}×${H}×${D} measured ${s.x.toFixed(3)}×${s.y.toFixed(3)}×${s.z.toFixed(3)}`);
     check(near(box.max.y, 0) && near(box.min.y, -H) && near(box.min.x, -W / 2) && near(box.min.z, -D / 2), `${shape} ${W}×${H}×${D} local frame (top at y=0, centred)`);
+  }
+}
+
+{
+  // Bags made from their own photo: a synthetic studio shot (plain background, soft shadow, a dark
+  // bag with a thin strap loop over it and a charm) must give back just the body, in proportion.
+  const w = 400;
+  const h = 300;
+  const data = new Uint8ClampedArray(w * h * 4);
+  const set = (x: number, y: number, c: [number, number, number]) => {
+    const i = (y * w + x) * 4;
+    data[i] = c[0];
+    data[i + 1] = c[1];
+    data[i + 2] = c[2];
+    data[i + 3] = 255;
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) set(x, y, [240, 239, 235]);
+  // Soft shadow under the bag.
+  for (let y = 250; y < 262; y++) for (let x = 90; x < 310; x++) set(x, y, [240 - (262 - y), 239 - (262 - y), 235 - (262 - y)]);
+  // Body 200 × 120 px with rounded bottom corners, plus a 4 px strap arching 80 px above it.
+  for (let y = 130; y < 250; y++) {
+    for (let x = 100; x < 300; x++) {
+      const cx = x < 115 ? 115 : x > 285 ? 285 : x;
+      const cy = y > 235 ? 235 : y;
+      if ((x - cx) ** 2 + (y - cy) ** 2 <= 15 * 15) set(x, y, [40 + ((x * 7 + y * 3) % 9), 32, 28]);
+    }
+  }
+  for (let a = 0; a <= Math.PI; a += 0.002) {
+    for (let t = -2; t <= 2; t++) {
+      const x = Math.round(200 + (95 + t) * Math.cos(a));
+      const y = Math.round(130 - (80 + t) * Math.sin(a));
+      set(x, y, [150, 110, 70]);
+    }
+  }
+  for (let y = 250; y < 270; y++) for (let x = 296; x < 299; x++) set(x, y, [200, 170, 90]); // charm string
+  const a = analyzeBagPhoto({ width: w, height: h, data });
+  check(!!a && Math.abs(a.box.x0 - 100) <= 3 && Math.abs(a.box.x1 - 300) <= 3 && Math.abs(a.box.y0 - 130) <= 3 && Math.abs(a.box.y1 - 250) <= 4, `photo: body found without strap, shadow or charm (box ${a && JSON.stringify(a.box)})`);
+  check(!!a && photoMatchesSize(a, 30, 18) && !photoMatchesSize(a, 30, 30), `photo: proportions checked against the real size (aspect ${a?.aspect.toFixed(2)})`);
+  check(!!a && !!a.strapColor && Math.abs(a.strapColor[0] - 150) < 20, `photo: strap colour read from the photo (${a?.strapColor})`);
+  // A photo-shaped body is exactly W × H × D too, for any outline (rounded, saddle-like, concave).
+  const saddle: [number, number][] = [];
+  for (let i = 0; i < 90; i++) {
+    const t = (i / 90) * Math.PI * 2;
+    saddle.push([0.5 + 0.5 * Math.cos(t) * (1 - 0.25 * Math.sin(t) ** 2), 0.5 + 0.5 * Math.sin(t) * (0.8 + 0.2 * Math.cos(2 * t))]);
+  }
+  const shapes: [string, [number, number][]][] = [["photo outline", a?.outline ?? []], ["saddle outline", saddle]];
+  for (const [name, outline] of shapes) {
+    if (outline.length < 3) continue;
+    for (const [W, H, D] of SIZES) {
+      const m = createPhotoBagModel({ outline, texture: null, bodyColor: [60, 50, 40], strapColor: null }, W, H, D);
+      const box = new Box3();
+      for (const mesh of m.bodyMeshes) {
+        mesh.geometry.computeBoundingBox();
+        box.union(mesh.geometry.boundingBox!);
+      }
+      const sz = box.getSize(new Vector3());
+      check(near(sz.x, W) && near(sz.y, H) && near(sz.z, D) && near(box.max.y, 0) && near(box.min.x, -W / 2) && near(box.min.z, -D / 2), `${name} ${W}×${H}×${D} measured ${sz.x.toFixed(3)}×${sz.y.toFixed(3)}×${sz.z.toFixed(3)}`);
+      const pos = m.bodyMeshes[0].geometry.getAttribute("position");
+      let finite = true;
+      for (let i = 0; i < pos.count; i++) finite &&= Number.isFinite(pos.getX(i) + pos.getY(i) + pos.getZ(i));
+      check(finite, `${name} ${W}×${H}×${D}: geometry finite`);
+      m.dispose();
+    }
   }
 }
 
