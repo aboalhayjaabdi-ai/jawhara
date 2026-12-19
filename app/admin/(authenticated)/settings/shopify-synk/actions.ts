@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin, requireFullAdmin, logAdminAction } from "@/lib/admin/auth";
 import { syncMissingProductsToStore3 } from "@/lib/shopify/store3-product-sync";
 
-// TEMPORARY (with page.tsx): one-off sync of the new bags into store3. Remove once it has run.
+// Server actions for page.tsx: sync new site products into store3.
 
 export async function previewStore3ProductSync() {
   const admin = await requireAdmin();

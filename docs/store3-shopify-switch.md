@@ -71,3 +71,17 @@ checkout, order sync and discounts use ids; the gift line uses a fixed variant i
 scripts in `scripts/store3-shopify/` that match products by handle (`import-catalog.ts`,
 `verify-and-map.ts`) would no longer match: do not re-run them against store3 without changing
 that first. Read-only health check: `python3 scripts/monitoring/shopify-handle-check.py`.
+
+## New products after the switch (2026-12-19)
+
+Products added on the site later are created in store3 from admin: Inställningar → "Synka nya
+produkter till Shopify" (`/admin/settings/shopify-synk`, `lib/shopify/store3-product-sync.ts`).
+Same minimal catalog as above: title, status, one variant (price, compare-at price, SKU, inventory
+settings), no description, vendor, tags, SEO, images or collections, published to the same sales
+channels as the existing store3 products (Headless). Each gets a random-looking 8-character handle
+(derived from the site's product uuid, so a rerun never duplicates). Only products without variants
+are synced; others are listed as skipped.
+
+2026-12-19: 164 new bags synced this way (no SKU or barcode, nothing mentioning the site); their
+handles are appended to `docs/shopify-handles.csv`. The temporary API route used for that run was
+removed.
