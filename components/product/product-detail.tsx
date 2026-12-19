@@ -284,13 +284,16 @@ function AccordionRow({
   );
 }
 
-function SpecTable({ html }: { html: string }) {
+// hideFreeText: the product's own prose is shown up top instead (see ProductDetail) -- only the
+// label/value rows stay in the accordion.
+function SpecTable({ html, hideFreeText = false }: { html: string; hideFreeText?: boolean }) {
   const { rows, freeText } = useMemo(() => parseSpecContent(html), [html]);
   return (
     <>
-      {freeText.map((t, i) => (
-        <p key={i}>{t}</p>
-      ))}
+      {!hideFreeText &&
+        freeText.map((t, i) => (
+          <p key={i}>{t}</p>
+        ))}
       {rows.length > 0 && (
         <div className="divide-y divide-line">
           {rows.map((r, i) => (
@@ -389,6 +392,16 @@ export function ProductDetail({
     return defaultVariant?.option1 ?? sizeOptions[0] ?? null;
   });
   const { addItem } = useCartActions();
+
+  // A description with both its own prose and "Label: value" spec rows (e.g. the bags added in
+  // Dec 2026) shows the prose up top in place of the category intro, and only the rows under
+  // Specifikationer. Descriptions that are only prose (rings, earrings) or only rows (older bags)
+  // render exactly as before.
+  const topDescription = useMemo(() => {
+    if (!descriptionHtml) return [];
+    const { rows, freeText } = parseSpecContent(descriptionHtml);
+    return rows.length > 0 ? freeText : [];
+  }, [descriptionHtml]);
 
   const variant = useMemo(() => {
     if (!sizeOptions.length) return variants[0];
@@ -504,8 +517,14 @@ export function ProductDetail({
             </div>
           )}
 
-          {content?.introParagraph && (
-            <p className="mt-4 text-sm leading-6 text-muted">{content.introParagraph}</p>
+          {topDescription.length > 0 ? (
+            topDescription.map((t, i) => (
+              <p key={i} className="mt-4 text-sm leading-6 text-muted">
+                {t}
+              </p>
+            ))
+          ) : (
+            content?.introParagraph && <p className="mt-4 text-sm leading-6 text-muted">{content.introParagraph}</p>
           )}
 
           {colorOptions && (
@@ -666,7 +685,7 @@ export function ProductDetail({
           <div className="mt-10 border-t border-line">
             {descriptionHtml && (
               <AccordionRow heading={content?.descriptionHeading ?? "Beskrivning"} defaultOpen index={1}>
-                <SpecTable html={descriptionHtml} />
+                <SpecTable html={descriptionHtml} hideFreeText={topDescription.length > 0} />
               </AccordionRow>
             )}
             {content?.accordionRows.map((row, i) => (
