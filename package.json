@@ -11,12 +11,14 @@
     "audit": "tsx scripts/shopify/audit.ts",
     "verify-storefront": "tsx scripts/shopify/verify-storefront-availability.ts",
     "test:email": "tsx --test tests/email/*.test.ts",
-    "test:profit": "tsx --test tests/profit/*.test.ts"
+    "test:profit": "tsx --test tests/profit/*.test.ts",
+    "verify:bag-size": "tsx scripts/bag-size/verify.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
+    "@types/three": "^0.181.0",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.5.34",
     "tailwindcss": "^3.4.17",
@@ -43,6 +45,7 @@
     "recharts": "^3.10.1",
     "resend": "^4.0.1",
     "sharp": "^0.35.5",
+    "three": "^0.181.2",
     "undici": "^7.30.5"
   },
   "overrides": {

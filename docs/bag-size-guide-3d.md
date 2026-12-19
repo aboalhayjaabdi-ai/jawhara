@@ -1,0 +1,57 @@
+# 3D-storleksguide för väskor
+
+Produktsidan visar knappen **”Se väskans storlek i 3D”** på varje väska vars verkliga mått går att
+läsa entydigt ur produktdatan. Knappen öppnar en modal där väskan visas i skala 1:1 (1 cm = 1 cm)
+bredvid en neutral kvinnlig mannequin (standard 170 cm, justerbar 150–190 cm). Väskans storlek
+ändras aldrig när längden ändras.
+
+## Var måtten kommer ifrån
+
+1. **Taggen `3d-matt:<bredd>x<höjd>x<djup>`** (cm, t.ex. `3d-matt:29x21x14` eller `3d-matt:25,5x20x6,5`).
+   Används först. Sätts i admin under Produkter → produkt → Taggar.
+2. **Beskrivningens ”Mått:”-rad**, men bara när den anger alla tre som *Bredd*, *Höjd* och *Djup*,
+   t.ex. `Mått: Bredd: 25,5 cm × Höjd: 20 cm × Djup: 6,5 cm`.
+
+Rader som använder ”Längd” läses inte automatiskt, eftersom katalogen använder ordet för olika
+axlar på olika produkter (”Längd 29 cm, Bredd 14 cm, Höjd 21 cm”, där Bredd egentligen är djupet,
+jämfört med ”Längd 18 cm, Bredd 25 cm”, där Längd är höjden). Mått som saknas fylls aldrig i med
+gissningar. Utan entydiga mått visas ingen knapp.
+
+## Väskform (valfritt)
+
+Formen styr bara vilken generell modell som ritas och hur den bärs, aldrig storleken. Den läses ur
+beskrivningen (”shoppingväska” → tote, ”axelväska” → axelväska, ”kameraväska” → crossbody osv.)
+och kan styras med taggen **`3d-typ:`** + `tote`, `handvaska`, `axelvaska`, `crossbody` eller
+`kuvertvaska`.
+
+## Täckning 2026-12-19
+
+206 av 260 aktiva väskprodukter får 3D-guiden automatiskt (78 axelväskor, 58 handväskor, 34 toter,
+20 crossbody, 16 kuvertväskor). Dessa saknar entydiga mått och behöver en `3d-matt:`-tagg för att
+få knappen:
+
+| Mått i beskrivningen | Produkter |
+| --- | --- |
+| Längd 29 cm, Bredd 14 cm, Höjd 21 cm, Handtag 13 cm | Joélle väska (10 st) |
+| Längd 22 cm, Bredd 7 cm, Djup 14 cm | Noélle Väska Mini (5 st) |
+| Längd 22 cm, Bredd 12 cm, Djup 9 cm | H sminkväska (6 st) |
+| Bredd: 18 cm × Längd: 15 cm | H väska liten (4 st) |
+| Längd 18 cm, Bredd 25 cm | Cami, Charlie, Clio, Cyra Väska (4 st) |
+| Längd 18 cm, Bredd 21 cm | Lady Väska (4 st) |
+| Längd 15 cm, Bredd 24 cm | Lilly Väska (3 st) |
+| Bredd: 19 cm × Höjd: 17 cm (djup saknas) | Kerstin väska |
+| Bredd + Längd / bara Bredd | gift sets: Camille, Carmen, Cass, Daria, Davina, Dela, Denna, Dora, Lacey, Lenni, Loa, Liora, Lola, Lorna, Luella |
+| Inga mått | Lea väska, Luz gift set |
+
+## Teknik
+
+- `lib/bag-size/spec.ts` tolkar mått och form (körs på servern, ingen 3D-kod).
+- `lib/bag-size/anthropometry.ts` innehåller kroppsproportionerna (ANSUR II, kvinnor, som andel av
+  längden), kroppsytefrågor och armlösaren.
+- `components/product/bag-size-guide/` innehåller Three.js-scenen, mannequinen, de parametriska
+  väskmodellerna (tote, handväska, axelväska, crossbody, kuvertväska) och modalen. Allt laddas som
+  en separat chunk först när kunden öppnar guiden (eller håller över knappen). Produktsidans egen
+  JS ökade med cirka 1,4 kB.
+- `npm run verify:bag-size` kontrollerar numeriskt att varje väskkropp är exakt B × H × D, att
+  mannequinen är exakt vald längd, att väskan aldrig skär kroppen i något bärsätt eller i någon
+  längd, och att väskans storlek är identisk vid 150, 170 och 190 cm.

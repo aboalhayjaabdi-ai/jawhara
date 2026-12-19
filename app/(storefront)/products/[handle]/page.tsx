@@ -10,6 +10,7 @@ import { ProductDetail } from "@/components/product/product-detail";
 import { RelatedProducts } from "@/components/product/related-products";
 import { ComplementaryProducts } from "@/components/product/complementary-products";
 import { BLACK_MONTH } from "@/lib/campaign";
+import { getBagSizeSpec } from "@/lib/bag-size/spec";
 
 export const revalidate = 900; // admin edits refresh these pages at once (revalidatePath); this only bounds staleness from other changes (e.g. stock after orders)
 
@@ -116,6 +117,9 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
   const isBag = (BLACK_MONTH.bagTemplateKeys as readonly string[]).includes(product.template_suffix ?? "");
   const promoBox = BLACK_MONTH.active && threeForTwoEligible ? { heading: BLACK_MONTH.threeForTwo.pdpHeading, body: BLACK_MONTH.threeForTwo.pdpBody } : null;
   const salePriceNote = BLACK_MONTH.active && isBag ? BLACK_MONTH.bagPriceNote : null;
+  // 3D size guide (lib/bag-size/spec.ts): only when the product's real width/height/depth can be
+  // read unambiguously -- otherwise null and no button, never invented measurements.
+  const bagSize = getBagSizeSpec({ title: product.title, descriptionHtml: product.description_html, tags: product.tags, templateSuffix: product.template_suffix });
 
   return (
     <>
@@ -148,6 +152,7 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
       colorOptions={colorOptions}
       promoBox={promoBox}
       salePriceNote={salePriceNote}
+      bagSize={bagSize}
     />
     </>
   );
