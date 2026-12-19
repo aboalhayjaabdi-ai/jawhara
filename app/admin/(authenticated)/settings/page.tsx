@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getStoreSettings } from "@/lib/admin/store-settings";
 import { StoreSettingsForm } from "@/components/admin/store-settings-form";
 import { PageHeader } from "@/components/admin/ui";
-import { IconChevronRight, IconTruck, IconDiscount, IconAnalytics, IconArrowRight, IconStaff, IconShield, IconList } from "@/components/admin/icons";
+import { IconChevronRight, IconTruck, IconDiscount, IconAnalytics, IconArrowRight, IconStaff, IconShield, IconList, IconRefresh } from "@/components/admin/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Inställningar" };
@@ -12,6 +12,7 @@ const SECTIONS = [
   { href: "/admin/settings/payments", label: "Betalningar", description: "Betalleverantör, kassa och betalningar", icon: IconDiscount },
   { href: "/admin/settings/marketing", label: "Marknadsföring och analys", description: "Spårningspixlar och Meta CAPI", icon: IconAnalytics },
   { href: "/admin/settings/redirects", label: "Omdirigeringar", description: "Skicka gamla länkar vidare till nya sidor", icon: IconArrowRight },
+  { href: "/admin/settings/shopify-synk", label: "Synka nya produkter till Shopify", description: "Gör nya produkter köpbara i kassan", icon: IconRefresh },
   { href: "/admin/staff", label: "Personal", description: "Konton och behörigheter", icon: IconStaff },
   { href: "/admin/security", label: "Säkerhet", description: "Tvåfaktorsautentisering för ditt konto", icon: IconShield },
   { href: "/admin/audit-log", label: "Aktivitetslogg", description: "Alla ändringar som gjorts i admin", icon: IconList },

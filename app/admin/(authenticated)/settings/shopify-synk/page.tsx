@@ -2,8 +2,9 @@ import { requireAdmin, requireFullAdmin } from "@/lib/admin/auth";
 import { PageHeader, Banner } from "@/components/admin/ui";
 import { applyStore3ProductSync, previewStore3ProductSync } from "./actions";
 
-// TEMPORARY (with actions.ts): one-off sync of the new bags into store3 (no images).
-// Loading the page only reads; the button creates the products. Remove once it has run.
+// Creates the site's new active products in store3 (no images, random handles, nothing that
+// points at the site; see lib/shopify/store3-product-sync.ts). Use it after adding new products.
+// Loading the page only reads; the button creates the products.
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -39,7 +40,8 @@ export default async function Store3ProductSyncPage({ searchParams }: { searchPa
 
       <Banner tone="info" className="mb-4">
         Produkterna nedan finns på sajten men inte i Shopify, så de går inte att köpa. Knappen skapar dem i Shopify utan bild,
-        beskrivning och taggar (som övriga produkter där) och kopplar dem till sajten. Sajten ändras inte i övrigt.
+        beskrivning och taggar och med slumpmässiga handles (som övriga produkter där), så inget i Shopify pekar på sajten.
+        Sedan kopplas de till sajten. Sajten ändras inte i övrigt. Använd knappen när du har lagt till nya produkter.
       </Banner>
 
       {error && <Banner tone="critical" className="mb-4">Kunde inte läsa: {error}</Banner>}
