@@ -1,0 +1,225 @@
+/**
+ * 3D size guide -- the product-data side (no three.js here, so this is safe to import from server
+ * components and costs nothing in the product page's own bundle).
+ *
+ * Turns a product's existing data into a `BagSizeSpec` (real width/height/depth in cm + a generic
+ * bag shape), or `null` when the product's real measurements can't be read unambiguously. Nothing
+ * is ever invented: no spec -> no "Se väskans storlek i 3D" button.
+ *
+ * Where the measurements come from, in priority order:
+ *   1. A product tag `3d-matt:<bredd>x<höjd>x<djup>` (cm, "," or "." decimals), e.g.
+ *      `3d-matt:29x21x14`. Lets the shop fix a product whose description is ambiguous, or add one
+ *      whose description has no measurements, from admin (Produkter -> Taggar) without a code change.
+ *   2. The description's "Mått:" line, ONLY when it labels all three as Bredd, Höjd and Djup
+ *      (206 of 260 active bags as of 2026-12-19, e.g. "Mått: Bredd: 25,5 cm × Höjd: 20 cm × Djup:
+ *      6,5 cm"). Lines that use "Längd" are skipped on purpose: the real catalog uses "Längd" for
+ *      different axes on different products ("Längd 29 cm, Bredd 14 cm, Höjd 21 cm" where Bredd is
+ *      clearly the depth, vs. "Längd 18 cm, Bredd 25 cm" where Längd is the height), so reading them
+ *      would mean guessing.
+ *
+ * Shape: a `3d-typ:<shape>` tag wins (tote | handvaska | axelvaska | crossbody | kuvertvaska),
+ * otherwise the bag noun in the product's own description ("shoppingväska" -> tote, "axelväska" ->
+ * shoulder, "kameraväska" -> crossbody, ...), otherwise a size-based fallback. The shape only picks
+ * which generic model is drawn and how it's carried -- the size always comes from the real numbers.
+ */
+
+export type BagShape = "tote" | "handbag" | "shoulder" | "crossbody" | "clutch";
+export type CarryMode = "hand" | "shoulder" | "crossbody";
+
+export type BagSizeSpec = {
+  widthCm: number;
+  heightCm: number;
+  depthCm: number;
+  shape: BagShape;
+  /** Description says "Axelrem: Medföljer" (or the shape implies a strap). */
+  hasStrap: boolean;
+  /** Carry modes offered in the viewer, default first. */
+  carryModes: CarryMode[];
+  source: "tag" | "description";
+};
+
+export const BAG_SHAPE_LABEL: Record<BagShape, string> = {
+  tote: "Tote / shoppingväska",
+  handbag: "Handväska",
+  shoulder: "Axelväska",
+  crossbody: "Crossbody",
+  clutch: "Kuvertväska / clutch",
+};
+
+export const CARRY_MODE_LABEL: Record<CarryMode, string> = {
+  hand: "I handen",
+  shoulder: "På axeln",
+  crossbody: "Crossbody",
+};
+
+const TAG_SHAPES: Record<string, BagShape> = {
+  tote: "tote",
+  shoppingvaska: "tote",
+  handvaska: "handbag",
+  handbag: "handbag",
+  axelvaska: "shoulder",
+  shoulder: "shoulder",
+  crossbody: "crossbody",
+  kuvertvaska: "clutch",
+  kuvert: "clutch",
+  clutch: "clutch",
+};
+
+/** Template suffixes whose products are bags (same list lib/campaign.ts uses for bag pages). */
+export const BAG_TEMPLATE_SUFFIXES = ["vaskor", "erbjudande-vaskor", "gift-sets"] as const;
+
+// Physically plausible bounds for a bag, cm. Outside these a parsed number is far more likely a
+// data-entry slip (mm typed as cm, a missing decimal comma) than a real bag -- better no 3D view
+// than a wildly wrong one.
+const MIN_CM = 1;
+const MAX_CM = 90;
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&times;|&#215;/gi, "×")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+}
+
+/** Plain text lines of a product description, split on paragraphs and <br>. */
+function descriptionLines(html: string): string[] {
+  return decodeEntities(html.replace(/<\/p>|<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""))
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+function toCm(value: string, unit: string | undefined): number | null {
+  const n = Number(value.replace(",", "."));
+  if (!Number.isFinite(n)) return null;
+  const cm = unit && unit.toLowerCase() === "mm" ? n / 10 : n;
+  return cm >= MIN_CM && cm <= MAX_CM ? cm : null;
+}
+
+/**
+ * Reads "Bredd/Höjd/Djup" from a "Mått:" value. Returns null unless all three are present exactly
+ * once and no ambiguous "Längd" label appears.
+ */
+export function parseMattValue(value: string): { widthCm: number; heightCm: number; depthCm: number } | null {
+  if (/längd/i.test(value)) return null;
+  const re = /(Bredd|Höjd|Djup)\s*:?\s*(\d+(?:[.,]\d+)?)\s*(cm|mm)?/gi;
+  const found: Record<string, number> = {};
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(value))) {
+    const key = m[1].toLowerCase();
+    if (key in found) return null; // the same axis twice -> can't tell which is right
+    const cm = toCm(m[2], m[3]);
+    if (cm == null) return null;
+    found[key] = cm;
+  }
+  if (found["bredd"] == null || found["höjd"] == null || found["djup"] == null) return null;
+  return { widthCm: found["bredd"], heightCm: found["höjd"], depthCm: found["djup"] };
+}
+
+function parseTagDimensions(tags: string[]): { widthCm: number; heightCm: number; depthCm: number } | null {
+  for (const raw of tags) {
+    const m = raw.trim().match(/^3d-matt\s*:\s*(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*(cm|mm)?$/i);
+    if (!m) continue;
+    const w = toCm(m[1], m[4]);
+    const h = toCm(m[2], m[4]);
+    const d = toCm(m[3], m[4]);
+    if (w != null && h != null && d != null) return { widthCm: w, heightCm: h, depthCm: d };
+  }
+  return null;
+}
+
+function parseTagShape(tags: string[]): BagShape | null {
+  for (const raw of tags) {
+    const m = raw.trim().toLowerCase().match(/^3d-typ\s*:\s*(.+)$/);
+    if (!m) continue;
+    const key = m[1].normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, "");
+    if (TAG_SHAPES[key]) return TAG_SHAPES[key];
+  }
+  return null;
+}
+
+// Bag nouns as the real descriptions write them, mapped to a generic shape. The earliest match in
+// the text wins, because the descriptions lead with the bag itself ("Liten shoppingväska ... med
+// lång axelrem och en tillhörande pung") and mention accessories later.
+const SHAPE_KEYWORDS: [RegExp, BagShape][] = [
+  [/shoppingväska|tote|resväska|weekendväska|strandväska/, "tote"],
+  [/kuvertväska|kuvert|clutch|pochette|plånboksväska|aftonväska|necessär|sminkväska/, "clutch"],
+  [/crossbody|kameraväska|messengerväska|kedjeväska|midjeväska|bältesväska|telefonväska/, "crossbody"],
+  [/axelväska|sadelformad|sadelväska|baguette|hobo/, "shoulder"],
+  [/handväska|hinkväska|bowlingväska|top handle/, "handbag"],
+];
+
+function shapeFromText(text: string): BagShape | null {
+  const t = text.toLowerCase();
+  let best: { idx: number; shape: BagShape } | null = null;
+  for (const [re, shape] of SHAPE_KEYWORDS) {
+    const m = t.match(re);
+    if (m && m.index != null && (!best || m.index < best.idx)) best = { idx: m.index, shape };
+  }
+  return best?.shape ?? null;
+}
+
+/** Size-only fallback for descriptions with no bag noun (only "Material/Mått/Axelrem" lines). */
+function shapeFromSize(w: number, h: number, d: number, hasStrap: boolean): BagShape {
+  if (w >= 35 || h >= 30) return "tote";
+  if (d <= 4) return "clutch";
+  if (hasStrap && w <= 24 && h <= 16) return "crossbody";
+  if (hasStrap) return "shoulder";
+  return "handbag";
+}
+
+function carryModesFor(shape: BagShape, hasStrap: boolean, widthCm: number): CarryMode[] {
+  switch (shape) {
+    case "tote":
+      // Small "shoppingväskor" (Klara, 17,5 cm) are carried by hand first; full-size totes on the shoulder.
+      if (widthCm < 30) return hasStrap ? ["hand", "shoulder", "crossbody"] : ["hand", "shoulder"];
+      return ["shoulder", "hand"];
+    case "handbag":
+      return hasStrap ? ["hand", "shoulder", "crossbody"] : ["hand"];
+    case "shoulder":
+      return ["shoulder", "crossbody"];
+    case "crossbody":
+      return ["crossbody", "shoulder"];
+    case "clutch":
+      return hasStrap ? ["hand", "shoulder", "crossbody"] : ["hand"];
+  }
+}
+
+export function getBagSizeSpec(product: {
+  title?: string | null;
+  descriptionHtml: string | null;
+  tags?: string[] | null;
+  templateSuffix?: string | null;
+}): BagSizeSpec | null {
+  const tags = product.tags ?? [];
+  const tagDims = parseTagDimensions(tags);
+  const isBagTemplate = (BAG_TEMPLATE_SUFFIXES as readonly string[]).includes(product.templateSuffix ?? "");
+  // Only bags get the guide automatically; any other product only via an explicit 3d-matt tag.
+  if (!isBagTemplate && !tagDims) return null;
+
+  const lines = product.descriptionHtml ? descriptionLines(product.descriptionHtml) : [];
+  let dims = tagDims;
+  let source: BagSizeSpec["source"] = "tag";
+  if (!dims) {
+    const mattLine = lines.find((l) => /^Mått\s*:/i.test(l));
+    dims = mattLine ? parseMattValue(mattLine.replace(/^Mått\s*:\s*/i, "")) : null;
+    source = "description";
+  }
+  if (!dims) return null;
+
+  const hasStrap = lines.some((l) => /^Axelrem\s*:\s*(medföljer|ja|ingår)/i.test(l));
+  const prose = lines.filter((l) => !/^[A-ZÅÄÖ][a-zåäö]+\s*:/.test(l)).join(" ");
+  const shape =
+    parseTagShape(tags) ?? shapeFromText(prose) ?? shapeFromText(product.title ?? "") ?? shapeFromSize(dims.widthCm, dims.heightCm, dims.depthCm, hasStrap);
+
+  const strap = hasStrap || shape === "shoulder" || shape === "crossbody";
+  return { ...dims, shape, hasStrap: strap, carryModes: carryModesFor(shape, strap, dims.widthCm), source };
+}
+
+/** "25,5 cm" -- Swedish decimal comma, no trailing ",0". */
+export function formatCm(cm: number): string {
+  const rounded = Math.round(cm * 10) / 10;
+  return `${String(rounded).replace(".", ",")} cm`;
+}
