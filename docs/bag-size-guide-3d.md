@@ -54,6 +54,10 @@ få knappen:
   båge över axelns ovansida. Remmen över kroppen går som en spänd diagonal över bröst och rygg och
   i en jämn båge runt höften.
 - Måttlinjerna är avstängda från början; kunden slår på dem med "Visa måttlinjer".
+- Väskorna får material efter raden "Material:" i beskrivningen: canvas, denim, linne, jacquard
+  m.fl. ritas som vävt tyg (med läderkant, läderbotten och läderhandtag på totes), allt annat som
+  narvat läder. Texturerna ritas i koden (inga bildfiler). Väskorna har mjukt fylliga sidor,
+  kantband, sömmar och D-ringar; totes är öppna upptill med foder. Allt ryms inom exakt B × H × D.
 - `components/product/bag-size-guide/` innehåller Three.js-scenen, mannequinen, de parametriska
   väskmodellerna (tote, handväska, axelväska, crossbody, kuvertväska) och modalen. Allt laddas som
   en separat chunk först när kunden öppnar guiden (eller håller över knappen). Produktsidans egen

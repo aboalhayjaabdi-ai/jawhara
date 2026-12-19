@@ -35,8 +35,21 @@ export type BagSizeSpec = {
   hasStrap: boolean;
   /** Carry modes offered in the viewer, default first. */
   carryModes: CarryMode[];
+  /** Surface the generic model is rendered with (from the "Material:" line; leather by default). */
+  material: BagMaterial;
   source: "tag" | "description";
 };
+
+export type BagMaterial = "leather" | "fabric";
+
+const FABRIC_RE = /canvas|denim|linne|tyg|jacquard|bomull|nylon|polyester|päls|teddy|filt|ull\b|stickad|virkad|sammet|manchester|tweed/i;
+
+/** "Material: Canvas" -> fabric, any leather/PU/unknown -> leather. Prose is only a fallback. */
+function materialFrom(lines: string[], prose: string): BagMaterial {
+  const line = lines.find((l) => /^Material\s*:/i.test(l));
+  if (line) return FABRIC_RE.test(line.replace(/^Material\s*:\s*/i, "")) && !/läder/i.test(line) ? "fabric" : "leather";
+  return /\bi [^.]*?(canvas|denim|linne|jacquard|nylon)/i.test(prose) ? "fabric" : "leather";
+}
 
 export const BAG_SHAPE_LABEL: Record<BagShape, string> = {
   tote: "Tote / shoppingväska",
@@ -215,7 +228,7 @@ export function getBagSizeSpec(product: {
     parseTagShape(tags) ?? shapeFromText(prose) ?? shapeFromText(product.title ?? "") ?? shapeFromSize(dims.widthCm, dims.heightCm, dims.depthCm, hasStrap);
 
   const strap = hasStrap || shape === "shoulder" || shape === "crossbody";
-  return { ...dims, shape, hasStrap: strap, carryModes: carryModesFor(shape, strap, dims.widthCm), source };
+  return { ...dims, shape, hasStrap: strap, carryModes: carryModesFor(shape, strap, dims.widthCm), material: materialFrom(lines, prose), source };
 }
 
 /** "25,5 cm" -- Swedish decimal comma, no trailing ",0". */

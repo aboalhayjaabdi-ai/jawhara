@@ -27,6 +27,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { STATURE_DEFAULT_CM, STATURE_MAX_CM } from "@/lib/bag-size/anthropometry";
 import { formatCm, type BagSizeSpec, type CarryMode } from "@/lib/bag-size/spec";
 import { createBagModel, type BagModel } from "./bag-models";
+import { flatStrapGeometry, strapRingGeometry } from "./strap-geometry";
 import { createMannequin, type Mannequin } from "./mannequin";
 import { computePlacement } from "./placement";
 
@@ -51,7 +52,6 @@ export class BagSizeScene {
   private strapGroup = new Group();
   private dimsGroup = new Group();
   private rulerGroup = new Group();
-  private strapMaterial = new MeshStandardMaterial({ color: "#1f1c1a", roughness: 0.5, metalness: 0.05 });
   private lineMaterial = new LineBasicMaterial({ color: "#000000", depthTest: false, transparent: true, opacity: 0.85 });
   private rulerMaterial = new LineBasicMaterial({ color: "#7a756c", transparent: true, opacity: 0.55 });
   private labels: Label[] = [];
@@ -120,7 +120,7 @@ export class BagSizeScene {
     this.mannequin = createMannequin();
     this.scene.add(this.mannequin.group);
 
-    this.bag = createBagModel(spec.shape, spec.widthCm, spec.heightCm, spec.depthCm);
+    this.bag = createBagModel(spec.shape, spec.widthCm, spec.heightCm, spec.depthCm, { material: spec.material ?? "leather" });
     this.bagPivot.add(this.bag.group);
     this.bagPivot.add(this.dimsGroup);
     this.dimsGroup.visible = this.showDims;
@@ -247,7 +247,6 @@ export class BagSizeScene {
     this.clearGroup(this.strapGroup);
     this.clearGroup(this.dimsGroup);
     this.clearGroup(this.rulerGroup);
-    this.strapMaterial.dispose();
     this.lineMaterial.dispose();
     this.rulerMaterial.dispose();
     this.scene.traverse((o) => {
@@ -280,11 +279,28 @@ export class BagSizeScene {
     this.bagPivot.rotation.y = p.bagRotationY;
 
     this.clearGroup(this.strapGroup);
+    // Straps and handles are made of the bag's own leather/fabric; metal rings where a strap
+    // meets the bag.
+    const { body, trim, metal } = this.bag.materials;
     for (const s of p.straps) {
-      const curve = new CatmullRomCurve3(s.points, false, "centripetal");
-      const tube = new Mesh(new TubeGeometry(curve, Math.max(24, s.points.length * 3), s.radius, 8, false), this.strapMaterial);
-      tube.castShadow = true;
-      this.strapGroup.add(tube);
+      let geometry: BufferGeometry;
+      if (s.flat) {
+        geometry = flatStrapGeometry(s.points, s.flat.width, s.flat.thickness, s.flat.hint);
+        if (s.rings) {
+          for (const end of geometry.userData.ends as { at: Vector3; dir: Vector3; across: Vector3 }[]) {
+            const ring = new Mesh(strapRingGeometry(end.at, end.dir, end.across, s.flat.width), metal);
+            ring.castShadow = true;
+            this.strapGroup.add(ring);
+          }
+        }
+      } else {
+        const curve = new CatmullRomCurve3(s.points, false, "centripetal");
+        geometry = new TubeGeometry(curve, Math.max(24, s.points.length * 3), s.radius, 10, false);
+      }
+      // A tote's handles (flat, no rings) are in the trim leather; straps in the bag's own material.
+      const mesh = new Mesh(geometry, s.flat && !s.rings ? trim : body);
+      mesh.castShadow = true;
+      this.strapGroup.add(mesh);
     }
     this.buildRuler();
     this.dirty = true;

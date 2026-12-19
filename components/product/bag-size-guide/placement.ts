@@ -32,11 +32,29 @@ export type Placement = {
   bagPosition: Vector3;
   /** Rotation about y: π/2 when the bag hangs at the side with its front facing outwards. */
   bagRotationY: number;
-  /** Polylines (world cm) for handles/straps, drawn as tubes. */
-  straps: { points: Vector3[]; radius: number }[];
+  /** Polylines (world cm) for handles/straps: flat straps (with a width direction hint) or round tubes. */
+  straps: Strap[];
+};
+
+export type Strap = {
+  points: Vector3[];
+  /** Round tube radius; for a flat strap, half its thickness (used for clearances). */
+  radius: number;
+  /** A flat strap: width/thickness in cm and the direction its width runs at the first point. */
+  flat?: { width: number; thickness: number; hint: Vector3 };
+  /** Metal rings where the strap meets the bag. */
+  rings?: boolean;
 };
 
 export const BAG_SIDE = 1 as const;
+
+const X_AXIS = new Vector3(1, 0, 0);
+/** Flat straps (cm): a shoulder strap, a crossbody strap and a tote's webbing handles. */
+const FLAT_STRAP = { width: 2.0, thickness: 0.3 };
+const FLAT_CROSSBODY = { width: 1.7, thickness: 0.28 };
+const FLAT_HANDLE = { width: 2.3, thickness: 0.34 };
+/** Tote handles are sewn onto the outside of the walls, this far down from the rim. */
+const HANDLE_SEWN = 2.6;
 
 const STRAP_RADIUS = 0.45;
 const HANDLE_RADIUS = 0.6;
@@ -109,7 +127,7 @@ function drapeOverShoulder(front: Vector3, back: Vector3, xOnTop: number, H: num
   const arc = Array.from({ length: steps + 1 }, (_, k) => onArc(a0 + ((a1 - a0) * k) / steps));
   const pts = [...leg(front, arc[0]), ...arc, ...leg(arc[arc.length - 1], back).slice(1), back.clone()];
   // Keep the legs on the outside of the chest/back where they run past the armpit.
-  for (const p of pts) pushOut(p, H, radius + 0.15);
+  for (const p of pts) pushOut(p, H, radius + 0.45);
   return pts;
 }
 
@@ -183,7 +201,11 @@ export function computePlacement(shape: BagShape, mode: CarryMode, W: number, Hb
     p = computePlacementUncached(shape, mode, W, Hb, D, H);
     cache.set(key, p);
   }
-  return { ...p, bagPosition: p.bagPosition.clone(), straps: p.straps.map((st) => ({ radius: st.radius, points: st.points.map((q) => q.clone()) })) };
+  return {
+    ...p,
+    bagPosition: p.bagPosition.clone(),
+    straps: p.straps.map((st) => ({ ...st, points: st.points.map((q) => q.clone()), flat: st.flat && { ...st.flat, hint: st.flat.hint.clone() } })),
+  };
 }
 
 function computePlacementUncached(shape: BagShape, mode: CarryMode, W: number, Hb: number, D: number, H: number): Placement {
@@ -220,16 +242,21 @@ function computePlacementUncached(shape: BagShape, mode: CarryMode, W: number, H
     const straps: Placement["straps"] = [];
     if (!isClutch) {
       // Handles: rotated bag (width along z), so attachment points are at z = ±k·W around the bag.
-      const faces = shape === "tote" ? [-D * 0.32, D * 0.32] : [0];
-      const k = shape === "tote" ? 0.2 : 0.24;
+      // A tote's two flat webbing handles are sewn onto the outside of its long walls; a handbag
+      // has one rolled leather handle from the middle of its top.
+      const tote = shape === "tote";
+      const faces = tote ? [-(D / 2 + FLAT_HANDLE.thickness / 2), D / 2 + FLAT_HANDLE.thickness / 2] : [0];
+      const k = tote ? 0.2 : 0.24;
       for (const fx of faces) {
         const a = new Vector3(bag.x + fx, bag.top, bag.z - W * k);
         const b = new Vector3(bag.x + fx, bag.top, bag.z + W * k);
         const rise = g.y - bag.top;
-        straps.push({
-          radius: HANDLE_RADIUS,
-          points: [a, new Vector3(a.x, bag.top + rise * 0.65, a.z * 0.6 + g.z * 0.4), new Vector3(g.x + fx * 0.3, g.y + 0.6, g.z), new Vector3(b.x, bag.top + rise * 0.65, b.z * 0.6 + g.z * 0.4), b],
-        });
+        const loop = [a, new Vector3(a.x, bag.top + rise * 0.65, a.z * 0.6 + g.z * 0.4), new Vector3(g.x + fx * 0.3, g.y + 0.6, g.z), new Vector3(b.x, bag.top + rise * 0.65, b.z * 0.6 + g.z * 0.4), b];
+        straps.push(
+          tote
+            ? { radius: FLAT_HANDLE.thickness / 2, points: [a.clone().setY(bag.top - HANDLE_SEWN), ...loop, b.clone().setY(bag.top - HANDLE_SEWN)], flat: { ...FLAT_HANDLE, hint: X_AXIS.clone() } }
+            : { radius: HANDLE_RADIUS, points: loop }
+        );
       }
     }
     return { leftArm: left, rightArm: relaxed, bagPosition: new Vector3(bag.x, bag.top, bag.z), bagRotationY: Math.PI / 2, straps };
@@ -238,22 +265,26 @@ function computePlacementUncached(shape: BagShape, mode: CarryMode, W: number, H
   if (mode === "shoulder") {
     const shoulderTop = (SHOULDER.y + SHOULDER.r) * H + 0.5;
     const top = shoulderTop - SHOULDER_DROP[shape];
-    const x = s * (maxBodyHalfWidthCm(top, top - Hb, H) + D / 2 + 0.5);
+    // A tote's handle is sewn onto the outside of the wall that faces the body: leave room for it.
+    const gap = shape === "tote" ? 0.5 + FLAT_HANDLE.thickness + 0.3 : 0.5;
+    const x = s * (maxBodyHalfWidthCm(top - HANDLE_SEWN - 1, top - Hb, H) + D / 2 + gap);
     // The strap rests on top of the shoulder, a little in from the tip (towards the neck).
     const xOnTop = s * 0.088 * H;
     const strapsFor = (z: number): Placement["straps"] => {
       if (shape === "tote") {
         // Two handles, one from each long side of the bag, lying side by side on the shoulder.
         return [-1, 1].map((k) => {
-          const fx = k * D * 0.3;
+          const fx = k * (D / 2 + FLAT_HANDLE.thickness / 2);
           const front = new Vector3(x + fx, top, z + W * 0.2);
           const back = new Vector3(x + fx, top, z - W * 0.2);
-          return { radius: HANDLE_RADIUS, points: drapeOverShoulder(front, back, xOnTop + k * s * 0.8, H, HANDLE_RADIUS) };
+          const r = FLAT_HANDLE.thickness / 2;
+          const points = [front.clone().setY(top - HANDLE_SEWN), ...drapeOverShoulder(front, back, xOnTop + k * s * 1.3, H, r), back.clone().setY(top - HANDLE_SEWN)];
+          return { radius: r, points, flat: { ...FLAT_HANDLE, hint: X_AXIS.clone() } };
         });
       }
       const front = new Vector3(x, top, z + W / 2 - 1.2);
       const back = new Vector3(x, top, z - W / 2 + 1.2);
-      return [{ radius: STRAP_RADIUS, points: drapeOverShoulder(front, back, xOnTop, H, STRAP_RADIUS) }];
+      return [{ radius: STRAP_RADIUS, points: drapeOverShoulder(front, back, xOnTop, H, STRAP_RADIUS), flat: { ...FLAT_STRAP, hint: X_AXIS.clone() }, rings: true }];
     };
     // The arm hangs outside the strap and rests against the bag: upper arm out just enough,
     // forearm hanging down outside it. A deep bag (a big tote) can't sit under a relaxed arm, so --
@@ -348,5 +379,13 @@ function computePlacementUncached(shape: BagShape, mode: CarryMode, W: number, H
   for (let k = 1; k <= steps; k++) side.push(onHip(lerp(thBack, thFront, k / steps), lerp(hipY + 2, hipY, k / steps)));
   side.push(aOut);
   const points = [...front, ...back.slice(1), ...side];
-  return { leftArm: left, rightArm: right, bagPosition: new Vector3(cx, top, bz), bagRotationY: 0, straps: [{ radius: STRAP_RADIUS, points }] };
+  // The strap's width lies in the chest's plane where it leaves the bag.
+  const hint = new Vector3().subVectors(points[1], points[0]).normalize().cross(new Vector3(0, 0, 1));
+  return {
+    leftArm: left,
+    rightArm: right,
+    bagPosition: new Vector3(cx, top, bz),
+    bagRotationY: 0,
+    straps: [{ radius: STRAP_RADIUS, points, flat: { ...FLAT_CROSSBODY, hint }, rings: true }],
+  };
 }
