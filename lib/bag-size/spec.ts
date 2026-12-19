@@ -157,7 +157,7 @@ function parseTagShape(tags: string[]): BagShape | null {
 // the text wins, because the descriptions lead with the bag itself ("Liten shoppingväska ... med
 // lång axelrem och en tillhörande pung") and mention accessories later.
 const SHAPE_KEYWORDS: [RegExp, BagShape][] = [
-  [/shoppingväska|tote|resväska|weekendväska|strandväska/, "tote"],
+  [/shoppingväska|shoppingmodell|tote|resväska|weekendväska|strandväska/, "tote"],
   [/kuvertväska|kuvert|clutch|pochette|plånboksväska|aftonväska|necessär|sminkväska/, "clutch"],
   [/crossbody|kameraväska|messengerväska|kedjeväska|midjeväska|bältesväska|telefonväska/, "crossbody"],
   [/axelväska|sadelformad|sadelväska|baguette|hobo/, "shoulder"],
@@ -174,10 +174,21 @@ function shapeFromText(text: string): BagShape | null {
   return best?.shape ?? null;
 }
 
+/**
+ * A strap or chain to wear the bag by, as the prose describes it ("kedjerem", "guldfärgad kedja",
+ * "avtagbar rem", "bred axelrem"). A "dragkedja" (zip) is not one; nor are a tote's "läderremmar".
+ */
+const STRAP_PROSE_RE = /axelrem|axelband|kedjerem|\bkedja\b|\bkedjan\b|\brem\b|\bremmen\b/;
+const HANDLE_PROSE_RE = /handtag/;
+
 /** Size-only fallback for descriptions with no bag noun (only "Material/Mått/Axelrem" lines). */
-function shapeFromSize(w: number, h: number, d: number, hasStrap: boolean): BagShape {
+function shapeFromSize(w: number, h: number, d: number, hasStrap: boolean, hasHandle: boolean): BagShape {
   if (w >= 35 || h >= 30) return "tote";
-  if (d <= 4) return "clutch";
+  // A flat bag is only a hand-held clutch if nothing says otherwise: with a strap, chain or handle it
+  // is a flat shoulder bag (a pochette worn under the arm), never a wallet held in the palm.
+  if (d <= 4) return hasStrap || hasHandle ? "shoulder" : "clutch";
+  // A bag with a handle on top ("handtag och kedja") is carried by it, and by the strap if it has one.
+  if (hasHandle) return "handbag";
   if (hasStrap && w <= 24 && h <= 16) return "crossbody";
   if (hasStrap) return "shoulder";
   return "handbag";
@@ -192,7 +203,9 @@ function carryModesFor(shape: BagShape, hasStrap: boolean, widthCm: number): Car
     case "handbag":
       return hasStrap ? ["hand", "shoulder", "crossbody"] : ["hand"];
     case "shoulder":
-      return ["shoulder", "crossbody"];
+      // Only a strap long enough to cross the body is shown crossbody; a short handle (a pochette
+      // worn under the arm) is only worn on the shoulder.
+      return hasStrap ? ["shoulder", "crossbody"] : ["shoulder"];
     case "crossbody":
       return ["crossbody", "shoulder"];
     case "clutch":
@@ -222,12 +235,19 @@ export function getBagSizeSpec(product: {
   }
   if (!dims) return null;
 
-  const hasStrap = lines.some((l) => /^Axelrem\s*:\s*(medföljer|ja|ingår)/i.test(l));
   const prose = lines.filter((l) => !/^[A-ZÅÄÖ][a-zåäö]+\s*:/.test(l)).join(" ");
-  const shape =
-    parseTagShape(tags) ?? shapeFromText(prose) ?? shapeFromText(product.title ?? "") ?? shapeFromSize(dims.widthCm, dims.heightCm, dims.depthCm, hasStrap);
+  const proseLc = prose.toLowerCase();
+  const hasStrap = lines.some((l) => /^Axelrem\s*:\s*(medföljer|ja|ingår)/i.test(l)) || STRAP_PROSE_RE.test(proseLc);
+  const tagShape = parseTagShape(tags);
+  let shape =
+    tagShape ?? shapeFromText(prose) ?? shapeFromText(product.title ?? "") ?? shapeFromSize(dims.widthCm, dims.heightCm, dims.depthCm, hasStrap, HANDLE_PROSE_RE.test(proseLc));
+  // "Plånboksväska", "kuvertväska" etc. on a chain or strap are worn on the shoulder, not held like
+  // a wallet: show them as the flat flap bags they are. (An explicit 3d-typ tag always wins.)
+  if (!tagShape && shape === "clutch" && hasStrap) shape = "shoulder";
 
-  const strap = hasStrap || shape === "shoulder" || shape === "crossbody";
+  // An "axelväska" or crossbody bag has a strap even when no line says so; a flat bag that is only
+  // a shoulder bag because of its handle (see shapeFromSize) doesn't.
+  const strap = hasStrap || shape === "crossbody" || (shape === "shoulder" && !(dims.depthCm <= 4 && !hasStrap && !shapeFromText(prose) && !tagShape));
   return { ...dims, shape, hasStrap: strap, carryModes: carryModesFor(shape, strap, dims.widthCm), material: materialFrom(lines, prose), source };
 }
 

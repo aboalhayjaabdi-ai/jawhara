@@ -47,6 +47,23 @@ const viaHtml = getBagSizeSpec({
 check(viaHtml?.shape === "shoulder" && viaHtml.widthCm === 25.5 && viaHtml.hasStrap, "real description HTML -> shoulder bag 25,5 × 20 × 6,5");
 const viaTag = getBagSizeSpec({ templateSuffix: "vaskor", tags: ["3d-matt:29x21x14", "3d-typ:handväska"], descriptionHtml: "<p>Mått: Längd 29 cm, Bredd 14 cm, Höjd 21 cm</p>" });
 check(viaTag?.widthCm === 29 && viaTag.heightCm === 21 && viaTag.depthCm === 14 && viaTag.shape === "handbag" && viaTag.source === "tag", "3d-matt / 3d-typ tags override");
+{
+  // Real descriptions: a flat bag is never shown as a wallet held in the palm if it has a handle or a chain.
+  const spec = (prose: string, extra = "") =>
+    getBagSizeSpec({ templateSuffix: "vaskor", tags: [], descriptionHtml: `<p>${prose}</p><p>Material: Äkta läder</p><p>Mått: Bredd: 23,5 cm × Höjd: 14 cm × Djup: 3 cm</p>${extra}` });
+  const vanja = spec("Liten väska i blå denim med monogrammönster, två framfickor och handtag i naturfärgat läder.");
+  check(vanja?.shape === "shoulder" && vanja.carryModes.join() === "shoulder", `flat bag with a handle -> pochette on the shoulder (got ${vanja?.shape} ${vanja?.carryModes})`);
+  const woc = spec("Liten plånboksväska i rosa präglat läder med överfall, guldfärgad knapp och tunn kedja.");
+  check(woc?.shape === "shoulder" && woc.carryModes[0] === "shoulder" && !woc.carryModes.includes("hand"), `wallet bag on a chain -> worn on the shoulder (got ${woc?.shape} ${woc?.carryModes})`);
+  const pouch = spec("Liten necessärformad väska i canvas med dragkedja.");
+  check(pouch?.shape === "clutch" && pouch.carryModes.join() === "hand", `zip pouch without strap -> clutch in the hand (got ${pouch?.shape} ${pouch?.carryModes})`);
+  const plain = spec("", "<p>Axelrem: Medföljer</p>");
+  check(plain?.shape === "shoulder" && plain.carryModes[0] === "shoulder", `flat bag with a strap -> shoulder (got ${plain?.shape} ${plain?.carryModes})`);
+  const small = getBagSizeSpec({ templateSuffix: "vaskor", tags: [], descriptionHtml: "<p>Liten väska med överfall, guldfärgat lås, handtag och kedja.</p><p>Mått: Bredd: 21,5 cm × Höjd: 13,5 cm × Djup: 6 cm</p>" });
+  check(small?.shape === "handbag" && small.carryModes.join() === "hand,shoulder,crossbody", `handle + chain -> handbag, also on the shoulder (got ${small?.shape} ${small?.carryModes})`);
+  const shopping = getBagSizeSpec({ templateSuffix: "vaskor", tags: [], descriptionHtml: "<p>Svart väska i präglat läder. Öppen shoppingmodell med två platta handtag.</p><p>Mått: Bredd: 32 cm × Höjd: 29 cm × Djup: 17 cm</p>" });
+  check(shopping?.shape === "tote", `"shoppingmodell" -> tote (got ${shopping?.shape})`);
+}
 check(getBagSizeSpec({ templateSuffix: "armband", tags: [], descriptionHtml: "<p>Mått: Bredd: 2 cm × Höjd: 2 cm × Djup: 1 cm</p>" }) === null, "non-bag products are skipped");
 check(getBagSizeSpec({ templateSuffix: "vaskor", tags: [], descriptionHtml: "<p>Mått: Bredd: 250 cm × Höjd: 20 cm × Djup: 6 cm</p>" }) === null, "implausible size rejected");
 
