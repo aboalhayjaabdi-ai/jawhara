@@ -24,10 +24,15 @@ beskrivningen (”shoppingväska” → tote, ”axelväska” → axelväska, �
 och kan styras med taggen **`3d-typ:`** + `tote`, `handvaska`, `axelvaska`, `crossbody` eller
 `kuvertvaska`.
 
+En platt väska (djup högst 4 cm) visas bara som kuvertväska i handen om inget annat sägs. Har den
+handtag, kedja eller rem (i texten eller raden "Axelrem:") bärs den på axeln, som en pochette under
+armen; korsvis bara med en riktig rem. Plånboksväskor på kedja räknas som axelväskor. En väska utan
+typord men med handtag (”handtag och kedja”) är en handväska som också kan bäras på axeln.
+
 ## Täckning 2026-12-19
 
-206 av 260 aktiva väskprodukter får 3D-guiden automatiskt (78 axelväskor, 58 handväskor, 34 toter,
-20 crossbody, 16 kuvertväskor). Dessa saknar entydiga mått och behöver en `3d-matt:`-tagg för att
+206 av 260 aktiva väskprodukter får 3D-guiden automatiskt (91 axelväskor, 59 handväskor, 35 toter,
+19 crossbody, 2 kuvertväskor). Dessa saknar entydiga mått och behöver en `3d-matt:`-tagg för att
 få knappen:
 
 | Mått i beskrivningen | Produkter |
@@ -47,12 +52,15 @@ få knappen:
 
 - `lib/bag-size/spec.ts` tolkar mått och form (körs på servern, ingen 3D-kod).
 - `lib/bag-size/anthropometry.ts` innehåller kroppsproportionerna (ANSUR II, kvinnor, som andel av
-  längden), kroppsytefrågor och armlösaren. Där finns också modellens grå, axelbandslösa,
-  knälånga klänning: den räknas fram ur kroppen och ingår i kroppsytan, så väskor, armar och
+  längden), kroppsytefrågor och armlösaren. Där finns också modellens grå,
+  knälånga klänning med rund, hög halsringning och korta ärmar som täcker axlarna: den räknas fram ur kroppen och ingår i kroppsytan, så väskor, armar och
   remmar läggs utanpå tyget.
 - Axelremmen hänger som en riktig belastad rem: två raka, spända remdelar upp till axeln och en
   båge över axelns ovansida. Remmen över kroppen går som en spänd diagonal över bröst och rygg och
   i en jämn båge runt höften.
+- En axelväska hänger vid sidan under armen. En djup väska får glida en bit bakåt längs höften
+  medan armen svänger fram framför den, men aldrig så långt att den hamnar bakom kroppen
+  (verify kontrollerar att framkanten alltid ligger framför sidans mittlinje).
 - Måttlinjerna är avstängda från början; kunden slår på dem med "Visa måttlinjer".
 - Väskorna får material efter raden "Material:" i beskrivningen: canvas, denim, linne, jacquard
   m.fl. ritas som vävt tyg (med läderkant, läderbotten och läderhandtag på totes), allt annat som

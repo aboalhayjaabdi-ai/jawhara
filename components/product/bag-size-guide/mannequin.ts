@@ -11,8 +11,11 @@ import {
   LEG,
   NECK,
   SHOULDER,
+  SLEEVE_EASE,
+  SLEEVE_END,
   TORSO,
   armJoints,
+  armRadiusAt,
   type ArmPose,
   type V3,
 } from "@/lib/bag-size/anthropometry";
@@ -24,7 +27,7 @@ import {
  * the height scales the body -- and only the body.
  *
  * Deliberately a dress-form/mannequin look: one matte, uniform material, no face, skin or hair,
- * dressed in a plain grey, fitted knee-length dress (its shape lives in anthropometry.ts, so the
+ * dressed in a plain grey, fitted knee-length dress with a round neck and short sleeves (its shape lives in anthropometry.ts, so the
  * placement maths knows about it too).
  */
 
@@ -62,6 +65,20 @@ export function armGeometry(side: 1 | -1, pose: ArmPose): BufferGeometry {
   return loftGeometry(st, { radial: 24, subdiv: 4, capStart: 0.02, capEnd: 0.016 });
 }
 
+/** The dress's short sleeve: a slightly wider tube over the top of the arm, open at its hem. */
+export function sleeveGeometry(side: 1 | -1, pose: ArmPose): BufferGeometry {
+  const j = armJoints(side, pose);
+  const a = v(j.shoulder);
+  const b = v(j.elbow);
+  const st: LoftStation[] = [0, 0.12, 0.25, SLEEVE_END - 0.04, SLEEVE_END].map((t) => {
+    const r = armRadiusAt(t);
+    // A touch of flare towards the hem, like a real cap sleeve.
+    const ease = SLEEVE_EASE * (t >= SLEEVE_END - 0.05 ? 1.25 : 1);
+    return { c: a.clone().lerp(b, t), rx: r.rx + ease, ra: r.rz + ease, rb: r.rz + ease };
+  });
+  return loftGeometry(st, { radial: 24, subdiv: 3, capStart: false, capEnd: false });
+}
+
 export type Mannequin = {
   group: Group;
   setArms(left: ArmPose, right: ArmPose): void;
@@ -70,7 +87,7 @@ export type Mannequin = {
 
 export function createMannequin(material?: MeshStandardMaterial): Mannequin {
   const mat = material ?? new MeshStandardMaterial({ color: "#dcd7cf", roughness: 0.82, metalness: 0 });
-  // Matte jersey grey; double-sided so the open neckline, armholes and hem read as fabric edges.
+  // Matte jersey grey; double-sided so the neckline, sleeve hems and hem read as fabric edges.
   const dressMat = new MeshStandardMaterial({ color: "#8f8c88", roughness: 0.92, metalness: 0, side: DoubleSide });
   const group = new Group();
   group.name = "mannequin";
@@ -105,12 +122,24 @@ export function createMannequin(material?: MeshStandardMaterial): Mannequin {
   for (const side of [1, -1] as const) {
     add(legGeometry(side), side === 1 ? "leg-left" : "leg-right");
     add(footGeometry(side), side === 1 ? "foot-left" : "foot-right");
+    // The shoulder caps are covered by the dress (its sleeves start here).
     const cap = add(new SphereGeometry(SHOULDER.r, 28, 20), side === 1 ? "shoulder-left" : "shoulder-right");
+    cap.material = dressMat;
     cap.position.set(side * SHOULDER.x, SHOULDER.y, SHOULDER.z);
   }
 
   const armLeft = add(armGeometry(1, { abductionDeg: 6, elbowFlexDeg: 4 }), "arm-left");
   const armRight = add(armGeometry(-1, { abductionDeg: 6, elbowFlexDeg: 4 }), "arm-right");
+  const sleeve = (side: 1 | -1) => {
+    const m = new Mesh(sleeveGeometry(side, { abductionDeg: 6, elbowFlexDeg: 4 }), dressMat);
+    m.name = side === 1 ? "sleeve-left" : "sleeve-right";
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+    return m;
+  };
+  const sleeveLeft = sleeve(1);
+  const sleeveRight = sleeve(-1);
   let lastKey = "";
 
   return {
@@ -123,6 +152,10 @@ export function createMannequin(material?: MeshStandardMaterial): Mannequin {
       armLeft.geometry = armGeometry(1, left);
       armRight.geometry.dispose();
       armRight.geometry = armGeometry(-1, right);
+      sleeveLeft.geometry.dispose();
+      sleeveLeft.geometry = sleeveGeometry(1, left);
+      sleeveRight.geometry.dispose();
+      sleeveRight.geometry = sleeveGeometry(-1, right);
     },
     dispose() {
       group.traverse((o) => {

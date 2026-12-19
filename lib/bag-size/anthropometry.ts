@@ -139,15 +139,22 @@ export function legAt(y: number): { x: number; rx: number; rz: number; z: number
 }
 
 /**
- * The mannequin's dress: a plain, fitted, strapless knee-length sheath. Its cross-sections are
- * derived from the body itself, so it always encloses it: a small ease over the torso, a taut drape
- * from the bust down to the waist, and from the waist down a pencil skirt just wide enough to hold
- * both legs, the fabric running taut between the widest points (no dips) to a slightly narrower hem. Because the body queries below (half width, front/back
- * surface) include the dress, bags, arms and straps are all placed on top of the fabric.
+ * The mannequin's dress: a plain, fitted knee-length sheath with a high round neckline and short
+ * cap sleeves, so the shoulders are covered. Its cross-sections are derived from the body itself, so
+ * it always encloses it: a small ease over the torso, a taut drape from the bust down to the waist,
+ * over the shoulders up to a snug neckline at the base of the neck, and from the waist down a pencil
+ * skirt just wide enough to hold both legs, the fabric running taut between the widest points (no
+ * dips) to a slightly narrower hem. The sleeves follow the arm (see SLEEVE_END). Because the body
+ * queries below (half width, front/back surface) include the dress, bags, arms and straps are all
+ * placed on top of the fabric.
  */
 export const DRESS_HEM_Y = 0.305;
-export const DRESS_TOP_Y = 0.782;
+/** The neckline: just above the base of the neck, where a round neck sits. */
+export const DRESS_TOP_Y = 0.85;
 const DRESS_EASE = 0.0035;
+/** Short sleeves: from the shoulder down to this far along the upper arm (t, 1 = elbow). */
+export const SLEEVE_END = 0.42;
+export const SLEEVE_EASE = 0.003;
 
 /**
  * The smallest elliptical skirt section (by area) that holds both legs at height y: a wider
@@ -178,7 +185,7 @@ function legEnvelope(y: number): { hw: number; front: number; back: number } | n
 }
 
 export const DRESS: TorsoStation[] = (() => {
-  const ys = [DRESS_HEM_Y, 0.33, 0.36, 0.39, 0.42, 0.445, 0.47, 0.5, 0.515, 0.54, 0.575, 0.61, 0.635, 0.67, 0.705, 0.735, 0.765, DRESS_TOP_Y];
+  const ys = [DRESS_HEM_Y, 0.33, 0.36, 0.39, 0.42, 0.445, 0.47, 0.5, 0.515, 0.54, 0.575, 0.61, 0.635, 0.67, 0.705, 0.735, 0.765, 0.795, 0.815, 0.832, 0.846];
   const raw = ys.map((y) => {
     const t = torsoAt(y);
     const l = legEnvelope(y);
@@ -213,6 +220,17 @@ export const DRESS: TorsoStation[] = (() => {
   };
   for (const key of keys) hull(key, DRESS_HEM_Y, 0.635); // skirt: hem -> waist
   hull("front", 0.635, 0.705); // bust -> waist in front
+  hull("front", 0.705, 0.846); // bust -> collarbones: no hollow above the bust
+  // Round neckline, snug around the neck just above its base (the neck loft tapers from 1.15x its
+  // radii at the base to 1x at mid-neck; it is centred at NECK.z, the dress at z = 0).
+  const k = (DRESS_TOP_Y - NECK.yBottom) / ((NECK.yTop - NECK.yBottom) / 2);
+  const e = DRESS_EASE * 0.5;
+  raw.push({
+    y: DRESS_TOP_Y,
+    hw: NECK.hw * lerp(1.15, 1, k) + e,
+    front: NECK.front * lerp(1.05, 1, k) + NECK.z + e,
+    back: NECK.back * lerp(1.1, 1, k) - NECK.z + e,
+  });
   return raw;
 })();
 
@@ -333,7 +351,8 @@ export function armSamples(j: ArmJoints): ArmSample[] {
       const t = t0 + k;
       if (t < 0.35) continue; // still inside the shoulder cap / armpit
       const r = armRadiusAt(t);
-      out.push({ p: [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)], r: Math.max(r.rx, Math.min(r.rz, r.rx * 1.6)), t });
+      const sleeve = t <= SLEEVE_END ? SLEEVE_EASE : 0; // the dress's short sleeve over the upper arm
+      out.push({ p: [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)], r: Math.max(r.rx, Math.min(r.rz, r.rx * 1.6)) + sleeve, t });
     }
   }
   return out;
