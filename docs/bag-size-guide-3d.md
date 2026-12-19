@@ -47,11 +47,18 @@ få knappen:
 
 - `lib/bag-size/spec.ts` tolkar mått och form (körs på servern, ingen 3D-kod).
 - `lib/bag-size/anthropometry.ts` innehåller kroppsproportionerna (ANSUR II, kvinnor, som andel av
-  längden), kroppsytefrågor och armlösaren.
+  längden), kroppsytefrågor och armlösaren. Där finns också modellens grå, axelbandslösa,
+  knälånga klänning: den räknas fram ur kroppen och ingår i kroppsytan, så väskor, armar och
+  remmar läggs utanpå tyget.
+- Axelremmen hänger som en riktig belastad rem: två raka, spända remdelar upp till axeln och en
+  båge över axelns ovansida. Remmen över kroppen går som en spänd diagonal över bröst och rygg och
+  i en jämn båge runt höften.
+- Måttlinjerna är avstängda från början; kunden slår på dem med "Visa måttlinjer".
 - `components/product/bag-size-guide/` innehåller Three.js-scenen, mannequinen, de parametriska
   väskmodellerna (tote, handväska, axelväska, crossbody, kuvertväska) och modalen. Allt laddas som
   en separat chunk först när kunden öppnar guiden (eller håller över knappen). Produktsidans egen
   JS ökade med cirka 1,4 kB.
 - `npm run verify:bag-size` kontrollerar numeriskt att varje väskkropp är exakt B × H × D, att
   mannequinen är exakt vald längd, att väskan aldrig skär kroppen i något bärsätt eller i någon
-  längd, och att väskans storlek är identisk vid 150, 170 och 190 cm.
+  längd, att remmar aldrig går genom kropp eller klänning och vilar på rätt axel, och att väskans
+  storlek är identisk vid 150, 170 och 190 cm.

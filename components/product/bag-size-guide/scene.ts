@@ -58,7 +58,7 @@ export class BagSizeScene {
   private rulerLabel: Label;
   private stature = STATURE_DEFAULT_CM;
   private mode: CarryMode;
-  private showDims = true;
+  private showDims = false;
   private view: ViewName = "overview";
   private raf = 0;
   private layoutPending = false;
@@ -123,6 +123,7 @@ export class BagSizeScene {
     this.bag = createBagModel(spec.shape, spec.widthCm, spec.heightCm, spec.depthCm);
     this.bagPivot.add(this.bag.group);
     this.bagPivot.add(this.dimsGroup);
+    this.dimsGroup.visible = this.showDims;
     // The bag is a child of the SCENE, never of the mannequin: changing the height scales the body
     // group only, so the bag keeps its real size by construction.
     this.scene.add(this.bagPivot);

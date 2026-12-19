@@ -17,7 +17,7 @@ import { Box3, Matrix4, Mesh, Quaternion, Vector3 } from "three";
 import { createBagModel } from "@/components/product/bag-size-guide/bag-models";
 import { createMannequin } from "@/components/product/bag-size-guide/mannequin";
 import { computePlacement } from "@/components/product/bag-size-guide/placement";
-import { HEAD, armJoints, armRadiusAt, legAt, torsoAt, type ArmPose } from "@/lib/bag-size/anthropometry";
+import { HEAD, SHOULDER, armJoints, armRadiusAt, legAt, trunkAt, type ArmPose } from "@/lib/bag-size/anthropometry";
 import { getBagSizeSpec, parseMattValue, type BagShape, type CarryMode } from "@/lib/bag-size/spec";
 
 let failures = 0;
@@ -118,7 +118,7 @@ console.log("4. Placement: exact size, on the body, never through it");
 /** Signed "inside" test against the body's analytic volume (cm). */
 function insideBody(p: Vector3, H: number, arms: { left: ArmPose; right: ArmPose }): string | null {
   const y = p.y / H;
-  const t = torsoAt(y);
+  const t = trunkAt(y); // torso, or the dress over it
   if (t) {
     const hz = (p.z >= 0 ? t.front : t.back) * H;
     if ((p.x / (t.hw * H)) ** 2 + (p.z / hz) ** 2 < 1) return "torso";
@@ -201,6 +201,28 @@ for (const shape of SHAPES) {
         if (mode === "shoulder") check(world.max.y < shoulderY - 20 && world.min.x > 0, `${tag}: bag under the shoulder, at the side`);
         if (mode === "crossbody") check(world.min.z > 0 && world.max.y <= 0.61 * H, `${tag}: bag in front at the hip`);
         check(pl.straps.every((s) => s.points.every((p) => Number.isFinite(p.x + p.y + p.z))), `${tag}: strap geometry finite`);
+        // Straps: continuous, never through the body or the dress, and resting ON the shoulder --
+        // never lifting off it in a loop or hanging somewhere beside it.
+        for (const st of pl.straps) {
+          // Every centimetre along the strap, not just its control points.
+          const dense = st.points.flatMap((p, i) => {
+            if (i === 0) return [p];
+            const a = st.points[i - 1];
+            const n = Math.max(1, Math.ceil(a.distanceTo(p)));
+            return Array.from({ length: n }, (_, k) => a.clone().lerp(p, (k + 1) / n));
+          });
+          const inside = dense.map((p) => insideBody(p, H, { left: pl.leftArm, right: pl.rightArm })).find((w) => w === "torso" || w === "leg" || w === "head");
+          check(!inside, `${tag}: strap stays outside the body (${inside})`);
+          if (mode === "shoulder" || mode === "crossbody") {
+            const apex = st.points.reduce((a, b) => (b.y > a.y ? b : a));
+            const side = mode === "shoulder" ? 1 : -1;
+            const capTop = (SHOULDER.y + SHOULDER.r) * H;
+            check(
+              apex.y > capTop - 1.5 && apex.y < 0.85 * H && side * apex.x > 0.06 * H && side * apex.x < 0.11 * H,
+              `${tag}: strap rests on the ${side === 1 ? "bag-side" : "opposite"} shoulder (apex ${apex.x.toFixed(1)}, ${apex.y.toFixed(1)} cm)`
+            );
+          }
+        }
         model.dispose();
       }
       check(new Set(sizes).size === 1 && near(Number(sizes[0].split("×")[0]), W), `${shape} ${W}×${Hb}×${D} ${mode}: identical bag size at 150/170/190 cm (${sizes.join(" | ")})`);

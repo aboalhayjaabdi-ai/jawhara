@@ -8,7 +8,7 @@ import {
   armClearsBox,
   lerp,
   solveArm,
-  torsoAt,
+  trunkAt,
   type ArmJoints,
   type ArmPose,
   type BoxCm,
@@ -67,11 +67,9 @@ function maxBodyFrontZCm(x0: number, x1: number, y0: number, y1: number, H: numb
 
 // --- strap routing -------------------------------------------------------------------------------
 
-type Collider = { kind: "sphere"; c: Vector3; r: number } | { kind: "capsule"; a: Vector3; b: Vector3; r: number };
-
-/** Push a point out of the torso (elliptical cross-sections) and the given colliders. */
-function pushOut(p: Vector3, H: number, colliders: Collider[], clearance: number) {
-  const t = torsoAt(p.y / H);
+/** Push a point out of the trunk (the torso, or the dress over it; elliptical cross-sections). */
+function pushOut(p: Vector3, H: number, clearance: number) {
+  const t = trunkAt(p.y / H);
   if (t) {
     const hw = t.hw * H + clearance;
     const dz = (p.z >= 0 ? t.front : t.back) * H + clearance;
@@ -82,51 +80,87 @@ function pushOut(p: Vector3, H: number, colliders: Collider[], clearance: number
       p.z *= s;
     }
   }
-  for (const c of colliders) {
-    if (c.kind === "sphere") {
-      const d = p.clone().sub(c.c);
-      const len = d.length();
-      if (len < c.r + clearance) p.copy(c.c).addScaledVector(d.normalize(), c.r + clearance);
-    } else {
-      const ab = c.b.clone().sub(c.a);
-      const u = Math.max(0, Math.min(1, p.clone().sub(c.a).dot(ab) / ab.lengthSq()));
-      const q = c.a.clone().addScaledVector(ab, u);
-      const d = p.clone().sub(q);
-      const len = d.length();
-      if (len < c.r + clearance && len > 1e-6) p.copy(q).addScaledVector(d.normalize(), c.r + clearance);
-    }
-  }
 }
 
-/** Resample a polyline, keep it off the body, and smooth it. Endpoints stay fixed. */
-function routeStrap(control: Vector3[], H: number, colliders: Collider[], clearance = 0.6): Vector3[] {
-  const pts: Vector3[] = [];
-  for (let i = 0; i < control.length - 1; i++) {
-    const a = control[i];
-    const b = control[i + 1];
-    const n = Math.max(2, Math.ceil(a.distanceTo(b) / 2.5));
-    for (let k = 0; k < n; k++) pts.push(a.clone().lerp(b, k / n));
-  }
-  pts.push(control[control.length - 1].clone());
-  for (let pass = 0; pass < 4; pass++) {
-    for (let i = 1; i < pts.length - 1; i++) pushOut(pts[i], H, colliders, clearance);
-    if (pass < 3) {
-      const copy = pts.map((p) => p.clone());
-      for (let i = 1; i < pts.length - 1; i++) pts[i] = copy[i - 1].clone().add(copy[i]).add(copy[i]).add(copy[i + 1]).multiplyScalar(0.25);
-    }
-  }
+/**
+ * A strap hanging over the top of the shoulder, the way a loaded strap really lies: two straight,
+ * taut legs from the bag's attachment points up to where they meet the shoulder, and in between an
+ * arc that follows the shoulder's rounded top (the cross-section of the shoulder cap at `xOnTop`).
+ * Nothing is "pushed" around afterwards, so the strap can't kink, loop or lift off the shoulder.
+ */
+function drapeOverShoulder(front: Vector3, back: Vector3, xOnTop: number, H: number, radius: number): Vector3[] {
+  const cz = SHOULDER.z * H;
+  const cy = SHOULDER.y * H;
+  const dx = Math.abs(xOnTop) - SHOULDER.x * H;
+  const R = Math.sqrt(Math.max(0, (SHOULDER.r * H) ** 2 - dx * dx)) + radius + 0.15;
+  const tangentAngle = (p: Vector3, towardsTop: 1 | -1) => {
+    const d = Math.max(R + 1e-3, Math.hypot(p.z - cz, p.y - cy));
+    return Math.atan2(p.y - cy, p.z - cz) + towardsTop * Math.acos(R / d);
+  };
+  const a0 = tangentAngle(front, 1); // leaves the front leg on the front-upper side of the circle
+  let a1 = tangentAngle(back, -1); // ...and comes down the back
+  while (a1 < a0) a1 += Math.PI * 2;
+  const onArc = (a: number) => new Vector3(xOnTop, cy + Math.sin(a) * R, cz + Math.cos(a) * R);
+  const leg = (from: Vector3, to: Vector3) => {
+    const n = Math.max(2, Math.ceil(from.distanceTo(to) / 2.5));
+    return Array.from({ length: n }, (_, k) => from.clone().lerp(to, k / n));
+  };
+  const steps = Math.max(2, Math.ceil((a1 - a0) / 0.18));
+  const arc = Array.from({ length: steps + 1 }, (_, k) => onArc(a0 + ((a1 - a0) * k) / steps));
+  const pts = [...leg(front, arc[0]), ...arc, ...leg(arc[arc.length - 1], back).slice(1), back.clone()];
+  // Keep the legs on the outside of the chest/back where they run past the armpit.
+  for (const p of pts) pushOut(p, H, radius + 0.15);
   return pts;
 }
 
-function shoulderColliders(H: number): Collider[] {
-  return ([1, -1] as const).map((s) => ({ kind: "sphere" as const, c: new Vector3(s * SHOULDER.x * H, SHOULDER.y * H, SHOULDER.z * H), r: SHOULDER.r * H }));
+/**
+ * A taut strap between two points across a curved surface (chest or back): it follows the straight
+ * (x, y) line between them, and its z is the tight hull over the surface profile along that line,
+ * so it bridges hollows (between the breasts, the small of the back) instead of dipping into them.
+ * `side` = 1 for a surface in front (z grows outwards), -1 for the back (z = -surface).
+ */
+function tautOver(from: Vector3, to: Vector3, surface: (x: number, y: number) => number, side: 1 | -1, n = 32): Vector3[] {
+  const prof: [number, number][] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const x = lerp(from.x, to.x, t);
+    const y = lerp(from.y, to.y, t);
+    const surf = surface(x, y);
+    const end = i === 0 ? from.z * side : i === n ? to.z * side : -Infinity;
+    prof.push([t, i === 0 || i === n ? end : Number.isFinite(surf) ? surf : -Infinity]);
+  }
+  // Upper convex hull of the profile (monotone chain), ignoring points with no surface.
+  const pts = prof.filter((p) => Number.isFinite(p[1]));
+  const hull: [number, number][] = [];
+  for (const p of pts) {
+    while (hull.length >= 2) {
+      const [a, b] = [hull[hull.length - 2], hull[hull.length - 1]];
+      if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0) hull.pop();
+      else break;
+    }
+    hull.push(p);
+  }
+  const zAt = (t: number) => {
+    for (let i = 0; i < hull.length - 1; i++) {
+      if (t <= hull[i + 1][0]) return lerp(hull[i][1], hull[i + 1][1], (t - hull[i][0]) / (hull[i + 1][0] - hull[i][0] || 1));
+    }
+    return hull[hull.length - 1][1];
+  };
+  return prof.map(([t]) => new Vector3(lerp(from.x, to.x, t), lerp(from.y, to.y, t), zAt(t) * side));
 }
 
-function armColliders(j: ArmJoints, H: number): Collider[] {
-  return [
-    { kind: "capsule", a: cm(j.shoulder, H), b: cm(j.elbow, H), r: 0.03 * H },
-    { kind: "capsule", a: cm(j.elbow, H), b: cm(j.wrist, H), r: 0.024 * H },
-  ];
+/** Shortest distance (cm) from a point to the polyline. */
+function distanceToPolyline(p: Vector3, line: Vector3[]): number {
+  let best = Infinity;
+  const ab = new Vector3();
+  const ap = new Vector3();
+  for (let i = 0; i < line.length - 1; i++) {
+    ab.subVectors(line[i + 1], line[i]);
+    ap.subVectors(p, line[i]);
+    const u = Math.max(0, Math.min(1, ap.dot(ab) / (ab.lengthSq() || 1)));
+    best = Math.min(best, ap.addScaledVector(ab, -u).length());
+  }
+  return best;
 }
 
 // --- placement -----------------------------------------------------------------------------------
@@ -202,58 +236,76 @@ function computePlacementUncached(shape: BagShape, mode: CarryMode, W: number, H
   }
 
   if (mode === "shoulder") {
-    const P = new Vector3(s * SHOULDER.x * H, (SHOULDER.y + SHOULDER.r) * H + 0.5, SHOULDER.z * H);
-    const top = P.y - SHOULDER_DROP[shape];
+    const shoulderTop = (SHOULDER.y + SHOULDER.r) * H + 0.5;
+    const top = shoulderTop - SHOULDER_DROP[shape];
     const x = s * (maxBodyHalfWidthCm(top, top - Hb, H) + D / 2 + 0.5);
-    // The arm rests over the bag: upper arm out just enough, forearm hanging down outside it. A
-    // deep bag (a big tote) can't sit under a relaxed arm, so -- like in real life -- it slides
-    // back along the hip until the arm hangs naturally in front of it.
-    // The arm rests over the bag: upper arm out just enough, forearm hanging down outside it. A
-    // deep bag (a big tote) can't sit under a relaxed arm, so -- like in real life -- it is pushed
-    // a little back along the hip while the arm swings slightly forward in front of it. Of all
-    // combinations that keep the arm relaxed (≤ 36° out), the least contrived one wins.
+    // The strap rests on top of the shoulder, a little in from the tip (towards the neck).
+    const xOnTop = s * 0.088 * H;
+    const strapsFor = (z: number): Placement["straps"] => {
+      if (shape === "tote") {
+        // Two handles, one from each long side of the bag, lying side by side on the shoulder.
+        return [-1, 1].map((k) => {
+          const fx = k * D * 0.3;
+          const front = new Vector3(x + fx, top, z + W * 0.2);
+          const back = new Vector3(x + fx, top, z - W * 0.2);
+          return { radius: HANDLE_RADIUS, points: drapeOverShoulder(front, back, xOnTop + k * s * 0.8, H, HANDLE_RADIUS) };
+        });
+      }
+      const front = new Vector3(x, top, z + W / 2 - 1.2);
+      const back = new Vector3(x, top, z - W / 2 + 1.2);
+      return [{ radius: STRAP_RADIUS, points: drapeOverShoulder(front, back, xOnTop, H, STRAP_RADIUS) }];
+    };
+    // The arm hangs outside the strap and rests against the bag: upper arm out just enough,
+    // forearm hanging down outside it. A deep bag (a big tote) can't sit under a relaxed arm, so --
+    // like in real life -- it is pushed a little back along the hip while the arm swings slightly
+    // forward in front of it. Of the combinations that keep the arm relaxed, the least contrived wins.
     const MAX_NATURAL_ABDUCTION = 36;
+    const MAX_SHIFT = W / 2 + 10;
     const solveFor = (z: number, shoulderFlexDeg: number, maxAbductionDeg?: number) => {
       const box = bagBox(x, top, z, W, Hb, D, true);
-      return solveArm(s, H, { elbowFlexDeg: 6, shoulderFlexDeg, allowElbowBend: true, maxAbductionDeg, extra: (_j, samples) => armClearsBox(samples, H, box, 0.6) });
+      const straps = strapsFor(z);
+      return solveArm(s, H, {
+        elbowFlexDeg: 6,
+        shoulderFlexDeg,
+        allowElbowBend: true,
+        maxAbductionDeg,
+        extra: (_j, samples) =>
+          armClearsBox(samples, H, box, 0.6) &&
+          // The strap legs tuck under the upper arm at the armpit (as they do in real life), but the
+          // forearm and hand hang outside them and must never cut through a strap.
+          samples.every((smp) => {
+            if (smp.t < 1.05) return true;
+            const q = new Vector3(smp.p[0] * H, smp.p[1] * H, smp.p[2] * H);
+            return straps.every((st) => distanceToPolyline(q, st.points) >= smp.r * H + st.radius + 0.2);
+          }),
+      });
     };
     let best: { pose: ArmPose; z: number; cost: number } | null = null;
-    for (const flex of [0, 14, 26]) {
-      for (let shift = 0; shift <= W / 2 + 10; shift += 2) {
+    for (const flex of [0, 12, 22, 30]) {
+      for (let shift = 0; shift <= MAX_SHIFT; shift += 2) {
         const cost = shift + flex * 0.35;
         if (best && cost >= best.cost) break;
         const pose = solveFor(-shift, flex, MAX_NATURAL_ABDUCTION);
         if (pose.abductionDeg <= MAX_NATURAL_ABDUCTION) {
-          best = { pose, z: -shift, cost: cost + pose.abductionDeg * 0.15 };
+          const total = cost + pose.abductionDeg * 0.15;
+          if (!best || total < best.cost) best = { pose, z: -shift, cost: total };
           break;
         }
       }
     }
-    const z = best?.z ?? 0;
-    const left = best?.pose ?? solveFor(0, 0);
-    const j = armJoints(s, left);
-    const colliders = [...shoulderColliders(H), ...armColliders(j, H)];
-    const straps: Placement["straps"] = [];
-    if (shape === "tote") {
-      for (const fx of [-D * 0.3, D * 0.3]) {
-        const a = new Vector3(x + fx, top, z - W * 0.2);
-        const b = new Vector3(x + fx, top, z + W * 0.2);
-        straps.push({ radius: HANDLE_RADIUS, points: routeStrap([a, P.clone().add(new Vector3(0, 0, -0.8)), b], H, colliders) });
-      }
-    } else {
-      const a = new Vector3(x, top, z - W / 2 + 1.2);
-      const b = new Vector3(x, top, z + W / 2 - 1.2);
-      straps.push({ radius: STRAP_RADIUS, points: routeStrap([a, P, b], H, colliders) });
-    }
-    return { leftArm: left, rightArm: relaxed, bagPosition: new Vector3(x, top, z), bagRotationY: Math.PI / 2, straps };
+    // Very deep bags: no relaxed pose exists, so take the bag at the shift limit with whatever lift
+    // the arm needs (it simply rests further out over the bag).
+    const z = best?.z ?? -MAX_SHIFT;
+    const left = best?.pose ?? solveFor(-MAX_SHIFT, 22);
+    return { leftArm: left, rightArm: relaxed, bagPosition: new Vector3(x, top, z), bagRotationY: Math.PI / 2, straps: strapsFor(z) };
   }
 
   // Crossbody: strap over the opposite shoulder, bag resting on the front of the hip.
   const top = 0.6 * H - Math.max(0, Hb - 0.2 * H) * 0.5;
   // Bag on the hip of the carrying side, strap over the OPPOSITE shoulder: the classic diagonal.
   const cx = s * Math.min(0.085 * H, Math.max(0.03 * H, 0.16 * H - W / 2));
-  const back = maxBodyFrontZCm(cx - W / 2, cx + W / 2, top - Hb, top, H) + 0.5;
-  const bz = back + D / 2;
+  const behind = maxBodyFrontZCm(cx - W / 2, cx + W / 2, top - Hb, top, H) + 0.5;
+  const bz = behind + D / 2;
   const box = bagBox(cx, top, bz, W, Hb, D, false);
   const left = solveArm(s, H, { elbowFlexDeg: 4, marginCm: 2.0, extra: (_j, samples) => armClearsBox(samples, H, box, 0.6) });
   const right = solveArm(-1, H, { elbowFlexDeg: 4, extra: (_j, samples) => armClearsBox(samples, H, box, 0.6) });
@@ -261,29 +313,40 @@ function computePlacementUncached(shape: BagShape, mode: CarryMode, W: number, H
   const Q = new Vector3(-s * 0.07 * H, 0.842 * H, SHOULDER.z * H);
   const aIn = new Vector3(cx - s * (W / 2 - 1), top, bz);
   const aOut = new Vector3(cx + s * (W / 2 - 1), top, bz);
-  const front: Vector3[] = [aIn];
-  for (let k = 1; k < 8; k++) {
-    const t = k / 8;
-    const x = lerp(aIn.x, Q.x, t);
-    const y = lerp(aIn.y, Q.y, t);
-    const surface = bodyFrontZAt(x / H, y / H) * H;
-    front.push(new Vector3(x, y, Math.max(Number.isFinite(surface) ? surface + 0.6 : 0, lerp(bz, 0, Math.min(1, t * 3)))));
-  }
-  front.push(Q);
+  const clear = STRAP_RADIUS + 0.35;
+  // Front: one straight diagonal from the bag up to the shoulder, bridging over the bust.
+  const front = tautOver(aIn, Q, (x, y) => bodyFrontZAt(x / H, y / H) * H + clear, 1);
+  // Back: diagonally down across the back to the hip on the bag's side, then in one smooth arc
+  // round the side of the hip (an ellipse just outside the body's cross-section there) and
+  // straight on to the bag's outer end.
   const hipY = top + 1.5;
-  const sideX = s * (bodyHalfWidthAt(hipY / H) * H + 0.6);
-  const backPts: Vector3[] = [];
-  const backEnd = new Vector3(s * 0.08 * H, hipY + 3, 0);
-  for (let k = 1; k < 8; k++) {
-    const t = k / 8;
-    const x = lerp(Q.x, backEnd.x, t);
-    const y = lerp(Q.y, backEnd.y, t);
-    const surface = bodyBackZAt(x / H, y / H) * H;
-    backPts.push(new Vector3(x, y, -(Number.isFinite(surface) ? surface + 0.6 : 0)));
+  const hip = trunkAt(hipY / H) ?? { hw: 0.1, front: 0.06, back: 0.07 };
+  const hw = hip.hw * H + clear;
+  const onHip = (th: number, y: number) => new Vector3(s * hw * Math.sin(th), y, Math.cos(th) * (Math.cos(th) >= 0 ? hip.front * H + clear : hip.back * H + clear));
+  const thBack = Math.PI - Math.asin(0.72);
+  const backEnd = onHip(thBack, hipY + 2);
+  const back = tautOver(Q, backEnd, (x, y) => bodyBackZAt(x / H, y / H) * H + clear, -1);
+  // Round the hip until the bag's outer end comes into view, then straight (taut) to it: the
+  // first point on the way round from which the line to the attachment clears the hip.
+  const outsideHip = (p: Vector3) => {
+    const dz = p.z >= 0 ? hip.front * H + clear : hip.back * H + clear;
+    return (p.x / hw) ** 2 + (p.z / dz) ** 2 >= 0.999;
+  };
+  const clearsHip = (from: Vector3) => {
+    for (let k = 1; k < 20; k++) if (!outsideHip(from.clone().lerp(new Vector3(aOut.x, from.y, aOut.z), k / 20))) return false;
+    return true;
+  };
+  let thFront = 0;
+  for (let th = thBack; th >= 0; th -= 0.02) {
+    if (clearsHip(onHip(th, hipY))) {
+      thFront = th;
+      break;
+    }
   }
-  const sideBackZ = bodyBackZAt((sideX / H) * 0.9, hipY / H) * H;
-  const sideBack = new Vector3(sideX * 0.97, hipY, -(Number.isFinite(sideBackZ) ? sideBackZ : 6) * 0.45);
-  const sideFront = new Vector3(sideX, hipY, Math.max(1, bz * 0.45));
-  const points = routeStrap([...front, ...backPts, sideBack, sideFront, aOut], H, shoulderColliders(H));
+  const steps = Math.max(2, Math.ceil((thBack - thFront) / 0.15));
+  const side: Vector3[] = [];
+  for (let k = 1; k <= steps; k++) side.push(onHip(lerp(thBack, thFront, k / steps), lerp(hipY + 2, hipY, k / steps)));
+  side.push(aOut);
+  const points = [...front, ...back.slice(1), ...side];
   return { leftArm: left, rightArm: right, bagPosition: new Vector3(cx, top, bz), bagRotationY: 0, straps: [{ radius: STRAP_RADIUS, points }] };
 }

@@ -138,10 +138,105 @@ export function legAt(y: number): { x: number; rx: number; rz: number; z: number
   return { x: lerp(a.x, b.x, t), rx: lerp(a.rx, b.rx, t), rz: lerp(a.rz, b.rz, t), z: lerp(a.z, b.z, t) };
 }
 
+/**
+ * The mannequin's dress: a plain, fitted, strapless knee-length sheath. Its cross-sections are
+ * derived from the body itself, so it always encloses it: a small ease over the torso, a taut drape
+ * from the bust down to the waist, and from the waist down a pencil skirt just wide enough to hold
+ * both legs, the fabric running taut between the widest points (no dips) to a slightly narrower hem. Because the body queries below (half width, front/back
+ * surface) include the dress, bags, arms and straps are all placed on top of the fabric.
+ */
+export const DRESS_HEM_Y = 0.305;
+export const DRESS_TOP_Y = 0.782;
+const DRESS_EASE = 0.0035;
+
+/**
+ * The smallest elliptical skirt section (by area) that holds both legs at height y: a wider
+ * ellipse needs less depth, so the half width is searched for the best trade-off.
+ */
+function legEnvelope(y: number): { hw: number; front: number; back: number } | null {
+  const l = legAt(y);
+  if (!l) return null;
+  const need = (hw: number) => {
+    let front = 0;
+    let back = 0;
+    for (let i = 0; i <= 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const x = l.x + l.rx * Math.cos(a);
+      const z = l.z + l.rz * Math.sin(a);
+      const k = Math.sqrt(Math.max(1e-6, 1 - (x / hw) ** 2));
+      if (z >= 0) front = Math.max(front, z / k);
+      else back = Math.max(back, -z / k);
+    }
+    return { hw, front: front + 0.004, back: back + 0.004 };
+  };
+  let best = need(l.x + l.rx + 0.005);
+  for (let hw = best.hw; hw <= l.x + l.rx + 0.04; hw += 0.0005) {
+    const c = need(hw);
+    if (c.hw * (c.front + c.back) < best.hw * (best.front + best.back)) best = c;
+  }
+  return best;
+}
+
+export const DRESS: TorsoStation[] = (() => {
+  const ys = [DRESS_HEM_Y, 0.33, 0.36, 0.39, 0.42, 0.445, 0.47, 0.5, 0.515, 0.54, 0.575, 0.61, 0.635, 0.67, 0.705, 0.735, 0.765, DRESS_TOP_Y];
+  const raw = ys.map((y) => {
+    const t = torsoAt(y);
+    const l = legEnvelope(y);
+    return {
+      y,
+      hw: Math.max(t ? t.hw + DRESS_EASE : 0, l?.hw ?? 0),
+      front: Math.max(t ? t.front + DRESS_EASE : 0, l?.front ?? 0),
+      back: Math.max(t ? t.back + DRESS_EASE : 0, l?.back ?? 0),
+    };
+  });
+  const keys = ["hw", "front", "back"] as const;
+  const below = raw.filter((r) => r.y <= 0.5);
+  // A slightly tapered hem: a little narrower than the widest part of the skirt.
+  for (const key of keys) raw[0][key] = Math.max(raw[0][key], Math.max(...below.map((r) => r[key])) * (key === "hw" ? 0.9 : 0.86));
+  // Fabric spans hollows: over each region the profile is replaced by its upper (concave) hull.
+  const hull = (key: (typeof keys)[number], y0: number, y1: number) => {
+    const pts = raw.filter((r) => r.y >= y0 && r.y <= y1);
+    const h: typeof pts = [];
+    for (const p of pts) {
+      while (h.length >= 2) {
+        const [a, b] = [h[h.length - 2], h[h.length - 1]];
+        if ((b.y - a.y) * (p[key] - a[key]) - (b[key] - a[key]) * (p.y - a.y) >= 0) h.pop();
+        else break;
+      }
+      h.push(p);
+    }
+    for (const r of pts) {
+      for (let i = 0; i < h.length - 1; i++) {
+        if (r.y >= h[i].y && r.y <= h[i + 1].y) r[key] = Math.max(r[key], lerp(h[i][key], h[i + 1][key], (r.y - h[i].y) / (h[i + 1].y - h[i].y || 1)));
+      }
+    }
+  };
+  for (const key of keys) hull(key, DRESS_HEM_Y, 0.635); // skirt: hem -> waist
+  hull("front", 0.635, 0.705); // bust -> waist in front
+  return raw;
+})();
+
+/** The dress's cross-section at height y, or null above/below it. */
+export function dressAt(y: number): { hw: number; front: number; back: number } | null {
+  const r = interpStations(DRESS, y);
+  if (!r) return null;
+  const [a, b, t] = r;
+  return { hw: lerp(a.hw, b.hw, t), front: lerp(a.front, b.front, t), back: lerp(a.back, b.back, t) };
+}
+
+/** The outer shell around the trunk at height y: the dress where there is one, else the torso. */
+export function trunkAt(y: number): { hw: number; front: number; back: number } | null {
+  const t = torsoAt(y);
+  const d = dressAt(y);
+  if (!d) return t;
+  if (!t) return d;
+  return { hw: Math.max(t.hw, d.hw), front: Math.max(t.front, d.front), back: Math.max(t.back, d.back) };
+}
+
 /** Outermost |x| of the body (torso, legs, shoulder caps) at height y, at the body's mid-plane. */
 export function bodyHalfWidthAt(y: number): number {
   let w = 0;
-  const t = torsoAt(y);
+  const t = trunkAt(y);
   if (t) w = Math.max(w, t.hw);
   const l = legAt(y);
   if (l) w = Math.max(w, l.x + l.rx);
@@ -153,7 +248,7 @@ export function bodyHalfWidthAt(y: number): number {
 /** Front surface z of the body at (x, y), or -Infinity if (x, y) is outside the body's silhouette. */
 export function bodyFrontZAt(x: number, y: number): number {
   let z = -Infinity;
-  const t = torsoAt(y);
+  const t = trunkAt(y);
   if (t && Math.abs(x) < t.hw) z = Math.max(z, t.front * Math.sqrt(1 - (x / t.hw) ** 2));
   const l = legAt(y);
   if (l) {
@@ -166,7 +261,7 @@ export function bodyFrontZAt(x: number, y: number): number {
 /** Back surface (as a positive distance behind the mid-plane) at (x, y), or -Infinity. */
 export function bodyBackZAt(x: number, y: number): number {
   let z = -Infinity;
-  const t = torsoAt(y);
+  const t = trunkAt(y);
   if (t && Math.abs(x) < t.hw) z = Math.max(z, t.back * Math.sqrt(1 - (x / t.hw) ** 2));
   const l = legAt(y);
   if (l) {

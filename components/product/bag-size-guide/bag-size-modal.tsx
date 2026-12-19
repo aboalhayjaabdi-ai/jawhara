@@ -41,7 +41,7 @@ export default function BagSizeModal({ spec, title, onClose }: { spec: BagSizeSp
   const [stature, setStature] = useState(STATURE_DEFAULT_CM);
   const [mode, setMode] = useState<CarryMode>(spec.carryModes[0]);
   const [view, setView] = useState<ViewName>("overview");
-  const [showDims, setShowDims] = useState(true);
+  const [showDims, setShowDims] = useState(false);
   const [hintVisible, setHintVisible] = useState(true);
   const [failed, setFailed] = useState(false);
   const headingId = useId();

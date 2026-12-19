@@ -1,7 +1,8 @@
-import { Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3, type BufferGeometry } from "three";
+import { DoubleSide, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3, type BufferGeometry } from "three";
 import { loftGeometry, type LoftStation } from "./loft";
 import {
   ARM_RADII,
+  DRESS,
   FOOT,
   FOOT_X_OFFSET,
   HEAD,
@@ -22,7 +23,9 @@ import {
  * units" (1.0 = full height); the scene sets `group.scale` to the chosen height in cm, so changing
  * the height scales the body -- and only the body.
  *
- * Deliberately a dress-form/mannequin look: one matte, uniform material, no face, skin or hair.
+ * Deliberately a dress-form/mannequin look: one matte, uniform material, no face, skin or hair,
+ * dressed in a plain grey, fitted knee-length dress (its shape lives in anthropometry.ts, so the
+ * placement maths knows about it too).
  */
 
 const v = (p: V3) => new Vector3(p[0], p[1], p[2]);
@@ -67,6 +70,8 @@ export type Mannequin = {
 
 export function createMannequin(material?: MeshStandardMaterial): Mannequin {
   const mat = material ?? new MeshStandardMaterial({ color: "#dcd7cf", roughness: 0.82, metalness: 0 });
+  // Matte jersey grey; double-sided so the open neckline, armholes and hem read as fabric edges.
+  const dressMat = new MeshStandardMaterial({ color: "#8f8c88", roughness: 0.92, metalness: 0, side: DoubleSide });
   const group = new Group();
   group.name = "mannequin";
 
@@ -80,6 +85,11 @@ export function createMannequin(material?: MeshStandardMaterial): Mannequin {
   };
 
   add(verticalLoft(TORSO, 0, 0.012, 0.004), "torso");
+  const dress = new Mesh(verticalLoft(DRESS, 0, false, false), dressMat);
+  dress.name = "dress";
+  dress.castShadow = true;
+  dress.receiveShadow = true;
+  group.add(dress);
   add(
     loftGeometry(
       [
@@ -119,6 +129,7 @@ export function createMannequin(material?: MeshStandardMaterial): Mannequin {
         if (o instanceof Mesh) o.geometry.dispose();
       });
       if (!material) mat.dispose();
+      dressMat.dispose();
     },
   };
 }
