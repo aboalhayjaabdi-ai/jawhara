@@ -1,0 +1,75 @@
+import { requireAdmin, requireFullAdmin } from "@/lib/admin/auth";
+import { PageHeader, Banner } from "@/components/admin/ui";
+import { applyStore3ProductSync, previewStore3ProductSync } from "./actions";
+
+// TEMPORARY (with actions.ts): one-off sync of the new bags into store3 (no images).
+// Loading the page only reads; the button creates the products. Remove once it has run.
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+export default async function Store3ProductSyncPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const admin = await requireAdmin();
+  if (requireFullAdmin(admin)) {
+    return <div className="adm-page-narrow"><Banner tone="critical">Inte tillåtet för den här rollen.</Banner></div>;
+  }
+
+  let report: Awaited<ReturnType<typeof previewStore3ProductSync>> | null = null;
+  let error: string | null = null;
+  try {
+    report = await previewStore3ProductSync();
+  } catch (e) {
+    error = (e as Error).message;
+  }
+
+  const done = sp.resultat?.startsWith("klart-") ? sp.resultat.split("-") : null;
+
+  return (
+    <div className="adm-page-narrow">
+      <PageHeader title="Synka nya produkter till Shopify" backHref="/admin/settings" backLabel="Tillbaka till inställningar" />
+
+      {done && (
+        <Banner tone={done[2] === "0" ? "success" : "warning"} className="mb-4" title="Klart">
+          {done[1]} produkter skapades i Shopify. {done[2] !== "0" && `${done[2]} misslyckades. `}
+          {done[3] !== "0" && `${done[3]} återstår: tryck på knappen igen.`}
+        </Banner>
+      )}
+      {sp.resultat === "fel" && <Banner tone="critical" className="mb-4">Något gick fel. Listan nedan visar vad som fortfarande saknas.</Banner>}
+
+      <Banner tone="info" className="mb-4">
+        Produkterna nedan finns på sajten men inte i Shopify, så de går inte att köpa. Knappen skapar dem i Shopify utan bild,
+        beskrivning och taggar (som övriga produkter där) och kopplar dem till sajten. Sajten ändras inte i övrigt.
+      </Banner>
+
+      {error && <Banner tone="critical" className="mb-4">Kunde inte läsa: {error}</Banner>}
+
+      {report && (
+        <>
+          {report.candidates.length > 0 && (
+            <form action={applyStore3ProductSync} className="adm-card adm-card-pad mb-4 text-[13px]">
+              <p>{report.candidates.length} produkter saknas i Shopify.</p>
+              <button type="submit" className="adm-btn-primary mt-3">Synka till Shopify</button>
+              <p className="mt-2 text-xs text-gray-500">Det tar några minuter. Stäng inte sidan.</p>
+            </form>
+          )}
+          {report.candidates.length === 0 && <Banner tone="success" className="mb-4">Alla aktiva produkter finns i Shopify.</Banner>}
+
+          {report.skipped.length > 0 && (
+            <div className="adm-card adm-card-pad mb-4 text-[13px]">
+              <h2 className="mb-2 adm-card-title">Hoppas över ({report.skipped.length})</h2>
+              <ul className="list-disc pl-5">{report.skipped.map((s) => <li key={s.handle}>{s.handle}: {s.reason}</li>)}</ul>
+            </div>
+          )}
+
+          {report.candidates.length > 0 && (
+            <div className="adm-card adm-card-pad mb-4 text-[13px]">
+              <h2 className="mb-2 adm-card-title">Saknas i Shopify ({report.candidates.length})</h2>
+              <ul className="list-disc pl-5">{report.candidates.map((c) => <li key={c.handle}>{c.title} · {c.price} kr</li>)}</ul>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
