@@ -82,8 +82,14 @@ få knappen:
   modellen isnet-general-use, och birefnet-general-lite för Dagny; inre partier som modellen
   missade fylldes i), beskär till väskan med lite marginal, spara som WebP med alfa i
   `public/bag-3d/` och lägg in raden i listan. `npm run verify:bag-size` kontrollerar att filerna
-  finns. 2026-12-20 fick 18 vita och ljusa väskor en kopia. Tuva och Asta har kopior men faller ändå
+  finns. 2026-12-20 fick 18 vita och ljusa väskor en kopia. Tuva har en kopia men faller ändå
   tillbaka till den generella modellen, eftersom fotot inte stämmer med måtten.
+- **Prada Re-Edition 2005** (Ann, Annelie, Asta, Berta, Britt, Elna, Kicki) är fotograferade bakom sin
+  egen breda rem, kedja och lilla pung. Deras kopior i `public/bag-3d/` är bara väskans kropp:
+  konturen är ritad för hand per bild, och det som skymmer läret är borttaget. Där läret syns
+  används fotot, och där något skymde det fylls läret i med väskans egen färg, ljus och
+  struktur. I listan är de markerade `bodyOnly` (konturen används som den är, så väskans spetsiga
+  ändar finns kvar) och har remfärgen avläst från fotot.
 - Väskorna får material efter raden "Material:" i beskrivningen: canvas, denim, linne, jacquard
   m.fl. ritas som vävt tyg (med läderkant, läderbotten och läderhandtag på totes), allt annat som
   narvat läder. Texturerna ritas i koden (inga bildfiler). Väskorna har mjukt fylliga sidor,

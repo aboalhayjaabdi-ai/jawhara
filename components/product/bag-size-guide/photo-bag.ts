@@ -1,4 +1,4 @@
-import { analyzeBagPhoto, photoMatchesSize, type PhotoAnalysis } from "./photo-analysis";
+import { analyzeBagPhoto, photoMatchesSize, type AnalyzeOptions, type PhotoAnalysis } from "./photo-analysis";
 
 /**
  * The bag's own product photo, prepared for the 3D model (browser only): the body's silhouette and
@@ -37,7 +37,7 @@ function canvas(w: number, h: number) {
  * can't be read, can't be separated from its background, or its proportions don't match the bag's
  * real width and height -- an angled or styled shot is never forced onto the measurements.
  */
-export async function loadBagPhoto(url: string, widthCm: number, heightCm: number): Promise<BagPhoto | null> {
+export async function loadBagPhoto(url: string, widthCm: number, heightCm: number, options: AnalyzeOptions = {}): Promise<BagPhoto | null> {
   let img: HTMLImageElement;
   try {
     img = await loadImage(url);
@@ -61,7 +61,7 @@ export async function loadBagPhoto(url: string, widthCm: number, heightCm: numbe
   } catch {
     return null; // cross-origin without CORS
   }
-  const analysis = analyzeBagPhoto({ width: aw, height: ah, data: pixels.data });
+  const analysis = analyzeBagPhoto({ width: aw, height: ah, data: pixels.data }, options);
   if (!analysis || !photoMatchesSize(analysis, widthCm, heightCm)) return null;
 
   const { box, mask } = analysis;

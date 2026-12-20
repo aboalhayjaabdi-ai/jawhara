@@ -29,6 +29,7 @@ import { formatCm, type BagSizeSpec, type CarryMode } from "@/lib/bag-size/spec"
 import { createBagModel, type BagModel } from "./bag-models";
 import { chainGeometry, flatStrapGeometry, strapRingGeometry } from "./strap-geometry";
 import { loadBagPhoto } from "./photo-bag";
+import type { BagPhotoSource } from "@/lib/bag-size/photo-cutouts";
 import { createPhotoBagModel } from "./photo-bag-model";
 import { createMannequin, type Mannequin } from "./mannequin";
 import { computePlacement } from "./placement";
@@ -77,7 +78,7 @@ export class BagSizeScene {
     private container: HTMLElement,
     private labelLayer: HTMLElement,
     private spec: BagSizeSpec,
-    photoUrl?: string | null
+    photo?: BagPhotoSource | null
   ) {
     this.mode = spec.carryModes[0];
     this.reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -158,7 +159,7 @@ export class BagSizeScene {
     this.resize();
     this.setView("overview", true);
     this.loop();
-    if (photoUrl) void this.loadPhoto(photoUrl);
+    if (photo) void this.loadPhoto(photo);
   }
 
   /**
@@ -166,12 +167,13 @@ export class BagSizeScene {
    * surface), once that has loaded and been checked against the real width and height. Until then,
    * or if the photo can't be used, the generic model stays.
    */
-  private async loadPhoto(url: string) {
+  private async loadPhoto(source: BagPhotoSource) {
     const { widthCm: W, heightCm: H, depthCm: D } = this.spec;
-    const photo = await loadBagPhoto(url, W, H);
+    const photo = await loadBagPhoto(source.url, W, H, { bodyOnly: source.bodyOnly });
     if (!photo || this.disposed) return;
     const a = photo.analysis;
-    const model = createPhotoBagModel({ outline: a.outline, texture: photo.texture, bodyColor: a.bodyColor, strapColor: a.strapColor }, W, H, D, {
+    const strapColor = source.strapColor ?? a.strapColor;
+    const model = createPhotoBagModel({ outline: a.outline, texture: photo.texture, bodyColor: a.bodyColor, strapColor }, W, H, D, {
       material: this.spec.material ?? "leather",
       chain: this.spec.chain,
     });

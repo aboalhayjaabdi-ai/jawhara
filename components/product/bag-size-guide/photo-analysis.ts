@@ -371,11 +371,39 @@ function chaikin(pts: [number, number][], rounds: number): [number, number][] {
   return p;
 }
 
-export function analyzeBagPhoto(img: Rgba): PhotoAnalysis | null {
+export type AnalyzeOptions = {
+  /**
+   * The photo is already just the bag's body on a transparent background (a hand-made cut-out,
+   * see lib/bag-size/photo-cutouts.ts): its alpha is the silhouette as it is. Nothing is cut off
+   * it, so narrow parts of the body itself (the pointed ends of a hobo bag) stay.
+   */
+  bodyOnly?: boolean;
+};
+
+export function analyzeBagPhoto(img: Rgba, options: AnalyzeOptions = {}): PhotoAnalysis | null {
   const { width: w, height: h } = img;
   const n = w * h;
   const { subject, holes } = subjectMask(img);
   const whole = subject.slice(); // with straps and handles, for their colour
+  if (options.bodyOnly) {
+    const c = components(subject, w, h);
+    if (!c.sizes.length) return null;
+    const big = c.sizes.indexOf(Math.max(...c.sizes));
+    if (c.sizes[big] < n * 0.03) return null;
+    const body = new Uint8Array(n);
+    for (let i = 0; i < n; i++) body[i] = c.labels[i] === big ? 1 : 0;
+    const box = { x0: w, y0: h, x1: 0, y1: 0 };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!body[idx(x, y, w)]) continue;
+        box.x0 = Math.min(box.x0, x);
+        box.y0 = Math.min(box.y0, y);
+        box.x1 = Math.max(box.x1, x + 1);
+        box.y1 = Math.max(box.y1, y + 1);
+      }
+    }
+    return finish(img, fillHoles(body, w, h), box, whole);
+  }
 
   // A top handle stands over the body around a hole (the background seen through it): everything
   // above the bottom of such a hole in the top part of the subject is handle, not body.
@@ -448,6 +476,13 @@ export function analyzeBagPhoto(img: Rgba): PhotoAnalysis | null {
     for (let i = 0; i < n; i++) body[i] = c.labels[i] === big ? 1 : 0;
     body = fillHoles(body, w, h);
   }
+  return finish(img, body, box, whole);
+}
+
+/** From the body mask on: outline, proportions and colours. */
+function finish(img: Rgba, body: Uint8Array, box: { x0: number; y0: number; x1: number; y1: number }, whole: Uint8Array): PhotoAnalysis | null {
+  const { width: w, height: h } = img;
+  const n = w * h;
   const bw = box.x1 - box.x0;
   const bh = box.y1 - box.y0;
   if (bw < w * 0.15 || bh < h * 0.1) return null;

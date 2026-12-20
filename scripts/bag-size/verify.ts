@@ -177,10 +177,22 @@ for (const shape of SHAPES) {
   for (let y = 40; y < 120; y++) for (let x = 110; x < 190; x++) if (x < 118 || x >= 182 || y < 48) data.set([236, 234, 230, 255], (y * w + x) * 4);
   const a = analyzeBagPhoto({ width: w, height: h, data });
   check(!!a && Math.abs(a.box.y0 - 120) <= 3 && Math.abs(a.box.y1 - 240) <= 3 && Math.abs(a.box.x0 - 60) <= 3 && Math.abs(a.box.x1 - 240) <= 3, `cut-out: white body found below its handle (box ${a && JSON.stringify(a.box)})`);
+  // A body-only cut-out (hobo bag with pointed ends) is taken as it is: the narrow ends stay.
+  const hobo = new Uint8ClampedArray(w * h * 4);
+  for (let y = 40; y < 240; y++) {
+    for (let x = 40; x < 260; x++) {
+      const t = (x - 40) / 220;
+      const top = 40 + 120 * (1 - Math.abs(2 * t - 1) ** 2.2);
+      const horn = (t < 0.06 || t > 0.94) || y >= top;
+      if (horn) hobo.set([30, 30, 30, 255], (y * w + x) * 4);
+    }
+  }
+  const hb = analyzeBagPhoto({ width: w, height: h, data: hobo }, { bodyOnly: true });
+  check(!!hb && hb.box.y0 <= 41 && hb.box.y1 >= 239 && hb.box.x0 <= 41 && hb.box.x1 >= 259, `cut-out: body-only keeps the pointed ends (box ${hb && JSON.stringify(hb.box)})`);
   const base = "https://x.supabase.co/storage/v1/object/public/product-media/";
   for (const [path, file] of Object.entries(BAG_PHOTO_CUTOUTS)) {
-    check(existsSync(join(process.cwd(), "public", "bag-3d", `${file}.webp`)), `cut-out file for ${file} exists`);
-    check(bagPhotoCutout(`${base}${path}`) === `/bag-3d/${file}.webp` && bagPhotoCutout(`${base}${path}.w960.webp`) === `/bag-3d/${file}.webp`, `cut-out found for ${file}'s photo`);
+    check(existsSync(join(process.cwd(), "public", "bag-3d", `${file.file}.webp`)), `cut-out file for ${file.file} exists`);
+    check(bagPhotoCutout(`${base}${path}`)?.url === `/bag-3d/${file.file}.webp` && bagPhotoCutout(`${base}${path}.w960.webp`)?.url === `/bag-3d/${file.file}.webp`, `cut-out found for ${file.file}'s photo`);
   }
   check(bagPhotoCutout(`${base}products/other/photo.png`) === null, "no cut-out for another photo");
 }

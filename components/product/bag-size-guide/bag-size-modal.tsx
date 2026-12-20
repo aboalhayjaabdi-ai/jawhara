@@ -5,14 +5,14 @@ import { STATURE_DEFAULT_CM, STATURE_MAX_CM, STATURE_MIN_CM } from "@/lib/bag-si
 import { BAG_SHAPE_LABEL, CARRY_MODE_LABEL, formatCm, type BagSizeSpec, type CarryMode } from "@/lib/bag-size/spec";
 import { BACKGROUND, BagSizeScene, type ViewName } from "./scene";
 import jawharaImageLoader from "@/lib/image-loader";
-import { bagPhotoCutout } from "@/lib/bag-size/photo-cutouts";
+import { bagPhotoCutout, type BagPhotoSource } from "@/lib/bag-size/photo-cutouts";
 
 /**
  * The product photo at a size that is sharp on the model but quick to load -- or, for a white bag
  * on a pale background, the guide's own cut-out of that same photo (the product page is unchanged).
  */
-function bagPhotoUrl(src: string) {
-  return bagPhotoCutout(src) ?? jawharaImageLoader({ src, width: 960 });
+function bagPhoto(src: string): BagPhotoSource {
+  return bagPhotoCutout(src) ?? { url: jawharaImageLoader({ src, width: 960 }) };
 }
 
 const VIEWS: { id: ViewName; label: string }[] = [
@@ -63,7 +63,7 @@ export default function BagSizeModal({ spec, title, image, onClose }: { spec: Ba
     if (!canvasRef.current || !labelsRef.current) return;
     let scene: BagSizeScene;
     try {
-      scene = new BagSizeScene(canvasRef.current, labelsRef.current, spec, image ? bagPhotoUrl(image) : null);
+      scene = new BagSizeScene(canvasRef.current, labelsRef.current, spec, image ? bagPhoto(image) : null);
     } catch {
       setFailed(true);
       return;
