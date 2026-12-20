@@ -21,6 +21,9 @@ import { analyzeBagPhoto, photoMatchesSize } from "@/components/product/bag-size
 import { createPhotoBagModel } from "@/components/product/bag-size-guide/photo-bag-model";
 import { HEAD, SHOULDER, armJoints, armRadiusAt, legAt, trunkAt, type ArmPose } from "@/lib/bag-size/anthropometry";
 import { getBagSizeSpec, parseMattValue, type BagShape, type CarryMode } from "@/lib/bag-size/spec";
+import { BAG_PHOTO_CUTOUTS, bagPhotoCutout } from "@/lib/bag-size/photo-cutouts";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 let failures = 0;
 let checks = 0;
@@ -162,6 +165,24 @@ for (const shape of SHAPES) {
       m.dispose();
     }
   }
+}
+
+{
+  // Cut-outs of white bags (transparent background): the alpha channel is the silhouette, and a
+  // transparent window inside a handle stays a hole, not part of the body.
+  const w = 300;
+  const h = 300;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 120; y < 240; y++) for (let x = 60; x < 240; x++) data.set([236, 234, 230, 255], (y * w + x) * 4);
+  for (let y = 40; y < 120; y++) for (let x = 110; x < 190; x++) if (x < 118 || x >= 182 || y < 48) data.set([236, 234, 230, 255], (y * w + x) * 4);
+  const a = analyzeBagPhoto({ width: w, height: h, data });
+  check(!!a && Math.abs(a.box.y0 - 120) <= 3 && Math.abs(a.box.y1 - 240) <= 3 && Math.abs(a.box.x0 - 60) <= 3 && Math.abs(a.box.x1 - 240) <= 3, `cut-out: white body found below its handle (box ${a && JSON.stringify(a.box)})`);
+  const base = "https://x.supabase.co/storage/v1/object/public/product-media/";
+  for (const [path, file] of Object.entries(BAG_PHOTO_CUTOUTS)) {
+    check(existsSync(join(process.cwd(), "public", "bag-3d", `${file}.webp`)), `cut-out file for ${file} exists`);
+    check(bagPhotoCutout(`${base}${path}`) === `/bag-3d/${file}.webp` && bagPhotoCutout(`${base}${path}.w960.webp`) === `/bag-3d/${file}.webp`, `cut-out found for ${file}'s photo`);
+  }
+  check(bagPhotoCutout(`${base}products/other/photo.png`) === null, "no cut-out for another photo");
 }
 
 // 3. Mannequin -----------------------------------------------------------------------------------

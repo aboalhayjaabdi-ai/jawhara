@@ -73,6 +73,17 @@ få knappen:
   de som inte gör det är främst vita väskor mot vit bakgrund och bilder med en bred rem framför
   väskan. Koden: `photo-analysis.ts` (ren pixelanalys, testas i verify), `photo-bag.ts`
   (laddning och textur) och `photo-bag-model.ts` (geometrin).
+- **Vita och ljusa väskor** fotograferade mot den ljusa bakgrunden går inte att skilja från bakgrunden
+  i webbläsaren. För dem finns en frilagd kopia av produktbilden (transparent bakgrund) i
+  `public/bag-3d/<handle>.webp`, som bara 3D-guiden använder: produktsidan visar fortfarande
+  originalbilden. Listan står i `lib/bag-size/photo-cutouts.ts`, nycklad på originalbildens sökväg i
+  bucketen `product-media`. Byts produktens första bild används kopian inte längre, och guiden läser
+  den nya bilden som vanligt. Så lägger man till en: frilägg bilden (2026-12-20 med rembg,
+  modellen isnet-general-use, och birefnet-general-lite för Dagny; inre partier som modellen
+  missade fylldes i), beskär till väskan med lite marginal, spara som WebP med alfa i
+  `public/bag-3d/` och lägg in raden i listan. `npm run verify:bag-size` kontrollerar att filerna
+  finns. 2026-12-20 fick 18 vita och ljusa väskor en kopia. Tuva och Asta har kopior men faller ändå
+  tillbaka till den generella modellen, eftersom fotot inte stämmer med måtten.
 - Väskorna får material efter raden "Material:" i beskrivningen: canvas, denim, linne, jacquard
   m.fl. ritas som vävt tyg (med läderkant, läderbotten och läderhandtag på totes), allt annat som
   narvat läder. Texturerna ritas i koden (inga bildfiler). Väskorna har mjukt fylliga sidor,
