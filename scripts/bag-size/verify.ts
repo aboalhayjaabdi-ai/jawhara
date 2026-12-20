@@ -68,6 +68,9 @@ check(viaTag?.widthCm === 29 && viaTag.heightCm === 21 && viaTag.depthCm === 14 
   check(small?.shape === "handbag" && small.carryModes.join() === "hand,shoulder,crossbody", `handle + chain -> handbag, also on the shoulder (got ${small?.shape} ${small?.carryModes})`);
   const shopping = getBagSizeSpec({ templateSuffix: "vaskor", tags: [], descriptionHtml: "<p>Svart väska i präglat läder. Öppen shoppingmodell med två platta handtag.</p><p>Mått: Bredd: 32 cm × Höjd: 29 cm × Djup: 17 cm</p>" });
   check(shopping?.shape === "tote", `"shoppingmodell" -> tote (got ${shopping?.shape})`);
+  // A chain worn alongside a wide strap ("textilrem") is not the strap the bag is shown on.
+  check(spec("Rosa axelväska i saffianoläder med kedja, avtagbart litet etui och bred rosa textilrem med text.")?.chain === undefined, "chain + textile strap -> shown on the strap");
+  check(woc?.chain === "gold", `wallet bag on a thin chain -> chain strap (got ${woc?.chain})`);
 }
 check(getBagSizeSpec({ templateSuffix: "armband", tags: [], descriptionHtml: "<p>Mått: Bredd: 2 cm × Höjd: 2 cm × Djup: 1 cm</p>" }) === null, "non-bag products are skipped");
 check(getBagSizeSpec({ templateSuffix: "vaskor", tags: [], descriptionHtml: "<p>Mått: Bredd: 250 cm × Höjd: 20 cm × Djup: 6 cm</p>" }) === null, "implausible size rejected");
