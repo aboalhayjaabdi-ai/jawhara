@@ -6,6 +6,7 @@ import { recoverShipmentIntents } from "@/lib/fulfillment/shipment-intents";
 import { syncDiscountStatuses } from "@/lib/admin/discount-scheduler";
 import { syncDiscountToShopify } from "@/lib/shopify/discount-sync";
 import { pruneCheckoutAttribution } from "@/lib/marketing/checkout-attribution";
+import { syncPricesToStore3 } from "@/lib/shopify/store3-price-sync";
 
 /**
  * Reconciliation safety net, hit by three independent schedulers:
@@ -88,5 +89,10 @@ export async function GET(req: NextRequest) {
   // needed until its Purchase is reported; older rows are deleted.
   const attributionPruned = await pruneCheckoutAttribution();
 
-  return NextResponse.json({ ...result, shipments, discounts, attributionPruned });
+  // Prices changed on the site (admin, scripts) that the checkout store does not have yet: only
+  // price and compare-at price are sent (lib/shopify/store3-price-sync.ts). Never fails the sync.
+  const prices = await syncPricesToStore3({ limit: 50 });
+  if (prices.failed.length) await logIntegrationError("cron_sync", `store3 price sync: ${prices.failed[0].error}`, { failed: prices.failed.length, source });
+
+  return NextResponse.json({ ...result, shipments, discounts, attributionPruned, prices: { pending: prices.pending, synced: prices.synced, failed: prices.failed.length } });
 }
