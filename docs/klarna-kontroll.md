@@ -18,3 +18,6 @@ Admin → Klarna-kontroll (server) ─signerat anrop─▶ betalsystemets /api/a
   systemet inte är anslutet. Resten av admin påverkas inte.
 - Rollen `fulfillment_staff` kommer inte åt sidan. Bara rollen `admin` kan slå på och av automatiken.
 - Slå aldrig på automatiken åt ägaren.
+- Betalsystemet avbryter ordrar med Shopifys orsak `DECLINED` och mejlar kunden själv. Därför skickar hemsidan inget
+  avbokningsmejl för den orsaken (`lib/betalkontroll/cancel-reason.ts`). Välj inte den orsaken själv i Shopify om kunden ska få
+  det vanliga avbokningsmejlet.

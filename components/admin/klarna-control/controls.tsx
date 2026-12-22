@@ -51,7 +51,7 @@ export function TestMailButton({ disabled }: { disabled: boolean }) {
 
 const CONFIRM = [
   "Klarna eller Shopify har skriftligen bekräftat att vi får neka enskilda Klarna-alternativ",
-  "Hemsidans vanliga avbokningsmejl skickas inte för de här ordrarna",
+  "Shopifys egna mejl om avbokning och återbetalning är avstängda eller okej att skicka",
   "Jag har granskat testlägets beslut och de stämmer",
 ];
 
