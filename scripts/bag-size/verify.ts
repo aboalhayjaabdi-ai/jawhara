@@ -40,9 +40,18 @@ const near = (a: number, b: number, tol = 0.01) => Math.abs(a - b) <= tol;
 console.log("1. Parsing");
 const p1 = parseMattValue("Bredd: 25,5 cm × Höjd: 20 cm × Djup: 6,5 cm");
 check(!!p1 && p1.widthCm === 25.5 && p1.heightCm === 20 && p1.depthCm === 6.5, "Bredd/Höjd/Djup with decimal commas");
-check(parseMattValue("Längd 29 cm, Bredd 14 cm, Höjd 21 cm, Handtag 13 cm") === null, "'Längd' is ambiguous -> rejected");
+const same = (v: ReturnType<typeof parseMattValue>, w: number, h: number, d: number) => !!v && v.widthCm === w && v.heightCm === h && v.depthCm === d;
+check(same(parseMattValue("Längd 29 cm, Bredd 14 cm, Höjd 21 cm, Handtag 13 cm"), 29, 21, 14), "Längd + Bredd + Höjd -> Längd wide, Bredd deep (Joélle)");
+check(same(parseMattValue("Längd 22 cm, Bredd 7 cm, Djup 14 cm"), 22, 14, 7), "Längd + Bredd + Djup -> larger of the two is the height (Noélle Mini)");
+check(same(parseMattValue("Längd 22 cm, Bredd 12 cm, Djup 9 cm"), 22, 12, 9), "Längd + Bredd + Djup -> 22 × 12 × 9 (H sminkväska)");
+check(parseMattValue("Längd 18 cm, Bredd 25 cm") === null, "Längd + Bredd only: depth unknown -> rejected");
+check(parseMattValue("Bredd: 18 cm × Längd: 15 cm") === null, "Bredd + Längd only -> rejected");
+check(parseMattValue("Längd 10 cm, Bredd 14 cm, Höjd 21 cm") === null, "Längd shorter than the other sides -> not read as the width");
 check(parseMattValue("Bredd: 19 cm × Höjd: 17 cm") === null, "missing depth -> rejected");
 check(parseMattValue("Bredd: 20 cm") === null, "width only -> rejected");
+const joelle = getBagSizeSpec({ title: "Joélle väska", templateSuffix: "erbjudande-vaskor", tags: [], descriptionHtml: "<p>Material: PU-Läder</p><p>Mått: Längd 29 cm, Bredd 14 cm, Höjd 21 cm, Handtag 13 cm</p><p>Axelrem: Medföljer</p>" });
+check(joelle?.shape === "handbag" && joelle.widthCm === 29 && joelle.heightCm === 21 && joelle.depthCm === 14 && joelle.carryModes[0] === "hand", "Joélle: 29 × 21 × 14 handbag (handle drop in the Mått line)");
+check(getBagSizeSpec({ title: "Lady Väska", templateSuffix: "erbjudande-vaskor", tags: [], descriptionHtml: "<p>Mått: Längd 18 cm, Bredd 21 cm</p><p>Axelrem: Medföljer</p>" }) === null, "Lady Väska: two measures, no depth -> no guide");
 const viaHtml = getBagSizeSpec({
   title: "Ada väska",
   templateSuffix: "vaskor",

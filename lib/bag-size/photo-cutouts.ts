@@ -1,7 +1,7 @@
 /**
  * Cut-out photos for the 3D size guide only: white and pale bags photographed on the pale studio
  * background, where the guide's own background removal can't tell bag from background, and bags
- * photographed behind their own strap and pouch. Each file
+ * photographed with a strap, chain or pouch in front of or around the body. Each file
  * in public/bag-3d/ is the product's first photo with its background removed (transparent WebP);
  * the product page keeps showing the original photo.
  *
@@ -13,9 +13,10 @@ export type BagPhotoCutout = {
   /** public/bag-3d/<file>.webp */
   file: string;
   /**
-   * The file is the bag's body alone: straps, chains and the pouch in front of it in the photo
-   * were taken out and the leather behind them filled in (Prada Re-Edition photos), so the guide
-   * takes its silhouette as it is. Its strap colour is then given here, read off the photo.
+   * The file is the bag's body alone: straps, chains, handles and what stands in front of it in
+   * the photo (the Prada pouch, the Joélle wallets) were taken out, and where they covered the
+   * body its leather was filled in, so the guide takes the silhouette as it is. Its strap colour
+   * is then given here, read off the photo (or left to the guide's default).
    */
   bodyOnly?: true;
   strapColor?: [number, number, number];
@@ -37,8 +38,8 @@ export const BAG_PHOTO_CUTOUTS: Record<string, BagPhotoCutout> = {
   "products/a9e5cd67-4ccf-46f8-a352-7ff98196ef91/18f1d028-8fc9-4223-9f88-1ff6632efc77.png": { file: "nina-vaska" },
   "products/dff44fd2-6dae-4f11-b81a-6535b607a2cb/e2a12801-2671-4165-89a2-e0d24c36f242.png": { file: "ofelia-vaska" },
   "products/52b3051d-bc88-41b5-9207-2cf51ca0af9d/56ff07c4-fa90-4bc8-8a4d-d20057495a73.png": { file: "ruth-vaska" },
-  "products/2c95b92c-e27e-4d98-ad82-f9a1c20bd1a2/eb7cb4d9-c07e-4fa9-9cb7-bbb6f0d900f5.png": { file: "sigrid-vaska" },
-  "products/fdc0c961-de32-4215-9ffd-3202df3ee48d/9718491f-81ed-49dc-ba26-e8fc2550d4d1.png": { file: "tuva-vaska" },
+  "products/2c95b92c-e27e-4d98-ad82-f9a1c20bd1a2/1129e4e9-e5ec-4ea3-a78f-99812a092228.png": { file: "sigrid-vaska" },
+  "products/fdc0c961-de32-4215-9ffd-3202df3ee48d/9718491f-81ed-49dc-ba26-e8fc2550d4d1.png": { file: "tuva-vaska", bodyOnly: true, strapColor: [100, 28, 38] },
   "products/ec4efd62-dd2c-4f88-a90e-8a43ecc7ce46/2253cbf0-e4a9-44e6-afca-337a5fb751f1.png": { file: "ann-vaska", bodyOnly: true, strapColor: [47, 47, 47] },
   "products/a4c44bfd-2274-46d2-841f-92f9a94b2ebd/d0503715-b3b6-4a79-9fad-555d552bdd1f.png": { file: "annelie-vaska", bodyOnly: true, strapColor: [24, 24, 24] },
   "products/26515be4-a1b6-47ce-966c-bae76358ce47/aa42be45-0717-4c46-aa93-e07871c0ab32.png": { file: "asta-vaska", bodyOnly: true, strapColor: [227, 219, 206] },
@@ -46,6 +47,21 @@ export const BAG_PHOTO_CUTOUTS: Record<string, BagPhotoCutout> = {
   "products/927781b9-fd77-4e33-8fc5-11dd2d26d147/3c983106-0746-400b-a566-f1753516115e.png": { file: "britt-vaska", bodyOnly: true, strapColor: [205, 182, 148] },
   "products/ffb6a0d6-16fd-4b02-95ef-912f2f0687fa/ae874478-87c2-4a6d-b97a-291424de3129.png": { file: "elna-vaska", bodyOnly: true, strapColor: [163, 179, 191] },
   "products/43cf85d2-614b-4392-9c7f-b6343520d998/4923d375-3a7d-4d71-8b87-7d7e66c0a97b.png": { file: "kicki-vaska", bodyOnly: true, strapColor: [210, 79, 105] },
+  "products/53e37426-8ad2-4e63-a73a-ccfb99ef73d3/8dd8ce9e-41e9-42d8-8d0e-7c8238f62121.png": { file: "anette-vaska", bodyOnly: true, strapColor: [200, 182, 145] },
+  "products/9f12d70b-0412-4718-b82b-6c00b8609f60/3d3a7178-94f9-4ba5-b36b-671d0946a105.png": { file: "arvida-vaska", bodyOnly: true, strapColor: [33, 41, 54] },
+  "products/c989658a-0b61-4527-8b9d-f9791816c7f9/dfadccd4-bbc5-49d1-b641-6e948cff4306.png": { file: "emilia-vaska", bodyOnly: true, strapColor: [35, 35, 34] },
+  "products/86e35730-8651-43f6-aa65-7e3ae5291e0a/023a29a9-ddbc-43cf-89a7-9ba11f1ac31d.png": { file: "eva-vaska", bodyOnly: true, strapColor: [82, 63, 54] },
+  "products/e764fbd3-6acd-4405-8a55-0885275a875e/808e7838-b5a3-41d9-b363-84471c9a7f24.png": { file: "lovisa-vaska", bodyOnly: true, strapColor: [45, 85, 45] },
+  "10887230357842/71400210071890-hd2.png": { file: "bk-vaska", bodyOnly: true },
+  "10887230914898/71400225112402-hd2.png": { file: "bk-vaska-1", bodyOnly: true },
+  "10887231177042/71400231207250-hd2.png": { file: "bk-vaska-2", bodyOnly: true },
+  "10887231603026/71400236941650-hd2.png": { file: "bk-vaska-3", bodyOnly: true },
+  "10887232094546/71400240808274-hd2.png": { file: "bk-vaska-4", bodyOnly: true },
+  "10887232749906/71400250474834-hd2.png": { file: "bk-vaska-5", bodyOnly: true },
+  "10887233569106/71400259486034-hd2.png": { file: "bk-vaska-6", bodyOnly: true },
+  "10887234060626/71400266006866-hd2.png": { file: "bk-vaska-7", bodyOnly: true },
+  "10887234683218/71400270922066-hd2.png": { file: "bk-vaska-8", bodyOnly: true },
+  "10887235141970/71400277246290-hd2.png": { file: "bk-vaska-9", bodyOnly: true },
 };
 
 const BUCKET = "/product-media/";

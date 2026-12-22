@@ -115,11 +115,10 @@ function toCm(value: string, unit: string | undefined): number | null {
 
 /**
  * Reads "Bredd/Höjd/Djup" from a "Mått:" value. Returns null unless all three are present exactly
- * once and no ambiguous "Längd" label appears.
+ * once, or the line is one of the "Längd" forms below with three measures.
  */
 export function parseMattValue(value: string): { widthCm: number; heightCm: number; depthCm: number } | null {
-  if (/längd/i.test(value)) return null;
-  const re = /(Bredd|Höjd|Djup)\s*:?\s*(\d+(?:[.,]\d+)?)\s*(cm|mm)?/gi;
+  const re = /(Bredd|Höjd|Djup|Längd)\s*:?\s*(\d+(?:[.,]\d+)?)\s*(cm|mm)?/gi;
   const found: Record<string, number> = {};
   let m: RegExpExecArray | null;
   while ((m = re.exec(value))) {
@@ -129,8 +128,25 @@ export function parseMattValue(value: string): { widthCm: number; heightCm: numb
     if (cm == null) return null;
     found[key] = cm;
   }
+  if (found["längd"] != null) return fromLength(found["längd"], found["bredd"], found["höjd"], found["djup"]);
   if (found["bredd"] == null || found["höjd"] == null || found["djup"] == null) return null;
   return { widthCm: found["bredd"], heightCm: found["höjd"], depthCm: found["djup"] };
+}
+
+/**
+ * The catalogue's "Längd" lines name the other axes differently from product to product, but with
+ * three measures they can still be read: Längd is the bag's length across the front (its width,
+ * the longest of the three). With Höjd given, the remaining measure is the depth ("Längd 29 cm,
+ * Bredd 14 cm, Höjd 21 cm"); with Bredd and Djup, the larger is the height and the smaller the
+ * depth ("Längd 22 cm, Bredd 7 cm, Djup 14 cm": a Kelly-type bag is never deeper than it is tall).
+ * Two measures ("Längd 18 cm, Bredd 25 cm") leave the depth unknown, and it is never guessed.
+ */
+function fromLength(length: number, bredd?: number, hojd?: number, djup?: number): { widthCm: number; heightCm: number; depthCm: number } | null {
+  let dims: { widthCm: number; heightCm: number; depthCm: number } | null = null;
+  if (hojd != null && (bredd == null) !== (djup == null)) dims = { widthCm: length, heightCm: hojd, depthCm: (bredd ?? djup)! };
+  else if (hojd == null && bredd != null && djup != null) dims = { widthCm: length, heightCm: Math.max(bredd, djup), depthCm: Math.min(bredd, djup) };
+  if (!dims || dims.widthCm < dims.heightCm || dims.widthCm < dims.depthCm) return null;
+  return dims;
 }
 
 function parseTagDimensions(tags: string[]): { widthCm: number; heightCm: number; depthCm: number } | null {
@@ -252,8 +268,10 @@ export function getBagSizeSpec(product: {
   const proseLc = prose.toLowerCase();
   const hasStrap = lines.some((l) => /^Axelrem\s*:\s*(medföljer|ja|ingår)/i.test(l)) || STRAP_PROSE_RE.test(proseLc);
   const tagShape = parseTagShape(tags);
+  // A handle drop in the measurements ("Mått: Längd 29 cm, …, Handtag 13 cm") is a handle too.
+  const hasHandle = HANDLE_PROSE_RE.test(proseLc) || lines.some((l) => /^Mått\s*:.*\bhandtag\b/i.test(l));
   let shape =
-    tagShape ?? shapeFromText(prose) ?? shapeFromText(product.title ?? "") ?? shapeFromSize(dims.widthCm, dims.heightCm, dims.depthCm, hasStrap, HANDLE_PROSE_RE.test(proseLc));
+    tagShape ?? shapeFromText(prose) ?? shapeFromText(product.title ?? "") ?? shapeFromSize(dims.widthCm, dims.heightCm, dims.depthCm, hasStrap, hasHandle);
   // "Plånboksväska", "kuvertväska" etc. on a chain or strap are worn on the shoulder, not held like
   // a wallet: show them as the flat flap bags they are. (An explicit 3d-typ tag always wins.)
   if (!tagShape && shape === "clutch" && hasStrap) shape = "shoulder";
