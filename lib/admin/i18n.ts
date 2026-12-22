@@ -86,6 +86,16 @@ const DICTIONARY = {
   "order.copied": { sv: "Kopierat", zh: "已复制" },
   "fulfillment.submit": { sv: "Fulfill", zh: "标记为已发货" },
   "fulfillment.submitting": { sv: "Sparar…", zh: "创建发货中…" },
+  "tracking.add": { sv: "Lägg till spårning", zh: "添加追踪号" },
+  "tracking.edit": { sv: "Redigera spårning", zh: "修改追踪号" },
+  "tracking.save": { sv: "Spara", zh: "保存" },
+  "tracking.saving": { sv: "Sparar...", zh: "保存中…" },
+  "tracking.close": { sv: "Avbryt", zh: "取消" },
+  "tracking.saved": { sv: "Spårningen är sparad", zh: "追踪号已保存" },
+  "tracking.notifyHint": {
+    sv: "Kunden får leveransmejlet med numret när du sparar.",
+    zh: "保存后，系统会自动向客户发送包含此追踪号的发货邮件。",
+  },
   "fulfillment.selectAtLeastOne": { sv: "Välj minst en artikel.", zh: "请至少选择一件商品。" },
 
   "products.title": { sv: "Produkter", zh: "产品" },

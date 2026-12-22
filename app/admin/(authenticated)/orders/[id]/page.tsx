@@ -400,8 +400,15 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
                     <Banner tone="critical">Shopify-synk misslyckades: {f.shopify_sync_error}</Banner>
                   </div>
                 )}
-                {!staff && f.status !== "CANCELLED" && (
-                  <FulfillmentEditControls fulfillmentId={f.id} orderId={order.id} currentTrackingNumber={f.tracking_number} />
+                {/* Fulfillment staff can add a missing number (e.g. after a bulk "mark as fulfilled"), nothing else. */}
+                {f.status !== "CANCELLED" && (!staff || !f.tracking_number) && (
+                  <FulfillmentEditControls
+                    fulfillmentId={f.id}
+                    orderId={order.id}
+                    currentTrackingNumber={f.tracking_number}
+                    locale={staff ? locale : "sv"}
+                    canCancel={!staff}
+                  />
                 )}
               </li>
             );
