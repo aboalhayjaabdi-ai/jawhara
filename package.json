@@ -11,6 +11,7 @@
     "audit": "tsx scripts/shopify/audit.ts",
     "verify-storefront": "tsx scripts/shopify/verify-storefront-availability.ts",
     "test:email": "tsx --test tests/email/*.test.ts",
+    "test:betalkontroll": "tsx --test tests/betalkontroll/*.test.ts",
     "test:profit": "tsx --test tests/profit/*.test.ts",
     "verify:bag-size": "tsx scripts/bag-size/verify.ts"
   },

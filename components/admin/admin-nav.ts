@@ -39,7 +39,7 @@ const FULL_NAV: AdminNavGroup[] = [
         label: "Ordrar",
         icon: IconOrders,
         badgeKey: "ordersToFulfill",
-        children: [{ href: "/admin/forseningar", label: "Förseningar" }],
+        children: [{ href: "/admin/forseningar", label: "Förseningar" }, { href: "/admin/klarna-kontroll", label: "Klarna-kontroll" }],
         match: ["/admin/print"],
       },
       {

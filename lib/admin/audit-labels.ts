@@ -32,6 +32,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   storefront_menu: "Meny",
   storefront_menu_item: "Menyval",
   url_redirect: "Omdirigering",
+  klarna_review: "Klarna-granskning",
 };
 
 const MODULE_LABELS: Record<string, string> = {
@@ -54,10 +55,13 @@ const MODULE_LABELS: Record<string, string> = {
   redirects: "Omdirigeringar",
   product_templates: "Produktmallar",
   inventory: "Lager",
+  klarna_control: "Klarna-kontroll",
 };
 
 const VERB_LABELS: Record<string, string> = {
   create: "Skapad",
+  approve: "Godkänd",
+  reject: "Nekad",
   update: "Uppdaterad",
   delete: "Raderad",
   duplicate: "Duplicerad",
@@ -161,6 +165,7 @@ export function auditEntityHref(entityType: string | null, entityId: string | nu
   if (!entityType || !entityId) return null;
   const base: Record<string, string> = {
     order: "/admin/orders/",
+    klarna_review: "/admin/klarna-kontroll/",
     product: "/admin/products/",
     collection: "/admin/collections/",
     customer: "/admin/customers/",
