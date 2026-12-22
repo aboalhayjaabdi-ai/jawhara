@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { setFeeRate, deleteFeeRate } from "@/app/admin/(authenticated)/kostnader/actions";
 import { sekAuto, longDay } from "@/lib/profit/format";
 
-type Rate = { id: string; validFrom: string; percent: number; fixedSek: number };
+type Rate = { id: string; validFrom: string; percent: number; fixedSek: number; currencyPercent: number };
 
 const pctText = (n: number) => `${n.toLocaleString("sv-SE", { maximumFractionDigits: 3 })} %`;
 
@@ -16,6 +16,7 @@ export function FeeEditor({ today, rates }: { today: string; rates: Rate[] }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [percent, setPercent] = useState(rates[0] ? String(rates[0].percent).replace(".", ",") : "");
   const [fixed, setFixed] = useState(rates[0] ? String(rates[0].fixedSek).replace(".", ",") : "0");
+  const [currency, setCurrency] = useState(rates[0] ? String(rates[0].currencyPercent).replace(".", ",") : "0");
   const [validFrom, setValidFrom] = useState(rates.length ? today : "2026-01-01");
 
   function run(fn: () => ReturnType<typeof setFeeRate>, okText: string) {
@@ -28,9 +29,9 @@ export function FeeEditor({ today, rates }: { today: string; rates: Rate[] }) {
 
   return (
     <section className="adm-card adm-card-pad">
-      <h2 className="adm-card-title">Shopify-avgift per order</h2>
+      <h2 className="adm-card-title">Shopify- och valutaavgift per order</h2>
       <p className="adm-help mt-1">
-        Dras från varje betald order som gått via Shopify Payments: procent av ordersumman plus ett fast belopp. Avgiften ligger kvar om ordern återbetalas. Gäller från valt datum tills du anger
+        Dras från varje betald order som gått via Shopify Payments: procent av ordersumman plus ett fast belopp. Valutaavgiften är procent av varje betald order, oavsett betalsätt. Avgifterna ligger kvar om ordern återbetalas. Gäller från valt datum tills du anger
         en ny avgift.
       </p>
 
@@ -41,10 +42,10 @@ export function FeeEditor({ today, rates }: { today: string; rates: Rate[] }) {
       )}
 
       <form
-        className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
+        className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-end"
         onSubmit={(e) => {
           e.preventDefault();
-          run(() => setFeeRate({ percent, fixedSek: fixed, validFrom }), "Sparat. Siffrorna på startsidan är uppdaterade.");
+          run(() => setFeeRate({ percent, fixedSek: fixed, currencyPercent: currency, validFrom }), "Sparat. Siffrorna på startsidan är uppdaterade.");
         }}
       >
         <label className="block">
@@ -55,7 +56,11 @@ export function FeeEditor({ today, rates }: { today: string; rates: Rate[] }) {
           <span className="adm-label">Fast kr per order</span>
           <input inputMode="decimal" value={fixed} onChange={(e) => setFixed(e.target.value)} className="adm-input w-full" />
         </label>
-        <label className="col-span-2 block sm:col-span-1">
+        <label className="block">
+          <span className="adm-label">Valutaavgift %</span>
+          <input inputMode="decimal" value={currency} onChange={(e) => setCurrency(e.target.value)} className="adm-input w-full" />
+        </label>
+        <label className="block">
           <span className="adm-label">Gäller från</span>
           <input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} className="adm-input w-full min-w-0" required />
         </label>
@@ -82,6 +87,7 @@ export function FeeEditor({ today, rates }: { today: string; rates: Rate[] }) {
                 <span className="whitespace-nowrap font-semibold tabular-nums text-gray-900">
                   {pctText(r.percent)}
                   {r.fixedSek > 0 && ` + ${sekAuto(r.fixedSek)}`}
+                  {r.currencyPercent > 0 && ` · valuta ${pctText(r.currencyPercent)}`}
                 </span>
                 <button
                   type="button"

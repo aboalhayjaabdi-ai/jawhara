@@ -25,6 +25,7 @@ function figures(report: Report) {
     { label: "Frakt", value: t.freight, color: "#8a8a8a" },
     { label: "Annonser", value: t.ads, color: "#c9c9c9" },
     { label: "Shopify-avgifter", value: t.fees, color: "#e3e3e3" },
+    { label: "Valutaavgift", value: t.currencyFees, color: "#f1f1f1" },
   ];
   const missingProducts = [...new Set(report.missing.map((m) => m.title))];
   return { t, profitTone, headlineTiles, secondaryTiles, costRows, missingProducts };
@@ -143,7 +144,7 @@ export function CostOverview({ report }: { report: Report }) {
       </dl>
       <p className="adm-help mt-3">
         Omsättning = betalda ordrar minus återbetalningar. Inköp = 1688-pris inkl. frakt inom Kina. Frakt = frakt från Kina enligt fraktreglerna (146/70/82/58 RMB, +5 %, 1,54 kr). Annonser = kostnad
-        per dag. Shopify-avgifter = procent + fast belopp per order via Shopify Payments.
+        per dag. Shopify-avgifter = procent + fast belopp per order via Shopify Payments. Valutaavgift = procent av varje order.
       </p>
     </Card>
   );

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { contentsOf, freightKind, packageRmb, packageSek } from "@/lib/profit/freight";
-import { adCostForDay, buildCostIndex, buildReport, freightByOrder, orderProfit, paymentFee, unitCostFor, type AdSchedule, type CostRow, type OrderInput } from "@/lib/profit/calc";
+import { adCostForDay, buildCostIndex, buildReport, currencyFee, freightByOrder, orderProfit, paymentFee, unitCostFor, type AdSchedule, type CostRow, type OrderInput } from "@/lib/profit/calc";
 import { parsePurchaseLines, buildPricePoints } from "@/lib/profit/purchase-doc";
 
 const near = (a: number, b: number, eps = 0.005) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
@@ -291,4 +291,19 @@ test("purchase doc: every matched store line becomes a price, with its own date 
     2, // rounding of the per-unit price only
   );
   assert.equal(new Set(points.map((p) => p.ref)).size, points.length);
+});
+
+test("currency fee: percent of every paid order, any payment method, kept on refund", () => {
+  const fees = [{ validFrom: "2026-11-01", percent: 2, fixedSek: 1.8, currencyPercent: 2 }];
+  const o = order("c", "2026-11-15", [["Klöver armband", 1, "P"]], { totalPrice: 500, refunded: 500 });
+  assert.equal(currencyFee(o, fees), 10);
+  assert.equal(currencyFee({ ...o, gateway: "stripe" } as typeof o, fees), 10);
+  assert.equal(currencyFee({ ...o, day: "2026-10-31" }, fees), 0);
+  const p = orderProfit(o, index, 0, 0, fees);
+  assert.equal(p.currencyFee, 10);
+  near(p.profit, 0 - 50 - 11.8 - 10);
+  const r = buildReport([o], [], index, { rates: [], days: new Map() }, "2026-11-15", "2026-11-15", fees);
+  assert.equal(r.totals.currencyFees, 10);
+  near(r.totals.costs, 50 + r.totals.freight + 11.8 + 10);
+  near(r.series[0].profit, r.totals.profit);
 });

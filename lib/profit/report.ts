@@ -146,9 +146,9 @@ export async function loadAdSchedule(supabase: Client): Promise<AdSchedule> {
 }
 
 export async function loadFeeRates(supabase: Client): Promise<FeeRate[]> {
-  const { data, error } = await supabase.from("payment_fee_rates").select("valid_from, percent, fixed_sek");
+  const { data, error } = await supabase.from("payment_fee_rates").select("valid_from, percent, fixed_sek, currency_percent");
   if (error) throw new Error(`Kunde inte läsa Shopify-avgifter: ${error.message}`);
-  return (data ?? []).map((r: any) => ({ validFrom: r.valid_from, percent: Number(r.percent), fixedSek: Number(r.fixed_sek) }));
+  return (data ?? []).map((r: any) => ({ validFrom: r.valid_from, percent: Number(r.percent), fixedSek: Number(r.fixed_sek), currencyPercent: Number(r.currency_percent ?? 0) }));
 }
 
 export type ProfitRange = { start: Date | null; end: Date };

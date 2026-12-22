@@ -1,6 +1,6 @@
 # Vinstberäkning (admin → Startsida, Kostnader, ordersidan)
 
-**Vinst = Omsättning − Inköpskostnader − Fraktkostnader − Annonskostnader − Shopify-avgifter**
+**Vinst = Omsättning − Inköpskostnader − Fraktkostnader − Annonskostnader − Shopify-avgifter − Valutaavgift**
 
 Allt räknas automatiskt från databasen varje gång sidan laddas. Koden finns i `lib/profit/` (`calc.ts` = reglerna, `report.ts` = läser data). Tester: `npm run test:profit`.
 
@@ -41,6 +41,11 @@ Exakt `docs/fraktberakning.md`: 146 RMB första väskan, 70 per extra väska, 82
 - `payment_fee_rates` (migrering `0081`): procent av ordersumman + fast belopp per order, från ett datum tills nästa. Ändras i admin → Kostnader → Shopify-avgift.
 - Gäller betalda ordrar vars köp gick via Shopify Payments (`payments.gateway`); t.ex. Stripe-ordrar får ingen avgift. Underlaget är `orders.total_price` (det kunden debiterades), och avgiften ligger kvar om ordern återbetalas.
 - Före första datumet = 0 kr. Startsidan visar en blå ruta tills en avgift är angiven. Ordersidan visar avgiften som egen rad.
+
+## Valutaavgift
+
+- `payment_fee_rates.currency_percent` (migrering `0087`, ägaren 2026-12-22): 2 % av `orders.total_price` på varje betald order, oavsett betalsätt. Samma daterade rader som Shopify-avgiften; ändras i samma formulär.
+- Ligger kvar om ordern återbetalas. Egen rad på startsidan ("Valutaavgift") och på ordersidan.
 
 ## Korrigering per order
 

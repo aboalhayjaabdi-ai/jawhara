@@ -140,19 +140,21 @@ export async function setAdDays(input: { from: string; to: string; amountSek: st
 /* ------------------------------------------------------------------ Shopify fees */
 
 /** Shopify's fee from a date: percent of each Shopify Payments order + a fixed amount per order. */
-export async function setFeeRate(input: { percent: string | number; fixedSek: string | number; validFrom: string }): Promise<CostActionResult> {
+export async function setFeeRate(input: { percent: string | number; fixedSek: string | number; currencyPercent?: string | number; validFrom: string }): Promise<CostActionResult> {
   const { admin, denied } = await guard();
   if (denied) return denied;
   const percent = amount(input.percent);
   const fixed = amount(input.fixedSek === "" ? 0 : input.fixedSek);
   if (percent === null || percent >= 100) return { ok: false, error: "Ange avgiften i procent (t.ex. 2,1)." };
   if (fixed === null) return { ok: false, error: "Ange det fasta beloppet i kronor (0 eller mer)." };
+  const currency = amount(input.currencyPercent === undefined || input.currencyPercent === "" ? 0 : input.currencyPercent);
+  if (currency === null || currency >= 100) return { ok: false, error: "Ange valutaavgiften i procent (t.ex. 2)." };
   if (!DATE_RE.test(input.validFrom)) return { ok: false, error: "Ange ett giltigt datum." };
   const { error } = await supabaseService
     .from("payment_fee_rates")
-    .upsert({ valid_from: input.validFrom, percent, fixed_sek: fixed, created_by: admin.adminId }, { onConflict: "valid_from" });
+    .upsert({ valid_from: input.validFrom, percent, fixed_sek: fixed, currency_percent: currency, created_by: admin.adminId }, { onConflict: "valid_from" });
   if (error) return { ok: false, error: error.message };
-  await logAdminAction(admin.adminId, "costs.fees.rate", undefined, undefined, { percent, fixed, validFrom: input.validFrom });
+  await logAdminAction(admin.adminId, "costs.fees.rate", undefined, undefined, { percent, fixed, currency, validFrom: input.validFrom });
   return done();
 }
 

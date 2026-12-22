@@ -77,6 +77,7 @@ export function OrderProfitCard({ orderId, p }: { orderId: string; p: OrderProfi
         />
         <Row label="Fraktkostnad" value={`−${sekAuto(p.freight)}`} sub={p.freightOverridden ? `korrigerad (beräknad ${sek(p.freightCalculated)})` : null} />
         {p.fees > 0 && <Row label="Shopify-avgift" value={`−${sekAuto(p.fees)}`} />}
+        {p.currencyFee > 0 && <Row label="Valutaavgift" value={`−${sekAuto(p.currencyFee)}`} />}
         <div className="flex items-baseline justify-between gap-4 border-t border-gray-100 pt-2">
           <dt className="text-sm font-semibold text-gray-900">Beräknad vinst</dt>
           <dd className={`text-base font-semibold tabular-nums ${positive ? "text-[#0c5132]" : "text-[#c70a24]"}`}>

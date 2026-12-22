@@ -57,8 +57,8 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
       />
     );
   } else if (tab === "avgifter") {
-    const { data: rates } = await supabase.from("payment_fee_rates").select("id, valid_from, percent, fixed_sek").order("valid_from", { ascending: false });
-    content = <FeeEditor today={today} rates={(rates ?? []).map((r: any) => ({ id: r.id, validFrom: r.valid_from, percent: Number(r.percent), fixedSek: Number(r.fixed_sek) }))} />;
+    const { data: rates } = await supabase.from("payment_fee_rates").select("id, valid_from, percent, fixed_sek, currency_percent").order("valid_from", { ascending: false });
+    content = <FeeEditor today={today} rates={(rates ?? []).map((r: any) => ({ id: r.id, validFrom: r.valid_from, percent: Number(r.percent), fixedSek: Number(r.fixed_sek), currencyPercent: Number(r.currency_percent ?? 0) }))} />;
   } else {
     const [products, variants, costs] = await Promise.all([
       all<any>((a, b) => supabase.from("products").select("id, title, status").order("title").order("id").range(a, b)),
