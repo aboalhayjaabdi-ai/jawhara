@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { syncDiscountToShopify, deactivateShopifyDiscount } from "@/lib/shopify/discount-sync";
 import { activeStore, ID_COLUMNS } from "@/lib/shopify/stores";
@@ -9,7 +9,7 @@ import { activeStore, ID_COLUMNS } from "@/lib/shopify/stores";
 export type BulkResult = { ok: true; count: number; shopifyWarning?: string } | { ok: false; error: string };
 
 export async function bulkSetDiscountStatus(discountIds: string[], status: "active" | "draft"): Promise<BulkResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (discountIds.length === 0) return { ok: false, error: "Inga rabatter valda." };
 
   const { error } = await supabaseService.from("discounts").update({ status }).in("id", discountIds);
@@ -24,6 +24,9 @@ export async function bulkSetDiscountStatus(discountIds: string[], status: "acti
   const failures = results.filter((r) => !r.ok).length;
 
   revalidatePath("/admin/discounts");
+  // Storefront pages show what discounts promise (offer boxes, collection lines, badges) and are
+  // cached; refresh them all now so a paused/changed offer disappears everywhere at once.
+  revalidatePath("/", "layout");
   return {
     ok: true,
     count: discountIds.length,
@@ -32,7 +35,7 @@ export async function bulkSetDiscountStatus(discountIds: string[], status: "acti
 }
 
 export async function bulkDeleteDiscounts(discountIds: string[], confirmed: boolean): Promise<BulkResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (discountIds.length === 0) return { ok: false, error: "Inga rabatter valda." };
   if (!confirmed) return { ok: false, error: "Bekräfta för att radera permanent." };
 
@@ -48,6 +51,9 @@ export async function bulkDeleteDiscounts(discountIds: string[], confirmed: bool
   if (toDeactivate.length > 0) await logAdminAction(admin.adminId, "discounts.shopify_sync", undefined, undefined, { discountIds: toDeactivate.map((d) => d.id), results });
 
   revalidatePath("/admin/discounts");
+  // Storefront pages show what discounts promise (offer boxes, collection lines, badges) and are
+  // cached; refresh them all now so a paused/changed offer disappears everywhere at once.
+  revalidatePath("/", "layout");
   return {
     ok: true,
     count: discountIds.length,

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, requireRole, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, requireRole, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { anonymizeCustomer } from "@/lib/admin/gdpr";
 import { getCustomerStats } from "@/lib/admin/customer-stats";
@@ -9,7 +9,7 @@ import { getCustomerStats } from "@/lib/admin/customer-stats";
 export type ActionResult = { ok: true; restricted?: boolean } | { ok: false; error: string; needsAnonymize?: boolean };
 
 export async function anonymizeCustomerAction(customerId: string, confirmed: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const roleCheck = requireRole(admin, "admin");
   if (!roleCheck.ok) return roleCheck;
   if (!confirmed) return { ok: false, error: "Bekräfta för att anonymisera kunden permanent." };
@@ -32,7 +32,7 @@ export async function anonymizeCustomerAction(customerId: string, confirmed: boo
 }
 
 export async function deleteCustomerAction(customerId: string, confirmed: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const roleCheck = requireRole(admin, "admin");
   if (!roleCheck.ok) return roleCheck;
   if (!confirmed) return { ok: false, error: "Bekräfta för att radera kunden permanent." };

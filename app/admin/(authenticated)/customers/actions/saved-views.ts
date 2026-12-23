@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import type { CustomersListFilters } from "@/lib/admin/customers-filters";
 
@@ -14,7 +14,7 @@ export type ActionResult = { ok: true; id?: string } | { ok: false; error: strin
  * visibility model as every other admin-managed resource in this project.
  */
 export async function createSavedView(name: string, filters: CustomersListFilters): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const trimmed = name.trim();
   if (!trimmed) return { ok: false, error: "Namn krävs." };
 
@@ -31,7 +31,7 @@ export async function createSavedView(name: string, filters: CustomersListFilter
 }
 
 export async function deleteSavedView(id: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { error } = await supabaseService.from("customer_saved_views").delete().eq("id", id);
   if (error) return { ok: false, error: error.message };
 

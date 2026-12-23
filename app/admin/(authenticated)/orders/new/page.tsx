@@ -1,13 +1,10 @@
-import Link from "next/link";
 import { ManualOrderForm } from "@/components/admin/manual-order-form";
+import { PageHeader } from "@/components/admin/ui";
 
 export default function NewOrderPage() {
   return (
-    <div className="max-w-2xl">
-      <Link href="/admin/orders" className="text-xs uppercase tracking-wide text-gray-500 hover:text-gray-900">
-        ← Ordrar
-      </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold text-gray-900">Ny order</h1>
+    <div className="adm-page-narrow">
+      <PageHeader title="Ny order" backHref="/admin/orders" backLabel="Tillbaka till ordrar" />
       <ManualOrderForm />
     </div>
   );

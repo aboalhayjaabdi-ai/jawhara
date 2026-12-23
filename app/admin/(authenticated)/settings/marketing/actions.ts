@@ -1,14 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { getMarketingSettings } from "@/lib/admin/marketing-settings";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 export async function updateMarketingSettings(input: { metaPixelId: string; ga4MeasurementId: string }): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const settings = await getMarketingSettings();
 
   const { error } = await supabaseService
@@ -34,7 +34,7 @@ export async function updateMarketingSettings(input: { metaPixelId: string; ga4M
 }
 
 export async function updateMetaCapiToken(token: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const settings = await getMarketingSettings();
 
   const { error } = await supabaseService
@@ -49,7 +49,7 @@ export async function updateMetaCapiToken(token: string): Promise<ActionResult> 
 }
 
 export async function clearMetaCapiToken(): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const settings = await getMarketingSettings();
 
   const { error } = await supabaseService.from("marketing_settings").update({ meta_capi_access_token: null, updated_at: new Date().toISOString() }).eq("id", settings.id);

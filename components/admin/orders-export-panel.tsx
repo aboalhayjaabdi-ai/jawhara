@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Popover } from "./popover";
+import { IconDownload } from "./icons";
 
 const LIMIT_OPTIONS = [
   { value: "10", label: "10" },
@@ -11,9 +13,9 @@ const LIMIT_OPTIONS = [
   { value: "all", label: "Alla" },
 ];
 
+/** Excel export of the orders matching the list's current search + filters. */
 export function OrdersExportPanel({ matchingCount }: { matchingCount: number }) {
   const searchParams = useSearchParams();
-  const [open, setOpen] = useState(false);
   const [limit, setLimit] = useState("100");
 
   const exportParams = new URLSearchParams(searchParams.toString());
@@ -21,34 +23,37 @@ export function OrdersExportPanel({ matchingCount }: { matchingCount: number }) 
   exportParams.set("limit", limit);
 
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-      >
-        Exportera till Excel
-      </button>
-      {open && (
-        <div className="absolute right-0 top-full z-10 mt-1 w-64 rounded-md border border-gray-200 bg-white p-3 shadow-lg">
-          <div className="mb-2 text-xs text-gray-500">{matchingCount} ordrar matchar nuvarande filter.</div>
-          <label className="mb-1 block text-xs font-medium text-gray-700">Antal att exportera</label>
-          <select value={limit} onChange={(e) => setLimit(e.target.value)} className="mb-3 w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm">
+    <Popover
+      title="Exportera ordrar"
+      label={
+        <>
+          <IconDownload size={16} />
+          <span className="sm:hidden">Exportera</span>
+          <span className="hidden sm:inline">Exportera till Excel</span>
+        </>
+      }
+    >
+      {(close) => (
+        <div>
+          <p className="mb-3 text-[13px] text-gray-600">
+            {matchingCount} {matchingCount === 1 ? "order matchar" : "ordrar matchar"} nuvarande sökning och filter.
+          </p>
+          <label className="adm-label" htmlFor="export-limit">
+            Antal att exportera
+          </label>
+          <select id="export-limit" value={limit} onChange={(e) => setLimit(e.target.value)} className="adm-select mb-3 w-full">
             {LIMIT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </select>
-          <a
-            href={`/api/admin/orders/export?${exportParams.toString()}`}
-            onClick={() => setOpen(false)}
-            className="block rounded-md bg-gray-900 px-3 py-2 text-center text-xs font-medium text-white hover:bg-gray-800"
-          >
+          <a href={`/api/admin/orders/export?${exportParams.toString()}`} onClick={close} className="adm-btn-primary w-full">
+            <IconDownload size={16} />
             Ladda ner .xlsx
           </a>
         </div>
       )}
-    </div>
+    </Popover>
   );
 }

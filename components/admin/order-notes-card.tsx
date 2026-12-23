@@ -1,19 +1,23 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { updateOrderNote, updateOrderTags } from "@/app/admin/(authenticated)/orders/[id]/actions/notes";
 
+/** Internal note + tags, saved automatically when a field loses focus (only if it changed). */
 export function OrderNotesCard({ orderId, initialNote, initialTags }: { orderId: string; initialNote: string | null; initialTags: string[] }) {
   const [note, setNote] = useState(initialNote ?? "");
   const [tagsInput, setTagsInput] = useState(initialTags.join(", "));
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const saved = useRef({ note: initialNote ?? "", tags: initialTags.join(", ") });
 
   function saveNote() {
+    if (note === saved.current.note) return;
     startTransition(async () => {
       const result = await updateOrderNote(orderId, note);
       if (result.ok) {
+        saved.current.note = note;
         setStatus("saved");
         setError(null);
       } else {
@@ -24,10 +28,12 @@ export function OrderNotesCard({ orderId, initialNote, initialTags }: { orderId:
   }
 
   function saveTags() {
+    if (tagsInput === saved.current.tags) return;
     startTransition(async () => {
       const tags = tagsInput.split(",").map((t) => t.trim()).filter(Boolean);
       const result = await updateOrderTags(orderId, tags);
       if (result.ok) {
+        saved.current.tags = tagsInput;
         setStatus("saved");
         setError(null);
       } else {
@@ -37,11 +43,15 @@ export function OrderNotesCard({ orderId, initialNote, initialTags }: { orderId:
     });
   }
 
+  const tags = tagsInput.split(",").map((t) => t.trim()).filter(Boolean);
+
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
+    <section className="adm-card adm-card-pad">
       <div className="mb-2 flex items-center justify-between">
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Anteckning</div>
-        {status === "saved" && <span className="text-xs text-emerald-600">Sparat</span>}
+        <h2 className="adm-card-title">Anteckning</h2>
+        <span className="text-xs text-gray-500" aria-live="polite">
+          {isPending ? "Sparar…" : status === "saved" ? "Sparat" : ""}
+        </span>
       </div>
       <textarea
         value={note}
@@ -51,23 +61,39 @@ export function OrderNotesCard({ orderId, initialNote, initialTags }: { orderId:
         }}
         onBlur={saveNote}
         rows={3}
+        aria-label="Intern anteckning"
         placeholder="Intern anteckning, syns inte för kunden…"
-        className="w-full resize-none rounded-md border border-gray-200 px-3 py-2 text-sm text-gray-900 focus:border-gray-400 focus:outline-none"
+        className="adm-textarea w-full"
       />
 
-      <div className="mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500">Taggar</div>
+      <label className="adm-label mt-3" htmlFor={`tags-${orderId}`}>
+        Taggar
+      </label>
       <input
+        id={`tags-${orderId}`}
         value={tagsInput}
         onChange={(e) => {
           setTagsInput(e.target.value);
           setStatus("idle");
         }}
         onBlur={saveTags}
-        placeholder="komma, separerade, taggar"
-        className="mt-2 w-full rounded-md border border-gray-200 px-3 py-2 text-sm text-gray-900 focus:border-gray-400 focus:outline-none"
+        placeholder="Separera med komma"
+        className="adm-input w-full"
       />
-      {isPending && <div className="mt-2 text-xs text-gray-400">Sparar…</div>}
-      {status === "error" && error && <div className="mt-2 text-xs text-rose-600">{error}</div>}
-    </div>
+      {tags.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {tags.map((tag) => (
+            <span key={tag} className="adm-badge">
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+      {status === "error" && error && (
+        <div role="alert" className="mt-2 text-xs text-[#c70a24]">
+          {error}
+        </div>
+      )}
+    </section>
   );
 }

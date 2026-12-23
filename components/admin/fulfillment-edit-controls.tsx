@@ -2,72 +2,87 @@
 
 import { useState, useTransition } from "react";
 import { editFulfillmentTracking, cancelFulfillment } from "@/app/admin/(authenticated)/orders/[id]/actions/fulfillment-edit";
+import type { AdminLocale } from "@/lib/admin/auth";
+import { t } from "@/lib/admin/i18n";
+import { confirmAction, toast } from "./confirm-dialog";
 
+/**
+ * canCancel=false is the fulfillment_staff view: tracking only, no "cancel shipment" button.
+ */
 export function FulfillmentEditControls({
   fulfillmentId,
   orderId,
   currentTrackingNumber,
-  currentTrackingUrl,
+  locale = "sv",
+  canCancel = true,
 }: {
   fulfillmentId: string;
   orderId: string;
   currentTrackingNumber: string | null;
-  currentTrackingUrl: string | null;
+  locale?: AdminLocale;
+  canCancel?: boolean;
 }) {
   const [mode, setMode] = useState<"idle" | "editing">("idle");
   const [trackingNumber, setTrackingNumber] = useState(currentTrackingNumber ?? "");
-  const [trackingUrl, setTrackingUrl] = useState(currentTrackingUrl ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function submitEdit() {
     setError(null);
     startTransition(async () => {
-      const result = await editFulfillmentTracking(fulfillmentId, orderId, { trackingNumber, trackingUrl: trackingUrl || undefined });
+      const result = await editFulfillmentTracking(fulfillmentId, orderId, { trackingNumber: trackingNumber.trim() });
       if (!result.ok) {
         setError(result.error);
         return;
       }
       setMode("idle");
+      toast(t(locale, "tracking.saved"));
     });
   }
 
-  function submitCancel() {
-    if (!confirm("Avbryta den här leveransen? Artiklarna blir markerade som ej levererade igen.")) return;
+  async function submitCancel() {
+    const ok = await confirmAction({
+      title: "Avbryt leveransen?",
+      message: "Artiklarna markeras som ej fulfilled igen.",
+      confirmLabel: "Avbryt leverans",
+      cancelLabel: "Behåll",
+      destructive: true,
+    });
+    if (!ok) return;
     setError(null);
     startTransition(async () => {
       const result = await cancelFulfillment(fulfillmentId, orderId);
       if (!result.ok) setError(result.error);
+      else toast("Leveransen är avbruten");
     });
   }
 
   if (mode === "editing") {
     return (
-      <div className="mt-2 space-y-1.5">
+      <div className="mt-3 space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
         <input
           value={trackingNumber}
           onChange={(e) => setTrackingNumber(e.target.value)}
-          placeholder="Spårningsnummer"
-          className="w-full rounded-md border border-gray-200 px-2 py-1 text-xs"
+          placeholder={t(locale, "fulfillment.trackingNumber")}
+          aria-label={t(locale, "fulfillment.trackingNumber")}
+          autoCapitalize="characters"
+          autoComplete="off"
+          autoFocus
+          className="adm-input w-full"
         />
-        <input
-          value={trackingUrl}
-          onChange={(e) => setTrackingUrl(e.target.value)}
-          placeholder="Spårningslänk (valfritt)"
-          className="w-full rounded-md border border-gray-200 px-2 py-1 text-xs"
-        />
-        {error && <div className="text-xs text-rose-600">{error}</div>}
+        {!currentTrackingNumber && <p className="adm-help">{t(locale, "tracking.notifyHint")}</p>}
+        {error && <div role="alert" className="text-xs text-[#c70a24]">{error}</div>}
         <div className="flex gap-2">
           <button
             type="button"
             onClick={submitEdit}
             disabled={isPending || !trackingNumber.trim()}
-            className="rounded-md bg-gray-900 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-50"
+            className="adm-btn-primary adm-btn-sm"
           >
-            {isPending ? "Sparar..." : "Spara"}
+            {isPending ? t(locale, "tracking.saving") : t(locale, "tracking.save")}
           </button>
-          <button type="button" onClick={() => setMode("idle")} className="rounded-md border border-gray-200 px-2.5 py-1 text-xs text-gray-600">
-            Avbryt
+          <button type="button" onClick={() => setMode("idle")} className="adm-btn adm-btn-sm">
+            {t(locale, "tracking.close")}
           </button>
         </div>
       </div>
@@ -75,14 +90,16 @@ export function FulfillmentEditControls({
   }
 
   return (
-    <div className="mt-2 flex gap-3">
-      <button type="button" onClick={() => setMode("editing")} className="text-xs text-gray-500 underline">
-        Redigera spårning
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <button type="button" onClick={() => setMode("editing")} className="adm-btn adm-btn-sm">
+        {t(locale, currentTrackingNumber ? "tracking.edit" : "tracking.add")}
       </button>
-      <button type="button" onClick={submitCancel} disabled={isPending} className="text-xs text-rose-600 underline disabled:opacity-50">
-        {isPending ? "Avbryter..." : "Avbryt leverans"}
-      </button>
-      {error && <div className="text-xs text-rose-600">{error}</div>}
+      {canCancel && (
+        <button type="button" onClick={submitCancel} disabled={isPending} className="adm-btn-plain px-1 text-xs text-[#c70a24]">
+          {isPending ? "Avbryter…" : "Avbryt leverans"}
+        </button>
+      )}
+      {error && <div role="alert" className="w-full text-xs text-[#c70a24]">{error}</div>}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { csvEscape } from "@/lib/admin/csv/parse";
-import { listCustomersWithStats } from "@/lib/admin/customer-stats";
+import { listCustomersWithStats, searchCustomerIds } from "@/lib/admin/customer-stats";
 import { parseCustomersListFilters, applyCustomersListFilters } from "@/lib/admin/customers-filters";
 
 export async function GET(req: NextRequest) {
@@ -11,8 +11,8 @@ export async function GET(req: NextRequest) {
   const sp = Object.fromEntries(req.nextUrl.searchParams.entries());
   const filters = parseCustomersListFilters(sp);
 
-  const all = await listCustomersWithStats();
-  const filtered = applyCustomersListFilters(all, filters);
+  const [all, searchMatches] = await Promise.all([listCustomersWithStats(), searchCustomerIds(filters.q)]);
+  const filtered = applyCustomersListFilters(all, filters, searchMatches);
 
   const ids = filtered.map((c) => c.id);
   const { data: addresses } = await supabaseService

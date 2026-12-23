@@ -46,10 +46,17 @@ function customerName(c: CustomerListRow): string {
 /** Pure in-memory filter + sort over the already-merged customer+stats+address rows from
  * listCustomersWithStats -- see that function's comment for why this is in-memory rather than a
  * Supabase query-builder chain (the pattern every other entity's *-filters.ts module uses). */
-export function applyCustomersListFilters(rows: CustomerListRow[], filters: CustomersListFilters): CustomerListRow[] {
+export function applyCustomersListFilters(
+  rows: CustomerListRow[],
+  filters: CustomersListFilters,
+  /** Ids from searchCustomerIds() -- when given, replaces the plain substring match for q. */
+  searchMatches?: Set<string> | null,
+): CustomerListRow[] {
   let result = rows;
 
-  if (filters.q) {
+  if (searchMatches) {
+    result = result.filter((c) => searchMatches.has(c.id));
+  } else if (filters.q) {
     const q = filters.q.toLowerCase();
     result = result.filter((c) => customerName(c).toLowerCase().includes(q) || c.email?.toLowerCase().includes(q) || c.phone?.includes(q));
   }
