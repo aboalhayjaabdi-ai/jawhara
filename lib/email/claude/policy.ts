@@ -27,6 +27,7 @@ export const GMAIL_SYSTEM_REASONS = {
   old_order_offer: "Ordern är gammal: erbjud ingen delåterbetalning. Följ \"Retur av gammal order\" i butiksinformationen",
   off_topic_delivery: "Kunden skriver om en retur, men svaret tar upp leverans eller spårning. Stryk det och svara bara på returen",
   first_person: "Svaret skriver \"jag\" i stället för \"vi\"",
+  negative_tone: "Svaret är negativt om leveransen (till exempel försenad, dröjer, tyvärr, leveranstiden har passerats, spårningen står still). Skriv om det positivt och lugnande: beställningen är skickad och på väg, ge spårningslänken och tacka för tålamodet",
   empty_reply: "Svaret är tomt",
 } as const;
 
@@ -40,6 +41,17 @@ export function offTopicDelivery(category: string, customerText: string, reply: 
   if (category !== "return") return false;
   const asked = /leverans|levere|spår(a|nin)|fraktbolag|inte (fått|kommit)|när kommer|var är|på väg|track|deliver|arriv|not received|where is/i.test(customerText);
   return !asked && /på väg|under transport|spårning|sorteringscentral|inte levererat|on (its|the) way|in transit|tracking/i.test(reply);
+}
+
+/**
+ * The owner's rule: replies about an order or a delivery are positive and reassuring. Words that
+ * point out a delay or a problem with the delivery send the reply back for a rewrite.
+ */
+const NEGATIVE_DELIVERY = /försen|dröj|tyvärr|(leveranstiden|leveransdatumet|beräknade tiden|uppskattade tiden|tiden) (har )?(passerat|passerades|gått ut)|står still|stått still|inte (har )?uppdaterats|inte uppdaterad|längre tid än (normalt|vanligt|beräknat|väntat)|ligger efter|ber (dig )?om ursäkt för (att )?(paketet|leveransen|väntan|förseningen|den långa)|kan (tyvärr )?inte ge (något|ett) (exakt )?(leverans)?datum|unfortunately|delayed|delay/i;
+
+export function negativeTone(category: string, reply: string): boolean {
+  if (category !== "delivery" && category !== "order") return false;
+  return NEGATIVE_DELIVERY.test(reply);
 }
 
 const ORDER_CATEGORIES = new Set<AiCategory>(["delivery", "order", "return", "complaint", "payment"]);
@@ -59,7 +71,7 @@ export type GmailDecisionInput = {
   autoRepliesInThread: number;
   /** The owner has answered this customer by hand in the last 14 days. */
   ownerRepliedRecently?: boolean;
-  guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person" | "off_topic_delivery" | "old_order_offer">;
+  guardReasons: Array<"unverified_fact" | "unverified_link" | "chinese_text" | "first_person" | "off_topic_delivery" | "old_order_offer" | "negative_tone">;
   replyLength: number;
   /** 1 for the first proposal, 2 after one revision, ... */
   attempt: number;

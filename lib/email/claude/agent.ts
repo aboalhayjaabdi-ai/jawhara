@@ -5,6 +5,7 @@ import { getEmailSettings, AI_CATEGORIES, type AiCategory, type EmailSettings } 
 import { notify } from "@/lib/email/system/notifications";
 import { ingestInbound, refreshConversation, stripQuoted } from "@/lib/email/inbox/ingest";
 import { matchConversationOrder } from "@/lib/email/inbox/order-match";
+import { orderEstimateLines } from "@/lib/tracking/delivery-estimate";
 import { replySubject } from "@/lib/email/inbox/reply";
 import { htmlToText, normalizeEmail, normalizeSearch, isValidEmail } from "@/lib/email/system/format";
 import { siteUrl } from "@/lib/email/system/design";
@@ -14,7 +15,7 @@ import { cleanReply, guardReply } from "@/lib/email/ai/prompt";
 import { isKlarnaReply, isOldOrderReturn, OLD_ORDER_MARK, offersPartialRefund } from "@/lib/email/ai/old-orders";
 import { reasonLabel } from "@/lib/email/ai/rules";
 import { threadText } from "@/lib/email/ai/thread";
-import { decideGmail, offTopicDelivery, GMAIL_SYSTEM_REASONS, type GmailDecisionInput } from "./policy";
+import { decideGmail, negativeTone, offTopicDelivery, GMAIL_SYSTEM_REASONS, type GmailDecisionInput } from "./policy";
 import { agentInstructions, LOOKBACK_DAYS } from "./instructions";
 import { pollShipments } from "@/lib/email/automations/tracking-poll";
 import { deliveryTimeLines, deliveryTimesFor, describeDeliveryTime } from "@/lib/email/system/delivery-times";
@@ -723,6 +724,7 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
   const guards: GmailDecisionInput["guardReasons"] = guardReply(reply, facts.allowedRefs);
   if (asked && offTopicDelivery(category, stripQuoted(asked.text_body ?? ""), reply)) guards.push("off_topic_delivery");
   if (isOldOrderReturn(category, facts.text) && offersPartialRefund(reply)) guards.push("old_order_offer");
+  if (negativeTone(category, reply)) guards.push("negative_tone");
   const lookback = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString();
   const [{ count: autoCount }, { count: humanReplies }, { count: ownerReplies }] = await Promise.all([
     supabaseService.from("ai_reply_drafts").select("id", { count: "exact", head: true }).eq("conversation_id", conv.id).eq("status", "auto_sent"),
@@ -751,7 +753,7 @@ export async function submitReply(runIdRaw: unknown, input: Record<string, unkno
   const label = (r: string) => (GMAIL_SYSTEM_REASONS as Record<string, string>)[r] ?? reasonLabel(r);
 
   if (decision.action === "revise") {
-    return { action: "revise", attempt_next: attempt + 1, reasons: decision.reasons.map(label), hint: "Rätta det som står i reasons. Ta bort eller rätta det som inte finns i fakta (länkar, ordernummer, spårningsnummer), skriv allt på svenska utan kinesiska tecken och skicka in igen." };
+    return { action: "revise", attempt_next: attempt + 1, reasons: decision.reasons.map(label), hint: "Rätta det som står i reasons. Ta bort eller rätta det som inte finns i fakta (länkar, ordernummer, spårningsnummer), skriv allt på svenska utan kinesiska tecken, håll tonen positiv och lugnande och skicka in igen." };
   }
   if (decision.action === "skip") {
     await releaseClaim(threadId, run.id);
@@ -976,8 +978,8 @@ export async function orderDetails(runIdRaw: unknown, threadIdRaw: unknown, orde
   await refreshOrderTracking(o.id);
   const ctx = await loadOrderContext(o.id);
   if (!ctx) return { found: false, reason: "Ordern kunde inte läsas" };
-  const dt = await deliveryTimeLines(ctx).catch(() => [] as string[]);
-  return { found: true, order: displayOrderNumber(ctx.orderNumber), details: [...describeOrder(ctx).lines, ...(dt.length ? ["", ...dt] : [])].join("\n") };
+  const [dt, est] = await Promise.all([deliveryTimeLines(ctx).catch(() => [] as string[]), orderEstimateLines(ctx.id).catch(() => [] as string[])]);
+  return { found: true, order: displayOrderNumber(ctx.orderNumber), details: [...describeOrder(ctx).lines, ...(est.length ? ["", ...est] : []), ...(dt.length ? ["", ...dt] : [])].join("\n") };
 }
 
 export async function productInfo(runIdRaw: unknown, queryRaw: unknown) {

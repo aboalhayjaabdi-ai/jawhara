@@ -159,3 +159,31 @@ export async function getEstimateModel(): Promise<EstimateModel | null> {
   if (fresh) cached = { at: Date.now(), model: fresh };
   return fresh;
 }
+
+const MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
+
+/** "28–31 december", "30 december – 2 januari" or "28 december". */
+export function formatEstimate(e: DeliveryEstimate): string {
+  const [, fm, fd] = e.from.split("-").map(Number);
+  const [, tm, td] = e.to.split("-").map(Number);
+  if (e.from === e.to) return `${fd} ${MONTHS[fm - 1]}`;
+  if (fm === tm) return `${fd}–${td} ${MONTHS[tm - 1]}`;
+  return `${fd} ${MONTHS[fm - 1]} – ${td} ${MONTHS[tm - 1]}`;
+}
+
+/** Lines for the AI's facts: the same expected delivery the customer sees on the tracking page. */
+export async function orderEstimateLines(orderId: string): Promise<string[]> {
+  const [{ data }, model] = await Promise.all([
+    supabaseService.from("fulfillments").select("id, status, tracking_number, tracking_company, shipped_at, created_at, tracking_cache(events)").eq("order_id", orderId).not("tracking_number", "is", null).order("created_at"),
+    getEstimateModel().catch(() => null),
+  ]);
+  if (!model) return [];
+  const live = ((data ?? []) as any[]).filter((f) => (f.status ?? "").toLowerCase() !== "cancelled");
+  const lines: string[] = [];
+  live.forEach((f, i) => {
+    const cache = Array.isArray(f.tracking_cache) ? f.tracking_cache[0] : f.tracking_cache;
+    const est = estimateDelivery(model, { trackingNumber: f.tracking_number, company: f.tracking_company, shippedAt: f.shipped_at ?? f.created_at, events: (cache?.events ?? []) as TrackingEventLike[] });
+    if (est) lines.push(`- ${live.length > 1 ? `Paket ${i + 1}` : "Paketet"} (${f.tracking_number}): beräknas komma fram ${formatEstimate(est)}.`);
+  });
+  return lines.length ? ["BERÄKNAD LEVERANS ENLIGT SPÅRNINGEN (samma som kunden ser på spårningssidan; en uppskattning från tidigare paket, använd den när kunden undrar när paketet kommer):", ...lines] : [];
+}

@@ -6,6 +6,7 @@ import { siteUrl } from "@/lib/email/system/design";
 import { isOldOrder, OLD_ORDER_LINE } from "./old-orders";
 import { deliveryTimeLines } from "@/lib/email/system/delivery-times";
 import { matchConversationOrder, ORDER_MATCH_LABEL } from "@/lib/email/inbox/order-match";
+import { orderEstimateLines } from "@/lib/tracking/delivery-estimate";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/ai/facts.ts must never be imported into client code");
@@ -140,7 +141,8 @@ export async function gatherFacts(conv: { id: string; order_id: string | null; i
       const d = describeOrder(ctx);
       lines.push(...d.lines);
       refs.push(...d.refs);
-      const dt = await deliveryTimeLines(ctx).catch(() => [] as string[]);
+      const [dt, est] = await Promise.all([deliveryTimeLines(ctx).catch(() => [] as string[]), orderEstimateLines(ctx.id).catch(() => [] as string[])]);
+      if (est.length) lines.push("", ...est);
       if (dt.length) lines.push("", ...dt);
     } else orderId = null;
   }

@@ -161,6 +161,13 @@ Principer:
 - Hittad order: AI:n svarar om ordern som vanligt men skriver aldrig ut e-postadress, leveransadress,
   telefonnummer eller betalningsuppgifter. Ingen träff: inga orderuppgifter, AI:n säger att vi tittar
   på beställningen och ägaren får en owner_action om att leta upp ordern.
+- Tonen (migration 0094, körd): kundtjänsten arbetar för butiken. Svaren är positiva och lugnande,
+  ljuger aldrig men lyfter aldrig fram det negativa. Skickad order: "skickad och på väg", spårningslänken,
+  beräknad leverans från spårningssidan och "tack för ditt tålamod". Aldrig försenad, dröjer, tyvärr,
+  passerad leveranstid eller spårning som står still, och ingen ursäkt för leveranstiden. Förseningen
+  står i fakta bara som en INTERNT-rad och går till owner_action. `negativeTone` i
+  `lib/email/claude/policy.ts` skickar tillbaka sådana svar för omskrivning (leverans- och orderärenden);
+  efter två försök blir svaret ett utkast till ägaren i stället för att skickas.
 
 ## Kvar att göra (i den här ordningen)
 
