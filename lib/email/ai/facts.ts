@@ -5,6 +5,7 @@ import { formatDate, formatSek, htmlToText, stockholmDateKey } from "@/lib/email
 import { siteUrl } from "@/lib/email/system/design";
 import { isOldOrder, OLD_ORDER_LINE } from "./old-orders";
 import { deliveryTimeLines } from "@/lib/email/system/delivery-times";
+import { matchConversationOrder, ORDER_MATCH_LABEL } from "@/lib/email/inbox/order-match";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/ai/facts.ts must never be imported into client code");
@@ -114,15 +115,24 @@ export async function gatherFacts(conv: { id: string; order_id: string | null; i
   const firstName = (conv.customer_name ?? "").trim().split(/\s+/)[0] || null;
   if (firstName) lines.push(`Kundens förnamn: ${firstName}`);
 
-  if (!conv.identity_verified) {
-    lines.push(
-      "IDENTITET: Inte verifierad. Avsändaren har inte skrivit från den e-postadress som någon order är registrerad på (eller avsändaren kunde inte verifieras). Lämna inga uppgifter om någon order. Be kunden skriva från den e-postadress som användes vid köpet, eller hänvisa till spårningslänken i leveransmejlet."
-    );
-    return { text: lines.join("\n"), identityVerified: false, orderId: null, allowedRefs: refs };
-  }
-
-  lines.push("IDENTITET: Verifierad (kunden skriver från e-postadressen på ordern).");
+  // Another address than the order's: the owner's rule is that we find the order ourselves
+  // (order number, phone, name, a typo in the address ...) and never ask the customer for it.
+  let orderEmail = conv.customer_email;
   let orderId = conv.order_id;
+  if (!conv.identity_verified) {
+    const match = await matchConversationOrder(conv.id).catch(() => null);
+    if (!match) {
+      lines.push(
+        "IDENTITET: Ingen order hittades. Kunden skriver från en adress som ingen order är lagd med, och ordern gick inte att hitta på ordernummer, telefonnummer, namn eller e-postadress i mejlet. Lämna inga uppgifter om någon order. Be aldrig kunden skriva från en annan e-postadress och fråga aldrig vilken e-postadress kunden handlade med. Svara på det som går att svara på, säg att vi tittar på beställningen och återkommer, och skriv i owner_action att ägaren behöver leta upp kundens order."
+      );
+      return { text: lines.join("\n"), identityVerified: false, orderId: null, allowedRefs: refs };
+    }
+    orderEmail = match.orderEmail;
+    orderId = match.orderId;
+    lines.push(
+      `IDENTITET: Ordern hittades via ${ORDER_MATCH_LABEL[match.via]}. Kunden skriver från en annan adress än den på ordern. Svara om ordern som vanligt, men skriv aldrig ut e-postadress, leveransadress, telefonnummer eller betalningsuppgifter, och be aldrig kunden skriva från en annan adress.`
+    );
+  } else lines.push("IDENTITET: Verifierad (kunden skriver från e-postadressen på ordern).");
   if (orderId) {
     const ctx = await loadOrderContext(orderId);
     if (ctx) {
@@ -139,7 +149,7 @@ export async function gatherFacts(conv: { id: string; order_id: string | null; i
   const { data: others } = await supabaseService
     .from("orders")
     .select("id, order_number, created_at, fulfillment_status, financial_status, cancelled_at")
-    .ilike("email", conv.customer_email)
+    .ilike("email", orderEmail)
     .is("hidden_at", null)
     .order("created_at", { ascending: false })
     .limit(6);

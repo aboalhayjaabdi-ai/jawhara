@@ -143,6 +143,18 @@ Principer:
   order". Kunden får bara det mejlet. Ägaren flaggas när det har skickats och varje gång kunden skriver igen,
   och Claude svarar inte mer (migration 0085, `lib/email/ai/old-orders.ts`, `hasKlarnaReply`).
 
+### Ägarens besked 2026-12-26 (migration 0093, körd)
+
+- Kunden ombeds aldrig skriva från en annan e-postadress eller uppge vilken adress hen handlade med.
+  Skriver kunden från en annan adress än orderns (ofta via kontaktformuläret eller med ett stavfel i
+  kassan) letar `lib/email/inbox/order-match.ts` själv upp ordern: ordernummer i mejlet, e-postadress
+  som kunden skriver i mejlet, telefonnummer från formuläret, en nästan likadan adress (stavfel) och
+  hela namnet. Det räknas bara som en träff när alla träffar hör till en och samma kund; då används
+  kundens senaste order (senaste 180 dagarna). Sättet sparas i `email_conversations.order_match`.
+- Hittad order: AI:n svarar om ordern som vanligt men skriver aldrig ut e-postadress, leveransadress,
+  telefonnummer eller betalningsuppgifter. Ingen träff: inga orderuppgifter, AI:n säger att vi tittar
+  på beställningen och ägaren får en owner_action om att leta upp ordern.
+
 ## Kvar att göra (i den här ordningen)
 
 Klart (2026-12-10):

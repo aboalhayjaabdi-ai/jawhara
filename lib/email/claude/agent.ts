@@ -4,6 +4,7 @@ import { syncSingleShopifyOrder } from "@/lib/shopify/order-sync-shared";
 import { getEmailSettings, AI_CATEGORIES, type AiCategory, type EmailSettings } from "@/lib/email/system/settings";
 import { notify } from "@/lib/email/system/notifications";
 import { ingestInbound, refreshConversation, stripQuoted } from "@/lib/email/inbox/ingest";
+import { matchConversationOrder } from "@/lib/email/inbox/order-match";
 import { replySubject } from "@/lib/email/inbox/reply";
 import { htmlToText, normalizeEmail, normalizeSearch, isValidEmail } from "@/lib/email/system/format";
 import { siteUrl } from "@/lib/email/system/design";
@@ -543,8 +544,10 @@ export async function prepareThread(runIdRaw: unknown, threadIdRaw: unknown, mes
   if (!claimed) return { action: "none", reason: "Tråden hanteras av en annan körning" };
   await supabaseService.from("claude_thread_claims").update({ conversation_id: conv.id }).eq("gmail_thread_id", threadId);
 
+  // Written from another address than the order's: find the order ourselves (never ask the customer).
+  const matched = conv.identity_verified ? null : await matchConversationOrder(conv.id).catch(() => null);
   const c = (await loadConv(conv.id))!;
-  if (c.identity_verified) await refreshOrderTracking(c.order_id);
+  if (c.identity_verified || matched) await refreshOrderTracking(c.order_id);
   const [facts, history, siblings] = await Promise.all([gatherFacts(c), threadText(c.id, 16), siblingThreads(c)]);
   const replyTo = latest.reply_to ? parseAddress(latest.reply_to) : null;
   return {
@@ -963,11 +966,13 @@ export async function orderDetails(runIdRaw: unknown, threadIdRaw: unknown, orde
   const claim = await heldClaim(run.id, gmailId(threadIdRaw));
   const conv = claim.conversation_id ? await loadConv(claim.conversation_id) : null;
   if (!conv) throw new ToolError("Konversationen finns inte");
-  if (!conv.identity_verified) return { found: false, reason: "Identiteten är inte verifierad. Lämna inga orderuppgifter." };
+  const matched = conv.identity_verified ? null : await matchConversationOrder(conv.id).catch(() => null);
+  if (!conv.identity_verified && !matched) return { found: false, reason: "Ingen order hittades för kunden. Lämna inga orderuppgifter och be inte kunden skriva från en annan adress. Skriv i owner_action att ägaren behöver leta upp ordern." };
+  const customerEmail = matched ? matched.orderEmail : conv.customer_email;
   const n = str(orderNumberRaw, 20).replace(/[^\d]/g, "");
   if (n.length < 3) return { found: false, reason: "Ogiltigt ordernummer" };
   const { data: o } = await supabaseService.from("orders").select("id, email").in("order_number", [n, `#${n}`]).is("hidden_at", null).limit(1).maybeSingle();
-  if (!o || normalizeEmail(o.email ?? "") !== normalizeEmail(conv.customer_email)) return { found: false, reason: "Ingen order med det numret är registrerad på kundens e-postadress." };
+  if (!o || normalizeEmail(o.email ?? "") !== normalizeEmail(customerEmail)) return { found: false, reason: "Ingen order med det numret är registrerad på kunden." };
   await refreshOrderTracking(o.id);
   const ctx = await loadOrderContext(o.id);
   if (!ctx) return { found: false, reason: "Ordern kunde inte läsas" };
