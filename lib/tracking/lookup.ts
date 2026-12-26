@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { verifyTrackingToken } from "./token";
 import { refreshTrackingCache } from "@/lib/tracking/seventeentrack";
+import { estimateDelivery, getEstimateModel, type DeliveryEstimate } from "@/lib/tracking/delivery-estimate";
 
 export type TrackingEvent = { timestamp: string; status: string; location?: string; description?: string };
 
@@ -16,6 +17,8 @@ export type ShipmentTracking = {
   // status updates. False (not an error) whenever that integration isn't configured yet, or
   // hasn't registered this specific shipment -- the page shows "skickad" with no live events.
   registered: boolean;
+  /** Expected delivery window (Stockholm dates, YYYY-MM-DD) from our delivered parcels; null when none. */
+  estimate: DeliveryEstimate | null;
 };
 
 export type OrderTrackingResult =
@@ -36,13 +39,13 @@ async function loadShipments(
   let query = supabaseService
     .from("fulfillments")
     .select(
-      "id, status, tracking_number, tracking_url, tracking_company, created_at, tracking_cache(events, tracking_api_registered_at, last_polled_at)"
+      "id, status, tracking_number, tracking_url, tracking_company, created_at, shipped_at, tracking_cache(events, tracking_api_registered_at, last_polled_at)"
     )
     .eq("order_id", orderId);
   if (options.onlyFulfillmentIds) query = query.in("id", options.onlyFulfillmentIds);
   const { data: fulfillments } = await query.order("created_at");
 
-  const carrierCodeByName = await loadCarrierCodesByName();
+  const [carrierCodeByName, model] = await Promise.all([loadCarrierCodesByName(), getEstimateModel().catch(() => null)]);
 
   return (fulfillments ?? []).map((f: any) => {
     const cache = f.tracking_cache;
@@ -61,6 +64,10 @@ async function loadShipments(
       status: f.status,
       events: (cache?.events ?? []) as TrackingEvent[],
       registered: alreadyRegistered,
+      estimate:
+        model && f.tracking_number
+          ? estimateDelivery(model, { trackingNumber: f.tracking_number, company: f.tracking_company, shippedAt: f.shipped_at ?? f.created_at, events: (cache?.events ?? []) as TrackingEvent[] })
+          : null,
     };
   });
 }
@@ -178,7 +185,7 @@ export async function registerFulfillmentsForTracking(
   const withTracking = fulfillments.filter((f) => f.trackingNumber);
   if (withTracking.length === 0) return;
 
-  const carrierCodeByName = await loadCarrierCodesByName();
+  const [carrierCodeByName, model] = await Promise.all([loadCarrierCodesByName(), getEstimateModel().catch(() => null)]);
   for (const f of withTracking) {
     const carrierCode = f.trackingCompany ? carrierCodeByName.get(normalizeCarrierName(f.trackingCompany)) ?? null : null;
     after(() => refreshTrackingCache(f.id, f.trackingNumber!, carrierCode, false));

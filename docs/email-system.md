@@ -72,6 +72,13 @@ Principer:
   kategori (Väskor, Smycken, Övrigt), transportör och produkt (minst 10 levererade ordrar). Exkluderade
   ordrar redovisas med skäl. E-postworkern räknar om en gång per dygn (tabellen `delivery_stats`).
   Resultatet visas i admin → E-post → Inställningar → Leveransstatistik.
+- Spårningssidan visar "Beräknad leverans" per paket (`lib/tracking/delivery-estimate.ts`, 2026-12-26).
+  Varje paket placeras på det längsta steget det har nått (upphämtat, lämnat Kina, framme i Europa,
+  tullklarerat, hos svensk transportör, ute för leverans). Intervallet är 10–90 % av återstående tid för
+  levererade paket med samma transportör (4PX, ZS, YT) som fortfarande var på väg efter lika lång väntan.
+  I ett test på 307 levererade paket låg den riktiga leveransdagen inom intervallet i 89 % av fallen,
+  med ett snitt på 6 dagar. Finns inte tillräckligt många jämförbara paket visas ingen beräkning.
+  Underlaget räknas om dagligen tillsammans med statistiken (`estimateModel`).
 - `deliveryTiming(kategori)` styr tiderna. Ägarens fasta fördröjning på en automation går alltid före.
   - Beställningen behandlas: median beställning till skickat. Ägaren har satt 3 dagar.
   - Tar längre tid: 9 av 10 till skickat.

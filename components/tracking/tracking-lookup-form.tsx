@@ -254,6 +254,17 @@ function EventTimeline({ events }: { events: TrackingEvent[] }) {
   );
 }
 
+const MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
+
+/** "28–31 december", "30 december – 2 januari" or "28 december" (dates are Stockholm days). */
+function formatEstimate(from: string, to: string): string {
+  const [, fm, fd] = from.split("-").map(Number);
+  const [, tm, td] = to.split("-").map(Number);
+  if (from === to) return `${fd} ${MONTHS[fm - 1]}`;
+  if (fm === tm) return `${fd}–${td} ${MONTHS[tm - 1]}`;
+  return `${fd} ${MONTHS[fm - 1]} – ${td} ${MONTHS[tm - 1]}`;
+}
+
 function ShipmentCard({ shipment, index, total, orderNumber }: { shipment: ShipmentTracking; index: number; total: number; orderNumber: string }) {
   const { label, stage } = shipmentPresentation(shipment);
 
@@ -271,6 +282,11 @@ function ShipmentCard({ shipment, index, total, orderNumber }: { shipment: Shipm
         </span>
         <div>
           <p className="font-serif text-2xl leading-snug">{label}</p>
+          {shipment.estimate && (
+            <p className="mt-1 text-sm text-fg">
+              Beräknad leverans: {formatEstimate(shipment.estimate.from, shipment.estimate.to)}
+            </p>
+          )}
           {shipment.events.length === 0 && (
             <p className="mt-1 text-sm text-muted">
               {shipment.registered

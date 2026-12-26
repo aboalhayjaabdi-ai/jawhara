@@ -1,4 +1,5 @@
 import { supabaseService } from "@/lib/supabase/service-client";
+import { buildEstimateModel, type EstimateModel } from "@/lib/tracking/delivery-estimate";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/email/system/delivery-stats.ts must never be imported into client code");
@@ -34,6 +35,8 @@ export type DeliveryStats = {
   byCarrier: Record<string, Segment>;
   byProduct: Record<string, Segment>;
   pickupToCollected: Dist;
+  /** Expected delivery on the tracking page (lib/tracking/delivery-estimate.ts). */
+  estimateModel?: EstimateModel;
 };
 
 function dist(values: number[]): Dist {
@@ -82,6 +85,7 @@ export async function computeDeliveryStats(): Promise<DeliveryStats> {
     supabaseService.from("collection_products").select("product_id, collections!inner(handle)").eq("collections.handle", JEWELRY_COLLECTION).limit(5000),
     all<any>((a, b) => supabaseService.from("products").select("id, title").range(a, b)),
   ]);
+  const liveOrders = new Set(orders.filter((o) => !o.is_test_order && !o.cancelled_at).map((o) => o.id));
   const bags = new Set(((bagRows.data ?? []) as any[]).map((r) => r.product_id));
   const jewelry = new Set(((jewelryRows.data ?? []) as any[]).map((r) => r.product_id));
   const productTitle = new Map(products.map((p) => [p.id, p.title]));
@@ -194,6 +198,11 @@ export async function computeDeliveryStats(): Promise<DeliveryStats> {
     byCarrier: group((f) => [f.carrier], 1),
     byProduct: group((f) => f.products.map((p) => productTitle.get(p) ?? p)),
     pickupToCollected: dist(pickup),
+    estimateModel: buildEstimateModel(
+      fulfillments
+        .filter((f) => f.tracking_number && (f.status ?? "").toLowerCase() !== "cancelled" && liveOrders.has(f.order_id))
+        .map((f) => ({ trackingNumber: f.tracking_number, company: f.tracking_company, shippedAt: f.shipped_at ?? f.created_at, events: eventsBy.get(f.id) ?? [] }))
+    ),
   };
 }
 
