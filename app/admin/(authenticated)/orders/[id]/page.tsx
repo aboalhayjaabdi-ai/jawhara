@@ -19,6 +19,7 @@ import { getOrderItemImages } from "@/lib/order-images";
 import { normalizeVariantTitle } from "@/lib/variant-title";
 import { Popover } from "@/components/admin/popover";
 import { CopyButton } from "@/components/admin/copy-button";
+import { formatPhoneInternational } from "@/lib/admin/phone";
 import { Banner } from "@/components/admin/ui";
 import { IconChevronLeft, IconChevronUp, IconChevronDown, IconPrint, IconDots, IconEmail, IconPhone, IconExternal } from "@/components/admin/icons";
 import { escapeLike } from "@/lib/like";
@@ -167,6 +168,10 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
         shippingAddress.country,
       ].filter((l): l is string => !!l && l.trim() !== "")
     : [];
+  // Fulfillment staff copy the address straight into the carrier's form: name, address and the
+  // recipient's phone with country code (+46…) in one block.
+  const staffPhone = formatPhoneInternational(shippingAddress?.phone ?? phone);
+  const staffAddressLines = staffPhone && addressLines.length > 0 ? [...addressLines, staffPhone] : addressLines;
   const totalQuantity = (items ?? []).reduce((sum, i) => sum + i.quantity, 0);
 
   // Each purchased line: image, title, variant, SKU, quantity x unit price and line total. Links to
@@ -417,15 +422,16 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
       </section>
     );
 
-  const addressBlock = (staff: boolean) =>
-    shippingAddress && (
+  const addressBlock = (staff: boolean) => {
+    const lines = staff ? staffAddressLines : addressLines;
+    return shippingAddress && (
       <div className="border-t border-gray-100 px-4 py-3 md:px-5">
         <div className="mb-1 flex items-center justify-between">
           <h3 className="text-[13px] font-semibold text-gray-900">{t(locale, "order.shippingAddress")}</h3>
-          <CopyButton value={addressLines.join("\n")} label={t(locale, "order.copy")} copiedLabel={t(locale, "order.copied")} />
+          <CopyButton value={lines.join("\n")} label={t(locale, "order.copy")} copiedLabel={t(locale, "order.copied")} />
         </div>
         <address className="text-[13px] not-italic leading-5 text-gray-700">
-          {addressLines.map((line, i) => (
+          {lines.map((line, i) => (
             <div key={i}>{line}</div>
           ))}
         </address>
@@ -441,6 +447,7 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
         )}
       </div>
     );
+  };
 
   if (isFulfillmentStaff) {
     return (
@@ -463,9 +470,9 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
               <div className="px-4 py-3 md:px-5">
                 <h2 className="adm-card-title mb-1">{t(locale, "order.customer")}</h2>
                 <div className="text-[13px] text-gray-900">{displayName || t(locale, "order.guest")}</div>
-                {phone && (
-                  <a href={`tel:${phone}`} className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-gray-700 hover:underline">
-                    <IconPhone size={14} /> {phone}
+                {staffPhone && (
+                  <a href={`tel:${staffPhone}`} className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-gray-700 hover:underline">
+                    <IconPhone size={14} /> {staffPhone}
                   </a>
                 )}
               </div>
