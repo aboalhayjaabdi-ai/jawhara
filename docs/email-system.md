@@ -169,6 +169,14 @@ Principer:
   `lib/email/claude/policy.ts` skickar tillbaka sådana svar för omskrivning (leverans- och orderärenden);
   efter två försök blir svaret ett utkast till ägaren i stället för att skickas.
 
+### Rättad e-postadress på en order (2026-12-28, migration 0095, körd)
+
+- Har kunden skrivit fel adress i kassan sätts den rätta i `orders.email_override` (i databasen, inget
+  gränssnitt). Triggern `orders_apply_email_override` skriver den till `orders.email` vid varje insert
+  och update, så ordersynken från Shopify inte kan skriva tillbaka den felstavade adressen. Alla mejl
+  som läser `orders.email` går då till rätt adress. Shopify, webhooks och synken är oförändrade.
+- Första användningen: order #9010399 (m-a-@hotmail.no blev m-a-z@hotmail.no).
+
 ## Kvar att göra (i den här ordningen)
 
 Klart (2026-12-10):
