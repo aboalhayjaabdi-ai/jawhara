@@ -31,6 +31,10 @@ När ägaren skriver produkter och kinesiska spårningsnummer för en period: l�
 
 Startsidans vinst, admin → Kostnader och vinstkortet på ordersidan beskrivs i [docs/vinstberakning.md](docs/vinstberakning.md). Läs den innan du ändrar något under `lib/profit/`.
 
+## Personalens behörighet
+
+Alla roller utom `admin` (i dag `fulfillment_staff`) ser bara ordrar och produkter, **aldrig siffror**: inga summor, priser, betalningar, inköpspriser eller försäljning (ägaren 2026-12-29). Använd `isRestrictedRole()` i `lib/admin/permissions.ts`. `is_admin()` i databasen gäller bara `admin` (migration 0098), så personalens sidor läser via servern (`supabaseService`) och tar bort pengafält innan något visas.
+
 ## Vinstuttag
 
 Admin → Startsida → Vinstuttag räknar ut hur mycket ägaren kan ta ut från företagskontot: [docs/vinstuttag.md](docs/vinstuttag.md). Läs den innan du ändrar `lib/profit/cash.ts`. Beräkningen ska alltid luta åt det säkra hållet (ägarens krav): okända kostnader räknas högt, aldrig som 0, och utan dagens saldo visas inget belopp. Räkna inte med skatt eller moms: det sköter ägaren och revisorn.
