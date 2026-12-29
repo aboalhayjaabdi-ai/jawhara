@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cashPlan, payoutDay, FREIGHT_SAFETY, type CashOrder, type CashSettings } from "@/lib/profit/cash";
+import { cashPlan, payoutDay, type CashOrder, type CashSettings } from "@/lib/profit/cash";
 
 const near = (a: number, b: number, eps = 0.005) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
 
@@ -33,7 +33,7 @@ test("an ordinary week: Monday → Thursday next week, Friday → Wednesday the 
 
 /* ------------------------------------------------------------------ the amount */
 
-test("reserves unbought purchases, all unpaid freight with margin and the buffer; no tax", () => {
+test("reserves unbought purchases, unpaid freight of shipped orders and the buffer; no tax", () => {
   const orders = [
     o("a", "2026-12-10", 200, 236), // bought, freight paid
     o("b", "2026-12-20", 300, 236), // bought, freight unpaid
@@ -46,9 +46,8 @@ test("reserves unbought purchases, all unpaid freight with margin and the buffer
   assert.equal(p.unpurchased.orders, 3);
   near(p.unpurchased.total, 650);
   assert.equal(p.freight.orders, 3);
-  near(p.freight.calculated, 566);
-  near(p.freight.total, 566 * (1 + FREIGHT_SAFETY));
-  const left = 50_000 - 650 - 566 * (1 + FREIGHT_SAFETY) - 10_000;
+  near(p.freight.total, 566);
+  const left = 50_000 - 650 - 566 - 10_000;
   near(p.left, left);
   assert.equal(p.takeOut, Math.floor(left / 100) * 100);
   assert.equal(p.takeOut % 100, 0);

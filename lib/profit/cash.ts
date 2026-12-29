@@ -30,9 +30,6 @@ export function payoutDay(orderDay: string, weekdays: number): string {
 
 /* ------------------------------------------------------------------ the calculation */
 
-/** Extra on top of the calculated freight: the invoice showed one bag costing 110–185 RMB
- * (snitt 146), so the reserve uses the high end. */
-export const FREIGHT_SAFETY = 0.25;
 
 export type CashOrder = {
   id: string;
@@ -64,7 +61,7 @@ export type CashPlan = {
   blockers: string[];
   balance: number;
   unpurchased: { orders: number; known: number; missingUnits: number; missingReserve: number; total: number };
-  freight: { orders: number; calculated: number; safety: number; total: number };
+  freight: { orders: number; total: number }; // exactly the freight the profit pages use
   buffer: number;
   left: number; // balance minus everything reserved
   takeOut: number; // left, rounded down to whole hundreds, never below 0
@@ -95,12 +92,11 @@ export function cashPlan(orders: CashOrder[], s: CashSettings, today: string, fa
   // Shipped orders after the last paid freight invoice: their freight is owed. An order that has
   // not been shipped yet is counted as soon as it is (owner 2026-12-29).
   const freightOwed = upToToday.filter((o) => o.day > freightPaidThrough && o.shipped);
-  const calculated = freightOwed.reduce((n, o) => n + o.freight, 0);
-  const safety = calculated * FREIGHT_SAFETY;
+  const freightTotal = freightOwed.reduce((n, o) => n + o.freight, 0);
 
   const balance = s.balanceSek ?? 0;
   const buffer = Math.max(0, s.bufferSek);
-  const reserved = known + missingReserve + calculated + safety + buffer;
+  const reserved = known + missingReserve + freightTotal + buffer;
   const left = balance - reserved;
   // Tax and VAT are left to the owner and their accountant (owner 2026-12-29).
   const takeOut = blockers.length || left <= 0 ? 0 : Math.floor(left / 100) * 100;
@@ -120,7 +116,7 @@ export function cashPlan(orders: CashOrder[], s: CashSettings, today: string, fa
     blockers,
     balance,
     unpurchased: { orders: notBought.length, known, missingUnits, missingReserve, total: known + missingReserve },
-    freight: { orders: freightOwed.length, calculated, safety, total: calculated + safety },
+    freight: { orders: freightOwed.length, total: freightTotal },
     buffer,
     left,
     takeOut,

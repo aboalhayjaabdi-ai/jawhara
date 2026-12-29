@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveBalance, saveCashSettings, type CashActionResult } from "@/app/admin/(authenticated)/vinstuttag/actions";
 import type { CashReport } from "@/lib/profit/cash-report";
-import { FREIGHT_SAFETY } from "@/lib/profit/cash";
 import { sek, longDay, shortDay } from "@/lib/profit/format";
 
 const numText = (n: number) => String(n).replace(".", ",");
@@ -117,7 +116,7 @@ export function CashPlanView({ report }: { report: CashReport }) {
             label="Frakt du inte har betalat än"
             sub={
               report.freight.orders
-                ? `${report.freight.orders} skickade ordrar efter ${s.freightPaidThrough ? shortDay(s.freightPaidThrough) : "–"}: ${sek(report.freight.calculated)} + ${Math.round(FREIGHT_SAFETY * 100)} % marginal`
+                ? `${report.freight.orders} skickade ordrar efter ${s.freightPaidThrough ? shortDay(s.freightPaidThrough) : "–"}, samma fraktpris som vinstberäkningen`
                 : "Ingen obetald frakt"
             }
             value={report.freight.total}
