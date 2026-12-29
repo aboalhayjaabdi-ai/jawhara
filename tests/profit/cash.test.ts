@@ -5,7 +5,7 @@ import { cashPlan, payoutDay, FREIGHT_SAFETY, type CashOrder, type CashSettings 
 const near = (a: number, b: number, eps = 0.005) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
 
 function o(id: string, day: string, purchase: number, freight: number, extra: Partial<CashOrder> = {}): CashOrder {
-  return { id, orderNumber: `#${id}`, day, payout: 1000, purchase, purchaseMissingUnits: 0, freight, ...extra };
+  return { id, orderNumber: `#${id}`, day, payout: 1000, purchase, purchaseMissingUnits: 0, freight, shipped: true, ...extra };
 }
 
 const TODAY = "2026-12-29";
@@ -37,17 +37,18 @@ test("reserves unbought purchases, all unpaid freight with margin and the buffer
   const orders = [
     o("a", "2026-12-10", 200, 236), // bought, freight paid
     o("b", "2026-12-20", 300, 236), // bought, freight unpaid
-    o("c", "2026-12-26", 150, 94), // not bought, freight unpaid (not shipped)
+    o("c", "2026-12-26", 150, 94), // not bought, shipped, freight unpaid
     o("d", "2026-12-28", 400, 236), // not bought, freight unpaid
+    o("e", "2026-12-28", 100, 500, { shipped: false }), // not shipped: no freight yet
   ];
   const p = cashPlan(orders, settings, TODAY, 1500);
   assert.deepEqual(p.blockers, []);
-  assert.equal(p.unpurchased.orders, 2);
-  near(p.unpurchased.total, 550);
+  assert.equal(p.unpurchased.orders, 3);
+  near(p.unpurchased.total, 650);
   assert.equal(p.freight.orders, 3);
   near(p.freight.calculated, 566);
   near(p.freight.total, 566 * (1 + FREIGHT_SAFETY));
-  const left = 50_000 - 550 - 566 * (1 + FREIGHT_SAFETY) - 10_000;
+  const left = 50_000 - 650 - 566 * (1 + FREIGHT_SAFETY) - 10_000;
   near(p.left, left);
   assert.equal(p.takeOut, Math.floor(left / 100) * 100);
   assert.equal(p.takeOut % 100, 0);

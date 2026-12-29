@@ -117,7 +117,7 @@ export function CashPlanView({ report }: { report: CashReport }) {
             label="Frakt du inte har betalat än"
             sub={
               report.freight.orders
-                ? `${report.freight.orders} ordrar efter ${s.freightPaidThrough ? shortDay(s.freightPaidThrough) : "–"}, skickade eller inte: ${sek(report.freight.calculated)} + ${Math.round(FREIGHT_SAFETY * 100)} % marginal`
+                ? `${report.freight.orders} skickade ordrar efter ${s.freightPaidThrough ? shortDay(s.freightPaidThrough) : "–"}: ${sek(report.freight.calculated)} + ${Math.round(FREIGHT_SAFETY * 100)} % marginal`
                 : "Ingen obetald frakt"
             }
             value={report.freight.total}

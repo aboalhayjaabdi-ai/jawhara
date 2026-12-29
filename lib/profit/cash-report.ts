@@ -64,6 +64,15 @@ export async function getCashReport(): Promise<CashReport> {
   const context = await loadPackageContext(supabase, orders);
   const freight = freightByOrder(orders, context);
 
+  // Orders with a shipment that is not cancelled.
+  const shipped = new Set<string>();
+  const ids = orders.map((o) => o.id);
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await supabase.from("fulfillments").select("order_id, status").in("order_id", ids.slice(i, i + 150));
+    if (error) throw new Error(`Kunde inte läsa leveranser: ${error.message}`);
+    for (const f of data ?? []) if (String(f.status ?? "").toUpperCase() !== "CANCELLED") shipped.add(f.order_id);
+  }
+
   const cashOrders: CashOrder[] = orders.map((o) => {
     const p = orderProfit(o, index, freight.get(o.id) ?? 0, 0, fees);
     return {
@@ -74,6 +83,7 @@ export async function getCashReport(): Promise<CashReport> {
       purchase: p.purchase,
       purchaseMissingUnits: p.purchaseMissingUnits,
       freight: p.freight,
+      shipped: shipped.has(o.id),
     };
   });
 

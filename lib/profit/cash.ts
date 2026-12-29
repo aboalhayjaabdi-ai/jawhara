@@ -42,6 +42,7 @@ export type CashOrder = {
   purchase: number; // known purchase cost
   purchaseMissingUnits: number;
   freight: number; // calculated freight (docs/fraktberakning.md)
+  shipped: boolean; // has a shipment (tracking number); freight is only owed once it is shipped
 };
 
 export type CashSettings = {
@@ -91,8 +92,9 @@ export function cashPlan(orders: CashOrder[], s: CashSettings, today: string, fa
   const known = notBought.reduce((n, o) => n + o.purchase, 0);
   const missingReserve = missingUnits * perUnit;
 
-  // Every order after the last paid freight invoice, shipped or not: its freight is still owed.
-  const freightOwed = upToToday.filter((o) => o.day > freightPaidThrough);
+  // Shipped orders after the last paid freight invoice: their freight is owed. An order that has
+  // not been shipped yet is counted as soon as it is (owner 2026-12-29).
+  const freightOwed = upToToday.filter((o) => o.day > freightPaidThrough && o.shipped);
   const calculated = freightOwed.reduce((n, o) => n + o.freight, 0);
   const safety = calculated * FREIGHT_SAFETY;
 
