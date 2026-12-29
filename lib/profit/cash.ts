@@ -28,6 +28,13 @@ export function payoutDay(orderDay: string, weekdays: number): string {
   return day;
 }
 
+/** The weekday the owner buys an order in: three weekdays after it, Saturday and Sunday counting as
+ * Monday (owner 2026-12-29): Saturday, Sunday and Monday → Thursday the same week, Tuesday → Friday,
+ * Wednesday → Monday, Thursday → Tuesday, Friday → Wednesday. */
+export function purchaseDay(orderDay: string): string {
+  return payoutDay(orderDay, 3);
+}
+
 /* ------------------------------------------------------------------ the calculation */
 
 
@@ -45,15 +52,12 @@ export type CashOrder = {
 export type CashSettings = {
   balanceSek: number | null;
   balanceDate: string | null; // the day the balance was entered
-  purchasedThrough: string | null; // every order up to and including this day is purchased
   freightPaidThrough: string | null; // the last paid freight invoice covered orders up to this day
-  bufferSek: number;
   payoutBusinessDays: number;
   invoiceDaysAfterShipping: number; // the freight invoice comes about this many days after shipping
 };
 
-export const DEFAULT_SETTINGS: Omit<CashSettings, "balanceSek" | "balanceDate" | "purchasedThrough" | "freightPaidThrough"> = {
-  bufferSek: 8_000,
+export const DEFAULT_SETTINGS: Omit<CashSettings, "balanceSek" | "balanceDate" | "freightPaidThrough"> = {
   payoutBusinessDays: 8,
   invoiceDaysAfterShipping: 7,
 };
@@ -62,11 +66,10 @@ export type CashPlan = {
   /** Why no amount can be shown yet; empty when the plan is complete. */
   blockers: string[];
   balance: number;
-  unpurchased: { orders: number; known: number; missingUnits: number; missingReserve: number; total: number };
+  unpurchased: { firstDay: string | null; orders: number; known: number; missingUnits: number; missingReserve: number; total: number };
   freight: { orders: number; total: number }; // exactly the freight the profit pages use
   /** Shipped, not invoiced yet: counted on a later Friday, once the invoice is due. Not reserved now. */
   freightLater: { orders: number; total: number; firstDue: string | null };
-  buffer: number;
   left: number; // balance minus everything reserved
   takeOut: number; // left, rounded down to whole hundreds, never below 0
   upcoming: { day: string; orders: number; amount: number }[]; // payouts not yet received (estimate, not used above)
@@ -79,15 +82,14 @@ export type CashPlan = {
 export function cashPlan(orders: CashOrder[], s: CashSettings, today: string, fallbackUnitSek: number): CashPlan {
   const blockers: string[] = [];
   if (s.balanceSek == null || s.balanceDate !== today) blockers.push("balance");
-  if (!s.purchasedThrough) blockers.push("purchasedThrough");
   if (!s.freightPaidThrough) blockers.push("freightPaidThrough");
 
-  const purchasedThrough = s.purchasedThrough ?? "0000-00-00";
   const freightPaidThrough = s.freightPaidThrough ?? "0000-00-00";
   const upToToday = orders.filter((o) => o.day <= today);
 
-  // Orders the owner has not bought yet: their purchase still has to be paid.
-  const notBought = upToToday.filter((o) => o.day > purchasedThrough);
+  // Orders that have come in but are still to be bought by the owner's schedule, today's purchase
+  // included: their purchase still has to be paid. Updates by itself every day.
+  const notBought = upToToday.filter((o) => purchaseDay(o.day) >= today);
   const perUnit = Math.max(0, fallbackUnitSek);
   const missingUnits = notBought.reduce((n, o) => n + o.purchaseMissingUnits, 0);
   const known = notBought.reduce((n, o) => n + o.purchase, 0);
@@ -103,8 +105,7 @@ export function cashPlan(orders: CashOrder[], s: CashSettings, today: string, fa
   const freightTotal = freightOwed.reduce((n, o) => n + o.freight, 0);
 
   const balance = s.balanceSek ?? 0;
-  const buffer = Math.max(0, s.bufferSek);
-  const reserved = known + missingReserve + freightTotal + buffer;
+  const reserved = known + missingReserve + freightTotal;
   const left = balance - reserved;
   // Tax and VAT are left to the owner and their accountant (owner 2026-12-29).
   const takeOut = blockers.length || left <= 0 ? 0 : Math.floor(left / 100) * 100;
@@ -123,10 +124,9 @@ export function cashPlan(orders: CashOrder[], s: CashSettings, today: string, fa
   return {
     blockers,
     balance,
-    unpurchased: { orders: notBought.length, known, missingUnits, missingReserve, total: known + missingReserve },
+    unpurchased: { firstDay: notBought.map((o) => o.day).sort()[0] ?? null, orders: notBought.length, known, missingUnits, missingReserve, total: known + missingReserve },
     freight: { orders: freightOwed.length, total: freightTotal },
     freightLater: { orders: later.length, total: later.reduce((n, o) => n + o.freight, 0), firstDue: later.map(dueDay).sort()[0] ?? null },
-    buffer,
     left,
     takeOut,
     upcoming,

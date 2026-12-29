@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cashPlan, payoutDay, type CashOrder, type CashSettings } from "@/lib/profit/cash";
+import { cashPlan, payoutDay, purchaseDay, type CashOrder, type CashSettings } from "@/lib/profit/cash";
 
 const near = (a: number, b: number, eps = 0.005) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
 
@@ -12,9 +12,7 @@ const TODAY = "2026-12-29";
 const settings: CashSettings = {
   balanceSek: 50_000,
   balanceDate: TODAY,
-  purchasedThrough: "2026-12-24",
   freightPaidThrough: "2026-12-14",
-  bufferSek: 10_000,
   payoutBusinessDays: 8,
   invoiceDaysAfterShipping: 7,
 };
@@ -32,9 +30,24 @@ test("an ordinary week: Monday → Thursday next week, Friday → Wednesday the 
   assert.equal(payoutDay("2027-01-15", 8), "2027-01-27");
 });
 
+test("purchase day by the owner's schedule", () => {
+  // Saturday, Sunday, Monday → Thursday the same week; Tuesday → Friday; Wednesday → Monday; Thursday → Tuesday; Friday → Wednesday
+  for (const d of ["2027-01-09", "2027-01-10", "2027-01-11"]) assert.equal(purchaseDay(d), "2027-01-14");
+  assert.equal(purchaseDay("2027-01-12"), "2027-01-15");
+  assert.equal(purchaseDay("2027-01-13"), "2027-01-18");
+  assert.equal(purchaseDay("2027-01-14"), "2027-01-19");
+  assert.equal(purchaseDay("2027-01-15"), "2027-01-20");
+});
+
+test("purchases still to be made update every day", () => {
+  const thu = o("t", "2026-12-24", 300, 0, { shippedOn: null }); // bought Tuesday 29 Dec
+  assert.equal(cashPlan([thu], settings, "2026-12-29", 0).unpurchased.orders, 1); // today's purchase still counted
+  assert.equal(cashPlan([thu], settings, "2026-12-30", 0).unpurchased.orders, 0);
+});
+
 /* ------------------------------------------------------------------ the amount */
 
-test("reserves unbought purchases, unpaid freight of shipped orders and the buffer; no tax", () => {
+test("reserves purchases still to be made and freight whose invoice has come; no buffer, no tax", () => {
   const orders = [
     o("a", "2026-12-10", 200, 236), // bought, freight paid
     o("b", "2026-12-20", 300, 236), // bought, freight unpaid
@@ -52,7 +65,7 @@ test("reserves unbought purchases, unpaid freight of shipped orders and the buff
   near(p.freightLater.total, 300);
   assert.equal(p.freightLater.firstDue, "2027-01-01");
   near(p.freight.total, 566);
-  const left = 50_000 - 650 - 566 - 10_000;
+  const left = 50_000 - 650 - 566;
   near(p.left, left);
   assert.equal(p.takeOut, Math.floor(left / 100) * 100);
   assert.equal(p.takeOut % 100, 0);
@@ -70,17 +83,15 @@ test("a missing purchase price counts as the dearest price, never 0", () => {
   near(p.unpurchased.total, 3000);
 });
 
-test("no amount without today's balance or the two dates", () => {
+test("no amount without today's balance or the freight date", () => {
   assert.equal(cashPlan([], { ...settings, balanceDate: "2026-12-28" }, TODAY, 0).takeOut, 0);
   assert.deepEqual(cashPlan([], { ...settings, balanceDate: "2026-12-28" }, TODAY, 0).blockers, ["balance"]);
   assert.deepEqual(cashPlan([], { ...settings, balanceSek: null }, TODAY, 0).blockers, ["balance"]);
   assert.deepEqual(cashPlan([], { ...settings, freightPaidThrough: null }, TODAY, 0).blockers, ["freightPaidThrough"]);
-  assert.deepEqual(cashPlan([], { ...settings, purchasedThrough: null }, TODAY, 0).blockers, ["purchasedThrough"]);
-  assert.equal(cashPlan([], { ...settings, purchasedThrough: null }, TODAY, 0).takeOut, 0);
 });
 
 test("never a negative amount", () => {
-  const p = cashPlan([o("d", "2026-12-28", 400, 236)], { ...settings, balanceSek: 5_000 }, TODAY, 0);
+  const p = cashPlan([o("d", "2026-12-28", 400, 236)], { ...settings, balanceSek: 500 }, TODAY, 0);
   assert.ok(p.left < 0);
   assert.equal(p.takeOut, 0);
 });
@@ -89,5 +100,5 @@ test("orders after today are ignored; upcoming payouts are listed but not counte
   const p = cashPlan([o("b", "2026-12-28", 0, 0), o("x", "2026-12-30", 999, 999)], settings, TODAY, 0);
   assert.equal(p.unpurchased.orders, 1);
   assert.deepEqual(p.upcoming, [{ day: payoutDay("2026-12-28", 8), orders: 1, amount: 1000 }]);
-  near(p.left, 50_000 - 10_000);
+  near(p.left, 50_000);
 });

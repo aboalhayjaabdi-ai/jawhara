@@ -51,18 +51,14 @@ export async function saveBalance(input: { balance: string }): Promise<CashActio
   return r;
 }
 
-export async function saveCashSettings(input: { purchasedThrough: string; freightPaidThrough: string; bufferSek: string; payoutBusinessDays: string; invoiceDaysAfterShipping: string }): Promise<CashActionResult> {
+export async function saveCashSettings(input: { freightPaidThrough: string; payoutBusinessDays: string; invoiceDaysAfterShipping: string }): Promise<CashActionResult> {
   const admin = await requireAdmin();
   const denied = requireFullAdmin(admin);
   if (denied) return denied;
   const today = stockholmDate();
 
-  const purchasedThrough = validDate(input.purchasedThrough, today);
-  if (!purchasedThrough) return { ok: false, error: "Ange ett giltigt datum för inköpen (inte i framtiden)." };
   const freightPaidThrough = validDate(input.freightPaidThrough, today);
   if (!freightPaidThrough) return { ok: false, error: "Ange ett giltigt datum för senaste betalda fraktfakturan (inte i framtiden)." };
-  const bufferSek = parseAmount(input.bufferSek, { max: 10_000_000 });
-  if (bufferSek === null) return { ok: false, error: "Ange bufferten i kronor (0 eller mer)." };
   const days = Number(input.payoutBusinessDays);
   if (!Number.isInteger(days) || days < 1 || days > 30) return { ok: false, error: "Ange antal vardagar till utbetalning, 1–30." };
   const invoiceDays = Number(input.invoiceDaysAfterShipping);
@@ -70,14 +66,12 @@ export async function saveCashSettings(input: { purchasedThrough: string; freigh
 
   const r = await save(
     [
-      { key: "purchased_through", value: purchasedThrough },
       { key: "freight_paid_through", value: freightPaidThrough },
-      { key: "buffer_sek", value: bufferSek },
       { key: "payout_business_days", value: days },
       { key: "invoice_days_after_shipping", value: invoiceDays },
     ],
     admin.adminId,
   );
-  if (r.ok) await logAdminAction(admin.adminId, "cash_plan.settings_updated", "cash_plan_settings", "settings", { purchasedThrough, freightPaidThrough, bufferSek, payoutBusinessDays: days, invoiceDaysAfterShipping: invoiceDays });
+  if (r.ok) await logAdminAction(admin.adminId, "cash_plan.settings_updated", "cash_plan_settings", "settings", { freightPaidThrough, payoutBusinessDays: days, invoiceDaysAfterShipping: invoiceDays });
   return r;
 }

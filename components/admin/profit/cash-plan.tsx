@@ -51,16 +51,13 @@ export function CashPlanView({ report }: { report: CashReport }) {
   const balanceAction = useAction();
   const settingsAction = useAction();
   const [balance, setBalance] = useState(s.balanceSek != null && s.balanceDate === report.today ? numText(s.balanceSek) : "");
-  const [purchasedThrough, setPurchasedThrough] = useState(s.purchasedThrough ?? "");
   const [freightPaidThrough, setFreightPaidThrough] = useState(s.freightPaidThrough ?? "");
-  const [buffer, setBuffer] = useState(numText(s.bufferSek));
   const [days, setDays] = useState(String(s.payoutBusinessDays));
   const [invoiceDays, setInvoiceDays] = useState(String(s.invoiceDaysAfterShipping));
 
   const blocked = report.blockers.length > 0;
   const needs: string[] = [];
   if (report.blockers.includes("balance")) needs.push(s.balanceDate ? `dagens saldo (senast angivet ${longDay(s.balanceDate)})` : "dagens saldo");
-  if (report.blockers.includes("purchasedThrough")) needs.push("till vilket datum du har köpt in");
   if (report.blockers.includes("freightPaidThrough")) needs.push("till vilket orderdatum senaste betalda fraktfakturan gick");
 
   const upcomingTotal = report.upcoming.reduce((n, u) => n + u.amount, 0);
@@ -103,12 +100,12 @@ export function CashPlanView({ report }: { report: CashReport }) {
         <ul className="mt-2 divide-y divide-gray-100 text-[14px]">
           <Row label="Saldo på kontot" value={report.balance} strong />
           <Row
-            label="Inköp du inte har gjort än"
+            label="Inköp att göra"
             sub={
               report.unpurchased.orders
-                ? `${report.unpurchased.orders} ordrar efter ${s.purchasedThrough ? shortDay(s.purchasedThrough) : "–"}` +
+                ? `${report.unpurchased.orders} ordrar som enligt ditt schema köps in i dag eller senare (ordrar från ${report.unpurchased.firstDay ? shortDay(report.unpurchased.firstDay) : "–"})` +
                   (report.unpurchased.missingUnits ? `, varav ${report.unpurchased.missingUnits} st utan inköpspris räknade som ${sek(report.fallbackUnitSek)} st (dyraste priset)` : "")
-                : "Allt är inköpt"
+                : "Inget kvar att köpa in"
             }
             value={report.unpurchased.total}
             minus
@@ -129,7 +126,6 @@ export function CashPlanView({ report }: { report: CashReport }) {
               {report.freightLater.firstDue ? ` (första fakturan väntas ${shortDay(report.freightLater.firstDue)})` : ""}. Dras inte nu.
             </li>
           )}
-          <Row label="Buffert" sub="Annonser som inte dragits än, returer och oväntade kostnader" value={report.buffer} minus />
           <Row label="Du kan ta ut (avrundat nedåt)" value={blocked ? 0 : report.takeOut} strong />
         </ul>
       </section>
@@ -137,25 +133,17 @@ export function CashPlanView({ report }: { report: CashReport }) {
       {/* Settings */}
       <section className="adm-card adm-card-pad">
         <h2 className="adm-card-title">Uppgifter</h2>
-        <p className="adm-help mt-1">Uppdatera datumen när du har köpt in eller betalat en fraktfaktura. Glömmer du det räknar sidan med att kostnaden är obetald, så du tar aldrig ut för mycket.</p>
+        <p className="adm-help mt-1">Inköpen räknas ut automatiskt efter ditt schema. Uppdatera fraktdatumet när du har betalat en fraktfaktura; glömmer du det räknas frakten som obetald, så du tar aldrig ut för mycket.</p>
         <form
           className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
-            settingsAction.run(() => saveCashSettings({ purchasedThrough, freightPaidThrough, bufferSek: buffer, payoutBusinessDays: days, invoiceDaysAfterShipping: invoiceDays }), "Sparat.");
+            settingsAction.run(() => saveCashSettings({ freightPaidThrough, payoutBusinessDays: days, invoiceDaysAfterShipping: invoiceDays }), "Sparat.");
           }}
         >
           <label className="block">
-            <span className="adm-label">Inköpt till och med orderdatum</span>
-            <input type="date" max={report.today} value={purchasedThrough} onChange={(e) => setPurchasedThrough(e.target.value)} className="adm-input w-full" required />
-          </label>
-          <label className="block">
             <span className="adm-label">Senaste betalda fraktfakturan gällde ordrar till och med</span>
             <input type="date" max={report.today} value={freightPaidThrough} onChange={(e) => setFreightPaidThrough(e.target.value)} className="adm-input w-full" required />
-          </label>
-          <label className="block">
-            <span className="adm-label">Buffert (kr)</span>
-            <input inputMode="decimal" value={buffer} onChange={(e) => setBuffer(e.target.value)} className="adm-input w-full" required />
           </label>
           <label className="block">
             <span className="adm-label">Fraktfakturan kommer (dagar efter skick)</span>

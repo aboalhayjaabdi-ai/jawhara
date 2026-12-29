@@ -14,7 +14,7 @@ if (typeof window !== "undefined") {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export const CASH_SETTING_KEYS = ["balance", "purchased_through", "freight_paid_through", "buffer_sek", "payout_business_days", "invoice_days_after_shipping"] as const;
+export const CASH_SETTING_KEYS = ["balance", "freight_paid_through", "payout_business_days", "invoice_days_after_shipping"] as const;
 
 function dateOrNull(v: unknown): string | null {
   return typeof v === "string" && DATE_RE.test(v) ? v : null;
@@ -35,9 +35,7 @@ async function loadCashSettings(): Promise<CashSettings> {
   return {
     balanceSek: balance && balance.sek != null && Number.isFinite(Number(balance.sek)) ? Number(balance.sek) : null,
     balanceDate: dateOrNull(balance?.date),
-    purchasedThrough: dateOrNull(byKey.get("purchased_through")),
     freightPaidThrough: dateOrNull(byKey.get("freight_paid_through")),
-    bufferSek: numberOr(byKey.get("buffer_sek"), DEFAULT_SETTINGS.bufferSek),
     payoutBusinessDays: numberOr(byKey.get("payout_business_days"), DEFAULT_SETTINGS.payoutBusinessDays),
     invoiceDaysAfterShipping: numberOr(byKey.get("invoice_days_after_shipping"), DEFAULT_SETTINGS.invoiceDaysAfterShipping),
   };
@@ -53,7 +51,7 @@ export async function getCashReport(): Promise<CashReport> {
   const settings = await loadCashSettings();
 
   // Far enough back for the unpaid freight, the unpurchased orders and the payouts still to come.
-  const firstDay = [addDays(today, -30), ...[settings.freightPaidThrough, settings.purchasedThrough].filter((d): d is string => !!d).map((d) => addDays(d, 1))].sort()[0];
+  const firstDay = [addDays(today, -30), ...[settings.freightPaidThrough].filter((d): d is string => !!d).map((d) => addDays(d, 1))].sort()[0];
 
   const [orders, costRows, titles, fees] = await Promise.all([
     loadPaidOrders(supabase, stockholmDayStart(firstDay), stockholmDayStart(addDays(today, 1))),
