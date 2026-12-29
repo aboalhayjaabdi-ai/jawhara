@@ -17,7 +17,7 @@ Kod: `lib/profit/cash.ts` (reglerna, utan databas), `lib/profit/cash-report.ts` 
 
 ## Utbetalningar på väg in
 
-Bara information, räknas inte in i beloppet. Ordersumman minus Shopify- och valutaavgift, 10 bankdagar efter ordern (ändras på sidan). Lördag, söndag och måndag betalas ut samma dag (räknas som måndag). Svenska bankhelgdagar hoppas över (nyår, trettondagen, långfredag, annandag påsk, 1 maj, Kristi himmelsfärd, 6 juni, midsommarafton, julafton, juldagen, annandag jul, nyårsafton).
+Bara information, räknas inte in i beloppet. Ordersumman minus Shopify- och valutaavgift, 8 vardagar (måndag–fredag) efter ordern; helgdagar räknas som vanliga dagar (ändras på sidan). Lördag, söndag och måndag kommer samma dag (räknas som måndag). Ägarens datum 2026-12-29: ordrar 26–28 dec → 7 jan, 29 dec → 8 jan, 30 dec → 11 jan.
 
 ## Säkerhet
 

@@ -152,7 +152,7 @@ export function CashPlanView({ report }: { report: CashReport }) {
             <input inputMode="decimal" value={buffer} onChange={(e) => setBuffer(e.target.value)} className="adm-input w-full" required />
           </label>
           <label className="block">
-            <span className="adm-label">Utbetalning efter (arbetsdagar)</span>
+            <span className="adm-label">Utbetalning efter (vardagar)</span>
             <input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} className="adm-input w-full" required />
           </label>
           <div className="flex items-end">
@@ -168,7 +168,7 @@ export function CashPlanView({ report }: { report: CashReport }) {
       <section className="adm-card adm-card-pad">
         <h2 className="adm-card-title">Utbetalningar på väg in</h2>
         <p className="adm-help mt-1">
-          Uppskattat: ordersumman minus Shopify- och valutaavgift, {s.payoutBusinessDays} bankdagar efter ordern (lördag, söndag och måndag betalas ut samma dag). Räknas <strong>inte</strong> in i beloppet ovan förrän pengarna finns på kontot.
+          Uppskattat: ordersumman minus Shopify- och valutaavgift, {s.payoutBusinessDays} vardagar efter ordern (helgdagar räknas som vanliga dagar; lördag, söndag och måndag kommer samma dag). Räknas <strong>inte</strong> in i beloppet ovan förrän pengarna finns på kontot.
         </p>
         {report.upcoming.length === 0 ? (
           <p className="mt-3 text-[13px] text-gray-500">Inga utbetalningar väntas.</p>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cashPlan, isBankDay, payoutDay, swedishBankHolidays, FREIGHT_SAFETY, type CashOrder, type CashSettings } from "@/lib/profit/cash";
+import { cashPlan, payoutDay, FREIGHT_SAFETY, type CashOrder, type CashSettings } from "@/lib/profit/cash";
 
 const near = (a: number, b: number, eps = 0.005) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
 
@@ -15,34 +15,20 @@ const settings: CashSettings = {
   purchasedThrough: "2026-12-24",
   freightPaidThrough: "2026-12-14",
   bufferSek: 10_000,
-  payoutBusinessDays: 10,
+  payoutBusinessDays: 8,
 };
 
 /* ------------------------------------------------------------------ calendar */
 
-test("Swedish bank holidays", () => {
-  const h = swedishBankHolidays(2027);
-  assert.ok(h.has("2027-03-26")); // långfredagen (påsk 28 mars)
-  assert.ok(h.has("2027-03-29")); // annandag påsk
-  assert.ok(h.has("2027-05-06")); // Kristi himmelsfärd
-  assert.ok(h.has("2027-06-25")); // midsommarafton
-  assert.ok(h.has("2027-12-31"));
-  assert.equal(isBankDay("2027-01-06"), false);
-  assert.equal(isBankDay("2027-01-09"), false); // lördag
-  assert.equal(isBankDay("2027-01-07"), true);
+test("payout dates the owner gave: 26–28 Dec → 7 Jan, 29 Dec → 8 Jan, 30 Dec → 11 Jan", () => {
+  for (const d of ["2026-12-26", "2026-12-27", "2026-12-28"]) assert.equal(payoutDay(d, 8), "2027-01-07");
+  assert.equal(payoutDay("2026-12-29", 8), "2027-01-08");
+  assert.equal(payoutDay("2026-12-30", 8), "2027-01-11");
 });
 
-test("payout: Saturday, Sunday and Monday orders are paid out the same day", () => {
-  const mon = payoutDay("2027-01-11", 10);
-  assert.equal(payoutDay("2027-01-09", 10), mon);
-  assert.equal(payoutDay("2027-01-10", 10), mon);
-  assert.equal(mon, "2027-01-25");
-  assert.equal(payoutDay("2027-01-12", 10), "2027-01-26");
-});
-
-test("payout skips bank holidays", () => {
-  // 30 dec, 4, 5, 7, 8, 11, 12, 13, 14, 15 jan (31 dec, 1 jan and 6 jan are closed)
-  assert.equal(payoutDay("2026-12-29", 10), "2027-01-15");
+test("an ordinary week: Monday → Thursday next week, Friday → Wednesday the week after", () => {
+  assert.equal(payoutDay("2027-01-11", 8), "2027-01-21");
+  assert.equal(payoutDay("2027-01-15", 8), "2027-01-27");
 });
 
 /* ------------------------------------------------------------------ the amount */
@@ -91,6 +77,6 @@ test("never a negative amount", () => {
 test("orders after today are ignored; upcoming payouts are listed but not counted", () => {
   const p = cashPlan([o("b", "2026-12-28", 0, 0), o("x", "2026-12-30", 999, 999)], settings, TODAY, 0);
   assert.equal(p.unpurchased.orders, 1);
-  assert.deepEqual(p.upcoming, [{ day: payoutDay("2026-12-28", 10), orders: 1, amount: 1000 }]);
+  assert.deepEqual(p.upcoming, [{ day: payoutDay("2026-12-28", 8), orders: 1, amount: 1000 }]);
   near(p.left, 50_000 - 10_000);
 });

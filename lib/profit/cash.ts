@@ -12,60 +12,18 @@ function weekday(day: string): number {
   return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay(); // 0 = Sunday
 }
 
-/** Easter Sunday (Gregorian), YYYY-MM-DD. */
-function easter(year: number): string {
-  const a = year % 19;
-  const b = Math.floor(year / 100);
-  const c = year % 100;
-  const d = Math.floor(b / 4);
-  const e = b % 4;
-  const f = Math.floor((b + 8) / 25);
-  const g = Math.floor((b - f + 1) / 3);
-  const h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4);
-  const k = c % 4;
-  const l = (32 + 2 * e + 2 * i - h - k) % 7;
-  const m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31);
-  const dayOfMonth = ((h + l - 7 * m + 114) % 31) + 1;
-  return `${year}-${String(month).padStart(2, "0")}-${String(dayOfMonth).padStart(2, "0")}`;
-}
+const isWeekend = (day: string) => weekday(day) === 0 || weekday(day) === 6;
 
-/** Days Swedish banks do not pay out (weekdays only matter). */
-export function swedishBankHolidays(year: number): Set<string> {
-  const e = easter(year);
-  let midsummerEve = `${year}-06-19`;
-  while (weekday(midsummerEve) !== 5) midsummerEve = addDays(midsummerEve, 1);
-  return new Set([
-    `${year}-01-01`,
-    `${year}-01-06`,
-    addDays(e, -2), // långfredagen
-    addDays(e, 1), // annandag påsk
-    `${year}-05-01`,
-    addDays(e, 39), // Kristi himmelsfärd
-    `${year}-06-06`,
-    midsummerEve,
-    `${year}-12-24`,
-    `${year}-12-25`,
-    `${year}-12-26`,
-    `${year}-12-31`,
-  ]);
-}
-
-export function isBankDay(day: string): boolean {
-  const w = weekday(day);
-  return w !== 0 && w !== 6 && !swedishBankHolidays(Number(day.slice(0, 4))).has(day);
-}
-
-/** The day Shopify pays out an order: `businessDays` bank days after the order. Saturday,
- * Sunday and Monday orders count as Monday, so they are paid out together. */
-export function payoutDay(orderDay: string, businessDays: number): string {
+/** The day the payout arrives: `weekdays` weekdays (Monday–Friday) after the order; public holidays
+ * count as ordinary days. Saturday, Sunday and Monday orders count as Monday, so they arrive
+ * together. The owner's dates (2026-12-29): 26–28 Dec → 7 Jan, 29 Dec → 8 Jan, 30 Dec → 11 Jan. */
+export function payoutDay(orderDay: string, weekdays: number): string {
   let day = orderDay;
-  while (weekday(day) === 0 || weekday(day) === 6) day = addDays(day, 1);
-  let left = businessDays;
+  while (isWeekend(day)) day = addDays(day, 1);
+  let left = weekdays;
   while (left > 0) {
     day = addDays(day, 1);
-    if (isBankDay(day)) left--;
+    if (!isWeekend(day)) left--;
   }
   return day;
 }
@@ -97,7 +55,7 @@ export type CashSettings = {
 
 export const DEFAULT_SETTINGS: Omit<CashSettings, "balanceSek" | "balanceDate" | "purchasedThrough" | "freightPaidThrough"> = {
   bufferSek: 10_000,
-  payoutBusinessDays: 10,
+  payoutBusinessDays: 8,
 };
 
 export type CashPlan = {
