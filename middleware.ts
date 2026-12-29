@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { fetchWithTimeout } from "@/lib/supabase/fetch-timeout";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { ProxyAgent, setGlobalDispatcher } from "undici";
-import { isAdminPathAllowedForFulfillmentStaff } from "@/lib/admin/permissions";
+import { isAdminPathAllowedForFulfillmentStaff, isRestrictedRole } from "@/lib/admin/permissions";
 
 // Requires the Node.js runtime (see next.config.mjs's experimental.nodeMiddleware) -- the default
 // Edge runtime can neither bundle undici nor have its fetch proxied this way.
@@ -72,12 +72,12 @@ async function handleAdminAuth(request: NextRequest): Promise<NextResponse> {
     // to any other section redirects away, regardless of what the sidebar links to. This is a
     // section-level gate only; the finer-grained "view but don't edit" restriction *within*
     // Orders/Products is enforced separately, at the point of mutation, via requireFullAdmin().
-    if (adminRow!.role === "fulfillment_staff" && !isAdminPathAllowedForFulfillmentStaff(pathname)) {
+    if (isRestrictedRole(adminRow!.role) && !isAdminPathAllowedForFulfillmentStaff(pathname)) {
       return NextResponse.redirect(new URL("/admin/orders", request.url));
     }
   }
   if (isLoginPage && isActiveAdmin) {
-    return NextResponse.redirect(new URL(adminRow!.role === "fulfillment_staff" ? "/admin/orders" : "/admin", request.url));
+    return NextResponse.redirect(new URL(isRestrictedRole(adminRow!.role) ? "/admin/orders" : "/admin", request.url));
   }
 
   return response;
@@ -111,7 +111,7 @@ async function handleAdminApiAuth(request: NextRequest): Promise<NextResponse> {
 
   const { data: adminRow } = await supabase.from("admin_users").select("role, disabled").eq("auth_user_id", user.id).maybeSingle();
   if (!adminRow || adminRow.disabled) return NextResponse.json({ error: "Inte behörig." }, { status: 403 });
-  if (adminRow.role === "fulfillment_staff") {
+  if (isRestrictedRole(adminRow.role)) {
     return NextResponse.json({ error: "Den här åtgärden är inte tillåten för den här rollen." }, { status: 403 });
   }
 

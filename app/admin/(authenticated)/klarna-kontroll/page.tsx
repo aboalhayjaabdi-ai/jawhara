@@ -5,6 +5,7 @@ import { Badge, Banner, Card, EmptyState, IndexTabs, PageHeader, Pagination, pag
 import { AutomationSwitch, TestMailButton } from "@/components/admin/klarna-control/controls";
 import { callBetalkontroll, isConfigured, type LogEvent, type Preflight, type Review, type Run, type Status } from "@/lib/betalkontroll/client";
 import { optionLabel, refundLabel, statusLabel } from "@/lib/betalkontroll/labels";
+import { isRestrictedRole } from "@/lib/admin/permissions";
 
 // Visar det fristående betalsystemet. Sidan läser bara via dess signerade API, aldrig från Shopify.
 
@@ -21,7 +22,7 @@ const idOf = (gid: string) => gid.split("/").pop();
 
 export default async function KlarnaControlPage({ searchParams }: { searchParams: Promise<SP> }) {
   const admin = await requireAdmin();
-  if (admin.role === "fulfillment_staff") redirect("/admin/orders");
+  if (isRestrictedRole(admin.role)) redirect("/admin/orders");
   const sp = await searchParams;
   const view = TABS.find(([, v]) => v === sp.visa)?.[1];
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);

@@ -4,6 +4,7 @@ import { Badge, Banner, Card, InfoRow, PageHeader } from "@/components/admin/ui"
 import { DecisionButtons, RetryButton } from "@/components/admin/klarna-control/controls";
 import { callBetalkontroll, isConfigured, type LogEvent, type Review, type Status } from "@/lib/betalkontroll/client";
 import { optionLabel, refundLabel, statusLabel } from "@/lib/betalkontroll/labels";
+import { isRestrictedRole } from "@/lib/admin/permissions";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -15,7 +16,7 @@ const S = ({ s }: { s: ReturnType<typeof statusLabel> }) => (s ? <Badge tone={s.
 
 export default async function KlarnaReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
-  if (admin.role === "fulfillment_staff") redirect("/admin/orders");
+  if (isRestrictedRole(admin.role)) redirect("/admin/orders");
   const { id } = await params;
   if (!/^\d{1,20}$/.test(id)) notFound();
   if (!isConfigured()) redirect(BASE);

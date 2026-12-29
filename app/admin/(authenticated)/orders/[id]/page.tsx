@@ -26,6 +26,8 @@ import { escapeLike } from "@/lib/like";
 import { Suspense } from "react";
 import { OrderEmailCard } from "@/components/admin/email/order-email-card";
 import { OrderProfitSection } from "@/components/admin/profit/order-profit-section";
+import { isRestrictedRole } from "@/lib/admin/permissions";
+import { supabaseService } from "@/lib/supabase/service-client";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Order" };
@@ -53,9 +55,11 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
   const { id } = await params;
   const { from } = await searchParams;
   const admin = await requireAdmin();
-  const isFulfillmentStaff = admin.role === "fulfillment_staff";
+  const isFulfillmentStaff = isRestrictedRole(admin.role);
   const locale = admin.locale;
-  const supabase = await createAuthServerClient();
+  // Restricted roles get no database access with their own session (is_admin() is admin-only,
+  // migration 0098); the server reads for them and strips prices and totals before rendering.
+  const supabase = (isFulfillmentStaff ? supabaseService : await createAuthServerClient()) as unknown as Awaited<ReturnType<typeof createAuthServerClient>>;
 
   const { data: order } = await supabase
     .from("orders")
@@ -75,14 +79,16 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
         "id, title, sku, quantity, unit_price, discounted_unit_price, fulfilled_quantity, refunded_quantity, variant_id, product_id, image_url, image_is_variant_specific, variant_title_snapshot, product_variants(title)"
       )
       .eq("order_id", order.id),
-    supabase.from("payments").select("id, kind, status, gateway, amount, currency_code, processed_at, stripe_payment_intent_id").eq("order_id", order.id),
+    isFulfillmentStaff
+      ? Promise.resolve({ data: [] as any[] })
+      : supabase.from("payments").select("id, kind, status, gateway, amount, currency_code, processed_at, stripe_payment_intent_id").eq("order_id", order.id),
     supabase
       .from("fulfillments")
       .select(
         "id, status, tracking_number, tracking_url, tracking_company, created_at, shopify_id, shopify_fulfillment_id, shopify_sync_error, tracking_cache(tracking_api_registered_at)"
       )
       .eq("order_id", order.id),
-    supabase.from("refunds").select("id, amount, reason, created_at, kind").eq("order_id", order.id),
+    isFulfillmentStaff ? Promise.resolve({ data: [] as any[] }) : supabase.from("refunds").select("id, amount, reason, created_at, kind").eq("order_id", order.id),
     order.shipping_address_id
       ? supabase
           .from("addresses")

@@ -9,6 +9,8 @@ import { OrdersExportPanel } from "@/components/admin/orders-export-panel";
 import { SyncShopifyButton } from "@/components/admin/sync-shopify-button";
 import { PageHeader, Pagination, EmptyState, Banner, pageHref } from "@/components/admin/ui";
 import { IconOrders, IconPlus, IconSearch } from "@/components/admin/icons";
+import { isRestrictedRole } from "@/lib/admin/permissions";
+import { supabaseService } from "@/lib/supabase/service-client";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ordrar" };
@@ -61,7 +63,7 @@ function Tabs({ tabs, sp }: { tabs: readonly { label: string; params: Record<str
 export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const admin = await requireAdmin();
-  const isFulfillmentStaff = admin.role === "fulfillment_staff";
+  const isFulfillmentStaff = isRestrictedRole(admin.role);
   const locale = admin.locale;
   // The restricted role never sees hidden/cancelled-order management, exports, syncing, or manual
   // order creation (see lib/admin/permissions.ts + the per-action requireFullAdmin() guards) --
@@ -80,7 +82,9 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   const page = Math.max(1, Number(one(sp.page) || "1") || 1);
   const offset = (page - 1) * PAGE_SIZE;
 
-  const supabase = await createAuthServerClient();
+  // Restricted roles get no database access with their own session (is_admin() is admin-only,
+  // migration 0098); the server reads for them and strips prices and totals before rendering.
+  const supabase = (isFulfillmentStaff ? supabaseService : await createAuthServerClient()) as unknown as Awaited<ReturnType<typeof createAuthServerClient>>;
 
   let query = ordersListSource(
     supabase,

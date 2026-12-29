@@ -9,6 +9,7 @@ import { ORDERS_TO_FULFILL_QUERY } from "@/lib/admin/orders-filters";
 import { DateRangePicker } from "@/components/admin/date-range-picker";
 import { PageHeader, Card, Banner } from "@/components/admin/ui";
 import { IconChevronRight, IconOrders, IconInventory, IconCheck } from "@/components/admin/icons";
+import { isRestrictedRole } from "@/lib/admin/permissions";
 
 export const metadata = { title: "Startsida" };
 
@@ -34,7 +35,7 @@ export default async function AdminDashboardPage({
   // already redirects direct URL hits away from "/admin" for this role; this covers the one case
   // that can't (logging in / navigating to the bare root from inside the app).
   const admin = await requireAdmin();
-  if (admin.role === "fulfillment_staff") redirect("/admin/orders");
+  if (isRestrictedRole(admin.role)) redirect("/admin/orders");
 
   const { range: rangeParam, from, to } = await searchParams;
 

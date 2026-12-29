@@ -177,7 +177,7 @@ export function ProductsTable({
                 <Thumb url={p.thumbnailUrl} size="md" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px] font-semibold text-gray-900">{p.title}</div>
-                  <div className="mt-0.5 text-xs">{full ? <Inventory p={p} /> : <span className="text-gray-600">{formatPriceRange(p.minPrice, p.maxPrice)}</span>}</div>
+                  {full && <div className="mt-0.5 text-xs"><Inventory p={p} /></div>}
                   <div className="mt-1 flex items-center gap-2">
                     <StatusBadge status={p.status} locale={locale} />
                     {full && <span className="text-xs text-gray-600">{formatPriceRange(p.minPrice, p.maxPrice)}</span>}
@@ -217,7 +217,7 @@ export function ProductsTable({
               <th>{t(locale, "products.col.title")}</th>
               <th>{t(locale, "products.col.status")}</th>
               {full && <th>Lager</th>}
-              <th className="text-right">{t(locale, "products.col.price")}</th>
+              {full && <th className="text-right">{t(locale, "products.col.price")}</th>}
               {full && <th className="hidden lg:table-cell">Leverantör</th>}
               {full && <th className="hidden xl:table-cell">Källa</th>}
             </tr>
@@ -246,7 +246,7 @@ export function ProductsTable({
                     <Inventory p={p} />
                   </td>
                 )}
-                <td className="whitespace-nowrap text-right tabular-nums text-gray-900">{formatPriceRange(p.minPrice, p.maxPrice)}</td>
+                {full && <td className="whitespace-nowrap text-right tabular-nums text-gray-900">{formatPriceRange(p.minPrice, p.maxPrice)}</td>}
                 {full && <td className="hidden max-w-[160px] truncate text-gray-600 lg:table-cell">{p.vendor || "—"}</td>}
                 {full && <td className="hidden whitespace-nowrap text-gray-600 xl:table-cell">{p.source === "shopify" ? "Shopify" : "Manuell"}</td>}
               </tr>

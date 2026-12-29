@@ -8,7 +8,6 @@ import { t } from "@/lib/admin/i18n";
 export type FulfillmentVariant = {
   id: string;
   sku: string | null;
-  price: number;
   inventoryQuantity: number;
   inventoryTracked: boolean;
   inventoryPolicy: "DENY" | "CONTINUE" | null;
@@ -86,7 +85,6 @@ export function FulfillmentProductDetail({
             <tr className="border-b border-gray-100 text-left text-xs font-medium text-gray-500">
               <th className="px-5 py-2">{t(locale, "product.col.option")}</th>
               <th className="px-5 py-2">{t(locale, "product.col.sku")}</th>
-              <th className="px-5 py-2">{t(locale, "product.col.price")}</th>
               <th className="px-5 py-2">{t(locale, "product.col.stock")}</th>
             </tr>
           </thead>
@@ -101,7 +99,6 @@ export function FulfillmentProductDetail({
               >
                 <td className="px-5 py-3 text-gray-900">{variantLabel(v)}</td>
                 <td className="px-5 py-3 text-gray-500">{v.sku || "—"}</td>
-                <td className="px-5 py-3 text-gray-900">{Math.round(v.price)} kr</td>
                 <td className="px-5 py-3 text-gray-500">{stockLabel(v, locale)}</td>
               </tr>
             ))}

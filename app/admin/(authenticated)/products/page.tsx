@@ -8,6 +8,8 @@ import { ProductsFilterBar } from "@/components/admin/products-filter-bar";
 import { ProductsTable, type ProductRow } from "@/components/admin/products-table";
 import { PageHeader, Pagination, EmptyState, Banner, IndexTabs, pageHref } from "@/components/admin/ui";
 import { IconPlus, IconProduct, IconSearch, IconDownload, IconUpload } from "@/components/admin/icons";
+import { isRestrictedRole } from "@/lib/admin/permissions";
+import { supabaseService } from "@/lib/supabase/service-client";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Produkter" };
@@ -21,13 +23,15 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 export default async function AdminProductsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const admin = await requireAdmin();
-  const isFulfillmentStaff = admin.role === "fulfillment_staff";
+  const isFulfillmentStaff = isRestrictedRole(admin.role);
   const locale = admin.locale;
   const filters = parseProductsListFilters(sp);
   const page = Math.max(1, Number(one(sp.page) || "1") || 1);
   const offset = (page - 1) * PAGE_SIZE;
 
-  const supabase = await createAuthServerClient();
+  // Restricted roles get no database access with their own session (is_admin() is admin-only,
+  // migration 0098); the server reads for them and strips prices and totals before rendering.
+  const supabase = (isFulfillmentStaff ? supabaseService : await createAuthServerClient()) as unknown as Awaited<ReturnType<typeof createAuthServerClient>>;
 
   const { data: collections } = isFulfillmentStaff ? { data: [] } : await supabase.from("collections").select("id, title").order("title");
 
@@ -70,8 +74,8 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
       source: p.source,
       thumbnailUrl: sortedMedia[0] ? mediaUrl(sortedMedia[0].storage_path) : null,
       variantCount: variants.length,
-      minPrice: prices.length ? Math.min(...prices) : null,
-      maxPrice: prices.length ? Math.max(...prices) : null,
+      minPrice: isFulfillmentStaff || !prices.length ? null : Math.min(...prices),
+      maxPrice: isFulfillmentStaff || !prices.length ? null : Math.max(...prices),
       totalInventory: isFulfillmentStaff ? 0 : variants.filter((v: any) => v.inventory_tracked !== false).reduce((sum: number, v: any) => sum + (v.inventory_quantity ?? 0), 0),
       inventoryTracked: variants.some((v: any) => v.inventory_tracked !== false),
     };

@@ -8,6 +8,7 @@ import { t } from "@/lib/admin/i18n";
 import { getAdminNav, activeNavHref, isSectionOpen, activeNavLabel, type AdminNavItem } from "./admin-nav";
 import { AdminSearchBar, AdminSearchSheet } from "./admin-search";
 import { IconMenu, IconSearch, IconX, IconLogout, IconChevronLeft, IconChevronRight, IconExternal } from "./icons";
+import { isRestrictedRole } from "@/lib/admin/permissions";
 
 type BadgeCounts = { ordersToFulfill: number; emailUnread?: number };
 
@@ -156,7 +157,7 @@ function UserMenu({ email, role, locale }: { email: string | null; role: AdminRo
             <div className="truncate text-[13px] font-semibold">{email}</div>
             <div className="text-xs text-gray-500">{ROLE_LABEL[role]}</div>
           </div>
-          {role !== "fulfillment_staff" && (
+          {!isRestrictedRole(role) && (
             <a href="/" target="_blank" rel="noreferrer" role="menuitem" className="mx-1.5 mt-1.5 flex items-center gap-2.5 rounded-lg px-2 py-2 text-[13px] hover:bg-gray-100">
               <IconExternal size={18} className="text-gray-500" />
               Visa webbutiken
@@ -249,7 +250,7 @@ export function AdminShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const canSearch = role !== "fulfillment_staff";
+  const canSearch = !isRestrictedRole(role);
   const nav = getAdminNav(role, locale);
   const title = activeNavLabel(activeNavHref(pathname, nav), nav) ?? "Jawhara";
 
@@ -297,7 +298,7 @@ export function AdminShell({
             <IconMenu size={22} />
           </button>
 
-          <Link href={role === "fulfillment_staff" ? "/admin/orders" : "/admin"} prefetch={false} className="hidden flex-shrink-0 items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[#303030] lg:flex lg:w-[216px]">
+          <Link href={isRestrictedRole(role) ? "/admin/orders" : "/admin"} prefetch={false} className="hidden flex-shrink-0 items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[#303030] lg:flex lg:w-[216px]">
             <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white font-serif text-[15px] font-medium text-[#1a1a1a]">J</span>
             <span className="font-serif text-[17px] tracking-tight text-white">Jawhara</span>
           </Link>

@@ -2,6 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { supabaseService } from "@/lib/supabase/service-client";
+import { isRestrictedRole } from "@/lib/admin/permissions";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/admin/auth.ts must never be imported into client code");
@@ -104,7 +105,7 @@ export function requireRole(admin: AdminSession, role: AdminRole): { ok: true } 
  * one with narrower-than-"any admin_users row" capabilities today.
  */
 export function requireFullAdmin(admin: AdminSession): { ok: false; error: string } | null {
-  if (admin.role === "fulfillment_staff") {
+  if (isRestrictedRole(admin.role)) {
     return { ok: false, error: "Den här åtgärden är inte tillåten för den här rollen." };
   }
   return null;
@@ -120,8 +121,8 @@ export function requireFullAdmin(admin: AdminSession): { ok: false; error: strin
  */
 export async function requireFullAdminSession(): Promise<AdminSession> {
   const admin = await requireAdmin();
-  if (admin.role === "fulfillment_staff") {
-    throw new Error("Not authorized: this action is not allowed for the fulfillment_staff role.");
+  if (isRestrictedRole(admin.role)) {
+    throw new Error("Not authorized: this action is not allowed for this role.");
   }
   return admin;
 }

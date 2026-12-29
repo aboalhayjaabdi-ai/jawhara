@@ -6,6 +6,7 @@ import { addDays, stockholmDate, stockholmDayStart } from "@/lib/stockholm-time"
 import { buildCostIndex, freightByOrder, orderProfit } from "./calc";
 import { loadCostRows, loadFeeRates, loadPackageContext, loadPaidOrders, loadProductTitles } from "./report";
 import { cashPlan, DEFAULT_SETTINGS, type CashOrder, type CashPlan, type CashSettings } from "./cash";
+import { isRestrictedRole } from "@/lib/admin/permissions";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/profit/cash-report.ts must never be imported into client code");
@@ -45,7 +46,7 @@ export type CashReport = CashPlan & { settings: CashSettings; today: string; fal
 
 export async function getCashReport(): Promise<CashReport> {
   const admin = await requireAdmin();
-  if (admin.role === "fulfillment_staff") throw new Error("Inte tillåtet för den här rollen.");
+  if (isRestrictedRole(admin.role)) throw new Error("Inte tillåtet för den här rollen.");
   const supabase = await createAuthServerClient();
   const today = stockholmDate();
   const settings = await loadCashSettings();

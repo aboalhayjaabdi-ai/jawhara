@@ -3,6 +3,8 @@ import { getAdminSessionForLayout } from "@/lib/admin/auth";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { applyToFulfillFilter } from "@/lib/admin/orders-filters";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { isRestrictedRole } from "@/lib/admin/permissions";
+import { supabaseService } from "@/lib/supabase/service-client";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // middleware.ts already checks admin_users membership before reaching here too -- this is the
@@ -29,7 +31,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // count query; a failure just hides the badge rather than breaking the whole admin.
   let ordersToFulfill = 0;
   try {
-    const supabase = await createAuthServerClient();
+    // Restricted roles read nothing with their own session (migration 0098): the server counts for them.
+    const supabase = (isRestrictedRole(role) ? supabaseService : await createAuthServerClient()) as unknown as Awaited<ReturnType<typeof createAuthServerClient>>;
     const { count } = await applyToFulfillFilter(supabase.from("orders").select("id", { count: "exact", head: true }));
     ordersToFulfill = count ?? 0;
   } catch (err) {
@@ -38,7 +41,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   // "E-post" badge: unread customer conversations (not shown to fulfillment staff).
   let emailUnread = 0;
-  if (role !== "fulfillment_staff") {
+  if (!isRestrictedRole(role)) {
     try {
       const supabase = await createAuthServerClient();
       const { count } = await supabase.from("email_conversations").select("id", { count: "exact", head: true }).eq("is_read", false).is("archived_at", null);

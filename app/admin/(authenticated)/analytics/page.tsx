@@ -5,6 +5,7 @@ import { DateRangePicker } from "@/components/admin/date-range-picker";
 import { VisitsTrendChart } from "@/components/admin/visits-trend-chart";
 import { ConversionFunnel } from "@/components/admin/conversion-funnel";
 import { PageHeader } from "@/components/admin/ui";
+import { isRestrictedRole } from "@/lib/admin/permissions";
 
 export const metadata = { title: "Webbplatsstatistik" };
 
@@ -41,7 +42,7 @@ export default async function WebAnalyticsPage({
   // middleware.ts already blocks direct URL hits to any path outside its allowlist; this covers
   // in-app navigation to the bare section root the same way the dashboard's own guard does.
   const admin = await requireAdmin();
-  if (admin.role === "fulfillment_staff") redirect("/admin/orders");
+  if (isRestrictedRole(admin.role)) redirect("/admin/orders");
 
   const { range: rangeParam, from, to } = await searchParams;
   const range = (rangeParam as WebAnalyticsRange) || "30d";

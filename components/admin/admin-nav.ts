@@ -14,6 +14,7 @@ import {
   IconSettings,
   IconEmail,
 } from "./icons";
+import { isRestrictedRole } from "@/lib/admin/permissions";
 
 export type AdminNavChild = { href: string; label: string };
 export type AdminNavItem = {
@@ -108,7 +109,7 @@ const SETTINGS_ITEM: AdminNavItem = {
  * link. Labels follow the account's own language preference.
  */
 export function getAdminNav(role: AdminRole, locale: AdminLocale): { groups: AdminNavGroup[]; settings: AdminNavItem | null } {
-  if (role !== "fulfillment_staff") return { groups: FULL_NAV, settings: SETTINGS_ITEM };
+  if (!isRestrictedRole(role)) return { groups: FULL_NAV, settings: SETTINGS_ITEM };
   return {
     groups: [
       {

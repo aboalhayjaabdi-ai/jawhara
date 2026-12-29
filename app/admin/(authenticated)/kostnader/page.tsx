@@ -8,6 +8,7 @@ import { PageHeader, IndexTabs } from "@/components/admin/ui";
 import { AdSpendEditor } from "@/components/admin/profit/ad-spend-editor";
 import { FeeEditor } from "@/components/admin/profit/fee-editor";
 import { PurchaseCostsEditor, type ProductCosts } from "@/components/admin/profit/purchase-costs-editor";
+import { isRestrictedRole } from "@/lib/admin/permissions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kostnader" };
@@ -39,7 +40,7 @@ function dayRanges(days: Map<string, number>) {
 
 export default async function CostsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const admin = await requireAdmin();
-  if (admin.role === "fulfillment_staff") redirect("/admin/orders");
+  if (isRestrictedRole(admin.role)) redirect("/admin/orders");
   const sp = await searchParams;
   const tab = sp.tab === "inkop" ? "inkop" : sp.tab === "avgifter" ? "avgifter" : "annonser";
   const supabase = await createAuthServerClient();

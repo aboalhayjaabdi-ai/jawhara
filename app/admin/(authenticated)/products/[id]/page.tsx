@@ -14,6 +14,8 @@ import { VariantStockHistory } from "@/components/admin/variant-stock-history";
 import { FulfillmentProductDetail } from "@/components/admin/fulfillment-product-detail";
 import { PageHeader, Banner } from "@/components/admin/ui";
 import { IconExternal } from "@/components/admin/icons";
+import { isRestrictedRole } from "@/lib/admin/permissions";
+import { supabaseService } from "@/lib/supabase/service-client";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Produkt" };
@@ -28,9 +30,11 @@ export default async function AdminProductDetailPage({ params, searchParams }: {
   const { id } = await params;
   const { variant: highlightVariantId } = await searchParams;
   const admin = await requireAdmin();
-  const isFulfillmentStaff = admin.role === "fulfillment_staff";
+  const isFulfillmentStaff = isRestrictedRole(admin.role);
   const locale = admin.locale;
-  const supabase = await createAuthServerClient();
+  // Restricted roles get no database access with their own session (is_admin() is admin-only,
+  // migration 0098); the server reads for them and strips prices and totals before rendering.
+  const supabase = (isFulfillmentStaff ? supabaseService : await createAuthServerClient()) as unknown as Awaited<ReturnType<typeof createAuthServerClient>>;
 
   const { data: product } = await supabase
     .from("products")
@@ -91,7 +95,6 @@ export default async function AdminProductDetailPage({ params, searchParams }: {
           variants={(variants ?? []).map((v) => ({
             id: v.id,
             sku: v.sku,
-            price: Number(v.price),
             inventoryQuantity: v.inventory_quantity,
             inventoryTracked: v.inventory_tracked,
             inventoryPolicy: v.inventory_policy,
