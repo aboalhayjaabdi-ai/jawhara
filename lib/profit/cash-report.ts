@@ -14,7 +14,7 @@ if (typeof window !== "undefined") {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export const CASH_SETTING_KEYS = ["balance", "purchased_through", "freight_paid_through", "buffer_sek", "payout_business_days"] as const;
+export const CASH_SETTING_KEYS = ["balance", "purchased_through", "freight_paid_through", "buffer_sek", "payout_business_days", "invoice_days_after_shipping"] as const;
 
 function dateOrNull(v: unknown): string | null {
   return typeof v === "string" && DATE_RE.test(v) ? v : null;
@@ -39,6 +39,7 @@ async function loadCashSettings(): Promise<CashSettings> {
     freightPaidThrough: dateOrNull(byKey.get("freight_paid_through")),
     bufferSek: numberOr(byKey.get("buffer_sek"), DEFAULT_SETTINGS.bufferSek),
     payoutBusinessDays: numberOr(byKey.get("payout_business_days"), DEFAULT_SETTINGS.payoutBusinessDays),
+    invoiceDaysAfterShipping: numberOr(byKey.get("invoice_days_after_shipping"), DEFAULT_SETTINGS.invoiceDaysAfterShipping),
   };
 }
 
@@ -64,13 +65,18 @@ export async function getCashReport(): Promise<CashReport> {
   const context = await loadPackageContext(supabase, orders);
   const freight = freightByOrder(orders, context);
 
-  // Orders with a shipment that is not cancelled.
-  const shipped = new Set<string>();
+  // The day each order was first shipped (a shipment that is not cancelled), Stockholm time.
+  const shippedOn = new Map<string, string>();
   const ids = orders.map((o) => o.id);
   for (let i = 0; i < ids.length; i += 150) {
-    const { data, error } = await supabase.from("fulfillments").select("order_id, status").in("order_id", ids.slice(i, i + 150));
+    const { data, error } = await supabase.from("fulfillments").select("order_id, status, shipped_at, created_at").in("order_id", ids.slice(i, i + 150));
     if (error) throw new Error(`Kunde inte läsa leveranser: ${error.message}`);
-    for (const f of data ?? []) if (String(f.status ?? "").toUpperCase() !== "CANCELLED") shipped.add(f.order_id);
+    for (const f of data ?? []) {
+      if (String(f.status ?? "").toUpperCase() === "CANCELLED") continue;
+      const day = stockholmDate(new Date(f.shipped_at ?? f.created_at));
+      const cur = shippedOn.get(f.order_id);
+      if (!cur || day < cur) shippedOn.set(f.order_id, day);
+    }
   }
 
   const cashOrders: CashOrder[] = orders.map((o) => {
@@ -83,7 +89,7 @@ export async function getCashReport(): Promise<CashReport> {
       purchase: p.purchase,
       purchaseMissingUnits: p.purchaseMissingUnits,
       freight: p.freight,
-      shipped: shipped.has(o.id),
+      shippedOn: shippedOn.get(o.id) ?? null,
     };
   });
 

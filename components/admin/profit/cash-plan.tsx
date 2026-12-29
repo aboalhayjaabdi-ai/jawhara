@@ -55,6 +55,7 @@ export function CashPlanView({ report }: { report: CashReport }) {
   const [freightPaidThrough, setFreightPaidThrough] = useState(s.freightPaidThrough ?? "");
   const [buffer, setBuffer] = useState(numText(s.bufferSek));
   const [days, setDays] = useState(String(s.payoutBusinessDays));
+  const [invoiceDays, setInvoiceDays] = useState(String(s.invoiceDaysAfterShipping));
 
   const blocked = report.blockers.length > 0;
   const needs: string[] = [];
@@ -113,15 +114,21 @@ export function CashPlanView({ report }: { report: CashReport }) {
             minus
           />
           <Row
-            label="Frakt du inte har betalat än"
+            label="Frakt att betala"
             sub={
               report.freight.orders
-                ? `${report.freight.orders} skickade ordrar efter ${s.freightPaidThrough ? shortDay(s.freightPaidThrough) : "–"}, samma fraktpris som vinstberäkningen`
-                : "Ingen obetald frakt"
+                ? `${report.freight.orders} ordrar efter ${s.freightPaidThrough ? shortDay(s.freightPaidThrough) : "–"} som skickades för minst ${s.invoiceDaysAfterShipping} dagar sedan (fakturan har kommit), samma fraktpris som vinstberäkningen`
+                : "Ingen fraktfaktura att betala"
             }
             value={report.freight.total}
             minus
           />
+          {report.freightLater.orders > 0 && (
+            <li className="py-2 text-[12px] text-gray-500">
+              Räknas en kommande fredag: frakt för {report.freightLater.orders} nyligen skickade ordrar, {sek(report.freightLater.total)}
+              {report.freightLater.firstDue ? ` (första fakturan väntas ${shortDay(report.freightLater.firstDue)})` : ""}. Dras inte nu.
+            </li>
+          )}
           <Row label="Buffert" sub="Annonser som inte dragits än, returer och oväntade kostnader" value={report.buffer} minus />
           <Row label="Du kan ta ut (avrundat nedåt)" value={blocked ? 0 : report.takeOut} strong />
         </ul>
@@ -135,7 +142,7 @@ export function CashPlanView({ report }: { report: CashReport }) {
           className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
-            settingsAction.run(() => saveCashSettings({ purchasedThrough, freightPaidThrough, bufferSek: buffer, payoutBusinessDays: days }), "Sparat.");
+            settingsAction.run(() => saveCashSettings({ purchasedThrough, freightPaidThrough, bufferSek: buffer, payoutBusinessDays: days, invoiceDaysAfterShipping: invoiceDays }), "Sparat.");
           }}
         >
           <label className="block">
@@ -149,6 +156,10 @@ export function CashPlanView({ report }: { report: CashReport }) {
           <label className="block">
             <span className="adm-label">Buffert (kr)</span>
             <input inputMode="decimal" value={buffer} onChange={(e) => setBuffer(e.target.value)} className="adm-input w-full" required />
+          </label>
+          <label className="block">
+            <span className="adm-label">Fraktfakturan kommer (dagar efter skick)</span>
+            <input inputMode="numeric" value={invoiceDays} onChange={(e) => setInvoiceDays(e.target.value)} className="adm-input w-full" required />
           </label>
           <label className="block">
             <span className="adm-label">Utbetalning efter (vardagar)</span>

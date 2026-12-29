@@ -5,7 +5,7 @@ import { cashPlan, payoutDay, type CashOrder, type CashSettings } from "@/lib/pr
 const near = (a: number, b: number, eps = 0.005) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
 
 function o(id: string, day: string, purchase: number, freight: number, extra: Partial<CashOrder> = {}): CashOrder {
-  return { id, orderNumber: `#${id}`, day, payout: 1000, purchase, purchaseMissingUnits: 0, freight, shipped: true, ...extra };
+  return { id, orderNumber: `#${id}`, day, payout: 1000, purchase, purchaseMissingUnits: 0, freight, shippedOn: "2026-12-15", ...extra };
 }
 
 const TODAY = "2026-12-29";
@@ -16,6 +16,7 @@ const settings: CashSettings = {
   freightPaidThrough: "2026-12-14",
   bufferSek: 10_000,
   payoutBusinessDays: 8,
+  invoiceDaysAfterShipping: 7,
 };
 
 /* ------------------------------------------------------------------ calendar */
@@ -39,18 +40,28 @@ test("reserves unbought purchases, unpaid freight of shipped orders and the buff
     o("b", "2026-12-20", 300, 236), // bought, freight unpaid
     o("c", "2026-12-26", 150, 94), // not bought, shipped, freight unpaid
     o("d", "2026-12-28", 400, 236), // not bought, freight unpaid
-    o("e", "2026-12-28", 100, 500, { shipped: false }), // not shipped: no freight yet
+    o("e", "2026-12-28", 100, 500, { shippedOn: null }), // not shipped: no freight yet
+    o("f", "2026-12-21", 0, 300, { shippedOn: "2026-12-25" }), // shipped 4 days ago: invoice not here yet
   ];
   const p = cashPlan(orders, settings, TODAY, 1500);
   assert.deepEqual(p.blockers, []);
   assert.equal(p.unpurchased.orders, 3);
   near(p.unpurchased.total, 650);
   assert.equal(p.freight.orders, 3);
+  assert.equal(p.freightLater.orders, 1);
+  near(p.freightLater.total, 300);
+  assert.equal(p.freightLater.firstDue, "2027-01-01");
   near(p.freight.total, 566);
   const left = 50_000 - 650 - 566 - 10_000;
   near(p.left, left);
   assert.equal(p.takeOut, Math.floor(left / 100) * 100);
   assert.equal(p.takeOut % 100, 0);
+});
+
+test("freight is counted the day its invoice is due (7 days after shipping)", () => {
+  const order = o("g", "2026-12-18", 0, 236, { shippedOn: "2026-12-22" });
+  assert.equal(cashPlan([order], settings, "2026-12-28", 0).freight.orders, 0);
+  assert.equal(cashPlan([order], settings, "2026-12-29", 0).freight.orders, 1);
 });
 
 test("a missing purchase price counts as the dearest price, never 0", () => {

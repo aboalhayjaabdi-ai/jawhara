@@ -39,7 +39,7 @@ export type CashOrder = {
   purchase: number; // known purchase cost
   purchaseMissingUnits: number;
   freight: number; // calculated freight (docs/fraktberakning.md)
-  shipped: boolean; // has a shipment (tracking number); freight is only owed once it is shipped
+  shippedOn: string | null; // Stockholm day of the first (not cancelled) shipment; null = not shipped
 };
 
 export type CashSettings = {
@@ -49,11 +49,13 @@ export type CashSettings = {
   freightPaidThrough: string | null; // the last paid freight invoice covered orders up to this day
   bufferSek: number;
   payoutBusinessDays: number;
+  invoiceDaysAfterShipping: number; // the freight invoice comes about this many days after shipping
 };
 
 export const DEFAULT_SETTINGS: Omit<CashSettings, "balanceSek" | "balanceDate" | "purchasedThrough" | "freightPaidThrough"> = {
-  bufferSek: 10_000,
+  bufferSek: 8_000,
   payoutBusinessDays: 8,
+  invoiceDaysAfterShipping: 7,
 };
 
 export type CashPlan = {
@@ -62,6 +64,8 @@ export type CashPlan = {
   balance: number;
   unpurchased: { orders: number; known: number; missingUnits: number; missingReserve: number; total: number };
   freight: { orders: number; total: number }; // exactly the freight the profit pages use
+  /** Shipped, not invoiced yet: counted on a later Friday, once the invoice is due. Not reserved now. */
+  freightLater: { orders: number; total: number; firstDue: string | null };
   buffer: number;
   left: number; // balance minus everything reserved
   takeOut: number; // left, rounded down to whole hundreds, never below 0
@@ -89,9 +93,13 @@ export function cashPlan(orders: CashOrder[], s: CashSettings, today: string, fa
   const known = notBought.reduce((n, o) => n + o.purchase, 0);
   const missingReserve = missingUnits * perUnit;
 
-  // Shipped orders after the last paid freight invoice: their freight is owed. An order that has
-  // not been shipped yet is counted as soon as it is (owner 2026-12-29).
-  const freightOwed = upToToday.filter((o) => o.day > freightPaidThrough && o.shipped);
+  // Freight is reserved once its invoice is due: shipped orders after the last paid invoice whose
+  // shipment is at least `invoiceDaysAfterShipping` days old. More recent shipments are counted on
+  // a later Friday, when their invoice comes (owner 2026-12-29).
+  const unpaidShipped = upToToday.filter((o) => o.day > freightPaidThrough && o.shippedOn);
+  const dueDay = (o: CashOrder) => addDays(o.shippedOn!, Math.max(0, s.invoiceDaysAfterShipping));
+  const freightOwed = unpaidShipped.filter((o) => dueDay(o) <= today);
+  const later = unpaidShipped.filter((o) => dueDay(o) > today);
   const freightTotal = freightOwed.reduce((n, o) => n + o.freight, 0);
 
   const balance = s.balanceSek ?? 0;
@@ -117,6 +125,7 @@ export function cashPlan(orders: CashOrder[], s: CashSettings, today: string, fa
     balance,
     unpurchased: { orders: notBought.length, known, missingUnits, missingReserve, total: known + missingReserve },
     freight: { orders: freightOwed.length, total: freightTotal },
+    freightLater: { orders: later.length, total: later.reduce((n, o) => n + o.freight, 0), firstDue: later.map(dueDay).sort()[0] ?? null },
     buffer,
     left,
     takeOut,
