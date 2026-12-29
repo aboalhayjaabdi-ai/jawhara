@@ -58,7 +58,7 @@ function paidOrders(supabase: Client) {
   return supabase.from("orders").select(ORDER_SELECT).in("financial_status", PAID_STATUSES).is("cancelled_at", null).is("hidden_at", null).not("is_test_order", "is", true);
 }
 
-async function loadPaidOrders(supabase: Client, start: Date | null, end: Date): Promise<OrderInput[]> {
+export async function loadPaidOrders(supabase: Client, start: Date | null, end: Date): Promise<OrderInput[]> {
   const out: OrderInput[] = [];
   for (let from = 0; ; from += PAGE) {
     let q = paidOrders(supabase).lt("created_at", end.toISOString());
@@ -75,7 +75,7 @@ async function loadPaidOrders(supabase: Client, start: Date | null, end: Date): 
 }
 
 /** Paid orders outside `orders` that share a package (tracking number) with one of them. */
-async function loadPackageContext(supabase: Client, orders: OrderInput[]): Promise<OrderInput[]> {
+export async function loadPackageContext(supabase: Client, orders: OrderInput[]): Promise<OrderInput[]> {
   const ids = new Set(orders.map((o) => o.id));
   const tracking = [...new Set(orders.flatMap((o) => o.trackingNumbers))];
   const otherIds = new Set<string>();
@@ -101,7 +101,7 @@ export async function loadCostIndex(supabase: Client) {
   return buildCostIndex(rows, titles);
 }
 
-async function loadProductTitles(supabase: Client): Promise<Map<string, string>> {
+export async function loadProductTitles(supabase: Client): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from("products").select("id, title").order("id").range(from, from + 999);

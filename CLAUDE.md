@@ -31,6 +31,10 @@ När ägaren skriver produkter och kinesiska spårningsnummer för en period: l�
 
 Startsidans vinst, admin → Kostnader och vinstkortet på ordersidan beskrivs i [docs/vinstberakning.md](docs/vinstberakning.md). Läs den innan du ändrar något under `lib/profit/`.
 
+## Vinstuttag
+
+Admin → Startsida → Vinstuttag räknar ut hur mycket ägaren kan ta ut från företagskontot: [docs/vinstuttag.md](docs/vinstuttag.md). Läs den innan du ändrar `lib/profit/cash.ts`. Beräkningen ska alltid luta åt det säkra hållet (ägarens krav): okända kostnader räknas högt, aldrig som 0, och utan dagens saldo visas inget belopp. Räkna inte med skatt eller moms: det sköter ägaren och revisorn.
+
 ## E-postsystemet
 
 Allt om e-post (admin → E-post, automationer, mallar, inkorg, AI-kundservice) står i [docs/email-system.md](docs/email-system.md). Läs den innan du ändrar något under `lib/email/` eller `app/admin/(authenticated)/email/`. Där finns också listan över vad som återstår.
