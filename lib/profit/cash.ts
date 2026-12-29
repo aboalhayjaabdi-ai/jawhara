@@ -87,9 +87,9 @@ export function cashPlan(orders: CashOrder[], s: CashSettings, today: string, fa
   const freightPaidThrough = s.freightPaidThrough ?? "0000-00-00";
   const upToToday = orders.filter((o) => o.day <= today);
 
-  // Orders that have come in but are still to be bought by the owner's schedule, today's purchase
-  // included: their purchase still has to be paid. Updates by itself every day.
-  const notBought = upToToday.filter((o) => purchaseDay(o.day) >= today);
+  // Orders that have come in but are still to be bought by the owner's schedule: their purchase day
+  // is after today (today's purchase counts as made, owner 2026-12-29). Updates by itself every day.
+  const notBought = upToToday.filter((o) => purchaseDay(o.day) > today);
   const perUnit = Math.max(0, fallbackUnitSek);
   const missingUnits = notBought.reduce((n, o) => n + o.purchaseMissingUnits, 0);
   const known = notBought.reduce((n, o) => n + o.purchase, 0);

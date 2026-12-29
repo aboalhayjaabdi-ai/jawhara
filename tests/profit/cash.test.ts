@@ -41,8 +41,8 @@ test("purchase day by the owner's schedule", () => {
 
 test("purchases still to be made update every day", () => {
   const thu = o("t", "2026-12-24", 300, 0, { shippedOn: null }); // bought Tuesday 29 Dec
-  assert.equal(cashPlan([thu], settings, "2026-12-29", 0).unpurchased.orders, 1); // today's purchase still counted
-  assert.equal(cashPlan([thu], settings, "2026-12-30", 0).unpurchased.orders, 0);
+  assert.equal(cashPlan([thu], settings, "2026-12-28", 0).unpurchased.orders, 1);
+  assert.equal(cashPlan([thu], settings, "2026-12-29", 0).unpurchased.orders, 0); // bought today
 });
 
 /* ------------------------------------------------------------------ the amount */

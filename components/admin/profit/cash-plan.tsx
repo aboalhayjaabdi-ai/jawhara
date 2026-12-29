@@ -103,7 +103,7 @@ export function CashPlanView({ report }: { report: CashReport }) {
             label="Inköp att göra"
             sub={
               report.unpurchased.orders
-                ? `${report.unpurchased.orders} ordrar som enligt ditt schema köps in i dag eller senare (ordrar från ${report.unpurchased.firstDay ? shortDay(report.unpurchased.firstDay) : "–"})` +
+                ? `${report.unpurchased.orders} ordrar som enligt ditt schema köps in efter i dag (ordrar från ${report.unpurchased.firstDay ? shortDay(report.unpurchased.firstDay) : "–"})` +
                   (report.unpurchased.missingUnits ? `, varav ${report.unpurchased.missingUnits} st utan inköpspris räknade som ${sek(report.fallbackUnitSek)} st (dyraste priset)` : "")
                 : "Inget kvar att köpa in"
             }
