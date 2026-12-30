@@ -62,6 +62,9 @@ export const BAG_PHOTO_CUTOUTS: Record<string, BagPhotoCutout> = {
   "10887234060626/71400266006866-hd2.png": { file: "bk-vaska-7", bodyOnly: true },
   "10887234683218/71400270922066-hd2.png": { file: "bk-vaska-8", bodyOnly: true },
   "10887235141970/71400277246290-hd2.png": { file: "bk-vaska-9", bodyOnly: true },
+  "products/3d811924-9226-4864-b441-d26936688b46/eff3052e-5d44-40f1-9010-67fb3bab1465.png": { file: "laila-vaska" },
+  "products/c3c854e3-da1a-4abb-9517-a94c8b8153db/803d9f94-beaf-4dcf-8ac4-039285fd17e0.png": { file: "juni-vaska", bodyOnly: true },
+  "products/1cf78df0-5c5c-4e28-97a1-78d1f26c2bcb/ef6e6258-a1c7-4d34-9a22-ed1b18c6f7f7.png": { file: "mona-vaska", bodyOnly: true },
 };
 
 const BUCKET = "/product-media/";

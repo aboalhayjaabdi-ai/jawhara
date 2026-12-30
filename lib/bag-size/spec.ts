@@ -205,7 +205,7 @@ const HANDLE_PROSE_RE = /handtag/;
  * leather strap ("handtag, kedja och avtagbar rem") isn't the strap that goes over the shoulder.
  */
 function chainFrom(prose: string): "gold" | "silver" | undefined {
-  const chain = /kedjerem/.test(prose) || (/\bkedja\b/.test(prose) && !/kedja som handtag/.test(prose) && !/(?<!kedje)rem(men)?\b|axelband/.test(prose));
+  const chain = /kedjerem|kedjebälte/.test(prose) || (/\bkedja\b/.test(prose) && !/kedja som handtag/.test(prose) && !/(?<!kedje)rem(men)?\b|axelband/.test(prose));
   if (!chain) return undefined;
   return /silver/.test(prose) && !/guld/.test(prose) ? "silver" : "gold";
 }

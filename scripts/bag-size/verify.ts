@@ -49,6 +49,7 @@ check(parseMattValue("Bredd: 18 cm × Längd: 15 cm") === null, "Bredd + Längd 
 check(parseMattValue("Längd 10 cm, Bredd 14 cm, Höjd 21 cm") === null, "Längd shorter than the other sides -> not read as the width");
 check(parseMattValue("Bredd: 19 cm × Höjd: 17 cm") === null, "missing depth -> rejected");
 check(parseMattValue("Bredd: 20 cm") === null, "width only -> rejected");
+check(getBagSizeSpec({ title: "Svea väska", templateSuffix: "vaskor", tags: [], descriptionHtml: "<p>Liten midjeväska i beige quiltat kaviarläder med klaff, guldfärgad CC-logga och kedjebälte i guld.</p><p>Mått: Bredd: 11 cm × Höjd: 7,5 cm × Djup: 2 cm</p>" })?.chain === "gold", "kedjebälte -> gold chain");
 const joelle = getBagSizeSpec({ title: "Joélle väska", templateSuffix: "erbjudande-vaskor", tags: [], descriptionHtml: "<p>Material: PU-Läder</p><p>Mått: Längd 29 cm, Bredd 14 cm, Höjd 21 cm, Handtag 13 cm</p><p>Axelrem: Medföljer</p>" });
 check(joelle?.shape === "handbag" && joelle.widthCm === 29 && joelle.heightCm === 21 && joelle.depthCm === 14 && joelle.carryModes[0] === "hand", "Joélle: 29 × 21 × 14 handbag (handle drop in the Mått line)");
 check(getBagSizeSpec({ title: "Lady Väska", templateSuffix: "erbjudande-vaskor", tags: [], descriptionHtml: "<p>Mått: Längd 18 cm, Bredd 21 cm</p><p>Axelrem: Medföljer</p>" }) === null, "Lady Väska: two measures, no depth -> no guide");

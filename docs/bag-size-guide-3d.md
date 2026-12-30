@@ -37,7 +37,7 @@ typord men med handtag (”handtag och kedja”) är en handväska som också ka
 
 ## Täckning 2026-12-22
 
-256 av 289 väskprodukter (gift sets inräknade) får 3D-guiden automatiskt. 2026-12-22 kom Joélle
+273 av 306 väskprodukter (gift sets inräknade, 2026-12-30) får 3D-guiden automatiskt. 2026-12-22 kom Joélle
 väska (10 st), Noélle Väska Mini (5 st) och H sminkväska (6 st) med genom ”Längd”-raderna ovan.
 De här saknar djupet eller alla mått och behöver en `3d-matt:`-tagg (eller ett djup i beskrivningen)
 för att få knappen:
@@ -105,6 +105,10 @@ för att få knappen:
   och underkant, och läret bakom plånböckerna är väskans eget lär strax till höger, speglat (samma
   rad, alltså samma ljus). Den vita färgens kontur är ritad för hand, eftersom rembg inte kan skilja
   det vita läret från bakgrunden.
+- **2026-12-30:** Laila (vit) fick en frilagd kopia. Juni (vit, tjock kedja längs vänsterkanten) och
+  Mona (kedjan ligger ovanpå väskan) fick kopior med bara kroppen (`bodyOnly`); Junis kontur är ritad
+  för hand. Viveka och Tilde (Bredd 25 × Höjd 12 × Djup 17 cm) faller tillbaka till den generella
+  modellen: på fotot är de ungefär 17 cm höga, så höjd och djup är troligen omkastade i beskrivningen.
 - Väskorna får material efter raden "Material:" i beskrivningen: canvas, denim, linne, jacquard
   m.fl. ritas som vävt tyg (med läderkant, läderbotten och läderhandtag på totes), allt annat som
   narvat läder. Texturerna ritas i koden (inga bildfiler). Väskorna har mjukt fylliga sidor,
