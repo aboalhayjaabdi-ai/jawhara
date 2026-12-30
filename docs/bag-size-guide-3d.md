@@ -37,7 +37,7 @@ typord men med handtag (”handtag och kedja”) är en handväska som också ka
 
 ## Täckning 2026-12-22
 
-273 av 306 väskprodukter (gift sets inräknade, 2026-12-30) får 3D-guiden automatiskt. 2026-12-22 kom Joélle
+294 av 327 väskprodukter (gift sets inräknade, 2026-12-31) får 3D-guiden automatiskt. 2026-12-22 kom Joélle
 väska (10 st), Noélle Väska Mini (5 st) och H sminkväska (6 st) med genom ”Längd”-raderna ovan.
 De här saknar djupet eller alla mått och behöver en `3d-matt:`-tagg (eller ett djup i beskrivningen)
 för att få knappen:
@@ -110,6 +110,9 @@ för att få knappen:
   för hand. Viveka och Tilde hade höjd och djup omkastade (12 och 17 cm); ägaren rättade dem samma
   dag till 25 × 17 × 12 cm, och då stämmer fotona. Ändras måtten direkt i databasen syns det på
   produktsidan först när sidan förnyas (högst 15 minuter).
+- **2026-12-31:** 21 nya väskor (Fendi och Hermès). Frilagda kopior för Lilian och Dalia (vita/ljusa)
+  och kopior med bara kroppen för Tindra och Barbro (bred rem på sidorna) samt Valborg och Wera
+  (hoprullad rem framför väskan).
 - Väskorna får material efter raden "Material:" i beskrivningen: canvas, denim, linne, jacquard
   m.fl. ritas som vävt tyg (med läderkant, läderbotten och läderhandtag på totes), allt annat som
   narvat läder. Texturerna ritas i koden (inga bildfiler). Väskorna har mjukt fylliga sidor,

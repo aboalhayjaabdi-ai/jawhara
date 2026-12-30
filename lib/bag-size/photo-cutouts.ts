@@ -65,6 +65,12 @@ export const BAG_PHOTO_CUTOUTS: Record<string, BagPhotoCutout> = {
   "products/3d811924-9226-4864-b441-d26936688b46/eff3052e-5d44-40f1-9010-67fb3bab1465.png": { file: "laila-vaska" },
   "products/c3c854e3-da1a-4abb-9517-a94c8b8153db/803d9f94-beaf-4dcf-8ac4-039285fd17e0.png": { file: "juni-vaska", bodyOnly: true },
   "products/1cf78df0-5c5c-4e28-97a1-78d1f26c2bcb/ef6e6258-a1c7-4d34-9a22-ed1b18c6f7f7.png": { file: "mona-vaska", bodyOnly: true },
+  "products/125d6114-493f-437a-b96c-9c3e4926798b/9fb08271-3c27-4ba3-87bb-d77cc116be43.png": { file: "lilian-vaska" },
+  "products/8fb29f63-7d3e-4b01-ade0-b15a98f9e893/9cfc213d-4fc8-40b6-9574-16c93fdea355.png": { file: "dalia-vaska" },
+  "products/6e7b8c92-7726-496c-a1a8-ea53e9eba931/c0e36afb-e493-402c-92d7-d5d309d2b4b0.png": { file: "tindra-vaska", bodyOnly: true, strapColor: [235, 235, 233] },
+  "products/00002324-efe6-44fb-b660-8d052742f1cf/0b523ae4-6d9a-4813-8f80-0287529f216a.png": { file: "barbro-vaska", bodyOnly: true, strapColor: [30, 30, 30] },
+  "products/675ec3b0-be71-430d-ba77-cdace922b637/726ffba3-1236-4292-be27-a970682eb6da.png": { file: "valborg-vaska", bodyOnly: true, strapColor: [46, 56, 65] },
+  "products/f60c4756-6103-4280-9369-ccb40f5a18cf/c9270840-e5a5-40c0-828c-195ab04bb289.png": { file: "wera-vaska", bodyOnly: true, strapColor: [96, 121, 110] },
 };
 
 const BUCKET = "/product-media/";
