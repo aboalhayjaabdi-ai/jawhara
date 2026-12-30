@@ -107,8 +107,9 @@ för att få knappen:
   det vita läret från bakgrunden.
 - **2026-12-30:** Laila (vit) fick en frilagd kopia. Juni (vit, tjock kedja längs vänsterkanten) och
   Mona (kedjan ligger ovanpå väskan) fick kopior med bara kroppen (`bodyOnly`); Junis kontur är ritad
-  för hand. Viveka och Tilde (Bredd 25 × Höjd 12 × Djup 17 cm) faller tillbaka till den generella
-  modellen: på fotot är de ungefär 17 cm höga, så höjd och djup är troligen omkastade i beskrivningen.
+  för hand. Viveka och Tilde hade höjd och djup omkastade (12 och 17 cm); ägaren rättade dem samma
+  dag till 25 × 17 × 12 cm, och då stämmer fotona. Ändras måtten direkt i databasen syns det på
+  produktsidan först när sidan förnyas (högst 15 minuter).
 - Väskorna får material efter raden "Material:" i beskrivningen: canvas, denim, linne, jacquard
   m.fl. ritas som vävt tyg (med läderkant, läderbotten och läderhandtag på totes), allt annat som
   narvat läder. Texturerna ritas i koden (inga bildfiler). Väskorna har mjukt fylliga sidor,
