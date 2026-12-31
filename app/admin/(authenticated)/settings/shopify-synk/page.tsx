@@ -1,6 +1,6 @@
 import { requireAdmin, requireFullAdmin } from "@/lib/admin/auth";
 import { PageHeader, Banner } from "@/components/admin/ui";
-import { applyStore3ProductSync, previewStore3ProductSync } from "./actions";
+import { applyBagDeliveryProfile, applyStore3ProductSync, previewBagDeliveryProfile, previewStore3ProductSync } from "./actions";
 
 // Creates the site's new active products in store3 (no images, random handles, nothing that
 // points at the site; see lib/shopify/store3-product-sync.ts). Use it after adding new products.
@@ -23,6 +23,9 @@ export default async function Store3ProductSyncPage({ searchParams }: { searchPa
   } catch (e) {
     error = (e as Error).message;
   }
+
+  const bags = await previewBagDeliveryProfile();
+  const bagsDone = sp.vaskor?.startsWith("klart-") ? sp.vaskor.slice(6) : null;
 
   const done = sp.resultat?.startsWith("klart-") ? sp.resultat.split("-") : null;
 
@@ -72,6 +75,32 @@ export default async function Store3ProductSyncPage({ searchParams }: { searchPa
           )}
         </>
       )}
+
+      <div className="adm-card adm-card-pad mb-4 text-[13px]">
+        <h2 className="mb-2 adm-card-title">Väskornas leveransprofil i Shopify</h2>
+        {bagsDone && <Banner tone="success" className="mb-3">{bagsDone} varianter flyttades till väskprofilen.</Banner>}
+        {sp.vaskor === "fel" && <Banner tone="critical" className="mb-3">Det gick inte att flytta väskorna. Se felet nedan.</Banner>}
+        {bags.error ? (
+          <p className="text-red-700">Kunde inte läsa: {bags.error}</p>
+        ) : (
+          <>
+            <p>
+              Alla väskor ska ligga i leveransprofilen med den längre leveranstiden
+              {bags.profile ? <> (<strong>{bags.profile.name}</strong>)</> : null}. {bags.inProfile} av {bags.bags - bags.notInShopify} väskor ligger där.
+              Nya väskor flyttas dit automatiskt när de synkas och varje timme.
+            </p>
+            {bags.wrong.length > 0 ? (
+              <form action={applyBagDeliveryProfile} className="mt-3">
+                <p className="mb-2">{bags.wrong.length} väskor ligger i en annan profil:</p>
+                <ul className="mb-3 list-disc pl-5">{bags.wrong.map((w) => <li key={w.variantIds[0]}>{w.title} · {w.profile}</li>)}</ul>
+                <button type="submit" className="adm-btn-primary">Flytta väskorna till väskprofilen</button>
+              </form>
+            ) : (
+              <p className="mt-2 text-green-700">Alla väskor ligger i rätt profil.</p>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

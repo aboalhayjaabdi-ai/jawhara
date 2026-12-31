@@ -85,3 +85,12 @@ are synced; others are listed as skipped.
 2026-12-19: 164 new bags synced this way (no SKU or barcode, nothing mentioning the site); their
 handles are appended to `docs/shopify-handles.csv`. The temporary API route used for that run was
 removed.
+
+## Bags' delivery profile (2026-12-31)
+
+Every bag (site collection "Väskor", handle `vaskor-och-tillbehor`) must be in store3's custom delivery profile with
+the longer delivery time, not Shopify's default profile. Products made by Admin → Inställningar → Shopify-synk land in the
+default profile, so `lib/shopify/store3-bag-profile.ts` moves bag variants to the custom profile that most bags are
+already in (found each run, not stored). It runs right after the product sync, once an hour from `/api/cron/sync-orders`,
+and from the button on the Shopify-synk page, which also lists bags in the wrong profile. It changes no rates, zones or
+other products.
