@@ -145,6 +145,23 @@ export async function refreshTrackingCache(
   alreadyRegistered: boolean
 ): Promise<void> {
   try {
+    // What we already have for this same number. Only looked up for a number marked as registered:
+    // a shipment whose tracking number was just edited must not keep the old number's events.
+    let hasCachedEvents = false;
+    if (alreadyRegistered) {
+      const { data: cached, error } = await supabaseService
+        .from("tracking_cache")
+        .select("raw_status, events")
+        .eq("fulfillment_id", fulfillmentId)
+        .maybeSingle();
+      // Without knowing what is cached we could overwrite it, so leave it for the next refresh.
+      if (error) throw new Error(`could not read tracking_cache: ${error.message}`);
+      hasCachedEvents = Array.isArray(cached?.events) && cached.events.length > 0;
+      // A delivered parcel has nothing new to fetch. After a key swap, asking again would also
+      // spend the new account's quota on registering it.
+      if (hasCachedEvents && (cached?.raw_status as { status?: string } | null)?.status === "Delivered") return;
+    }
+
     let registeredNow = false;
     if (!alreadyRegistered) {
       if (!(await registerTracking(trackingNumber, carrierCode))) return;
@@ -165,8 +182,9 @@ export async function refreshTrackingCache(
     const update: Record<string, unknown> = { fulfillment_id: fulfillmentId, last_polled_at: now, updated_at: now };
     // Only overwrite status/events with real data: an empty answer (17TRACK hasn't polled the
     // carrier yet, a just-re-registered number, an API hiccup) must never wipe events already
-    // cached. A brand-new row gets events = [] from the column default.
-    if (info.kind === "ok") {
+    // cached. A just-registered number can also be accepted with status NotFound and no events, so
+    // that counts as empty too. A brand-new row gets events = [] from the column default.
+    if (info.kind === "ok" && (info.events.length > 0 || !hasCachedEvents)) {
       update.raw_status = { status: info.status };
       update.events = info.events;
     }
