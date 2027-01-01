@@ -12,7 +12,7 @@ import { ComplementaryProducts } from "@/components/product/complementary-produc
 import { BLACK_MONTH } from "@/lib/campaign";
 import { getBagSizeSpec } from "@/lib/bag-size/spec";
 
-export const revalidate = 900; // admin edits refresh these pages at once (revalidatePath); this only bounds staleness from other changes (e.g. stock after orders)
+export const revalidate = 3600; // admin edits refresh these pages at once (revalidatePath); this only bounds staleness from other changes (e.g. stock after orders)
 
 // generateStaticParams is required for revalidate to take effect on this dynamic segment (without
 // it the route compiled as "ƒ Dynamic" and was rendered on every request). It returns no handles:

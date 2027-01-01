@@ -1,4 +1,4 @@
-export const revalidate = 900; // admin edits refresh these pages at once (revalidatePath); this only bounds staleness from other changes (e.g. stock after orders)
+export const revalidate = 3600; // admin edits refresh these pages at once (revalidatePath); this only bounds staleness from other changes (e.g. stock after orders)
 
 import { getPublishedHomeSections } from "@/lib/queries";
 import { SectionList } from "@/components/home/section-registry";

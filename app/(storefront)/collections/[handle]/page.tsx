@@ -4,7 +4,7 @@ import { CollectionView, collectionMetadata } from "@/components/collection/coll
 // The default view (page 1, recommended sort) is generated ahead of time and refreshed every 60s,
 // so it's served straight from the CDN. Any ?page= or ?sort= request is rewritten by middleware.ts
 // to app/(storefront)/collections-view/[handle], which renders that variant per request.
-export const revalidate = 900; // admin edits refresh these pages at once (revalidatePath); this only bounds staleness from other changes (e.g. stock after orders)
+export const revalidate = 3600; // admin edits refresh these pages at once (revalidatePath); this only bounds staleness from other changes (e.g. stock after orders)
 
 // Not prerendered at build time: building every page on each deploy fired thousands of queries
 // at the (small) Supabase database within minutes and took it down twice on 2026-11-17. Each page

@@ -46,7 +46,7 @@ const getCachedRootImage = unstable_cache(
     return data?.image_url ?? null;
   },
   ["collection-tile-root-image"],
-  { revalidate: 300 }
+  { revalidate: 3600 }
 );
 
 /** `currentHandle` is the collection actually being viewed -- used to drop the "back to main"
