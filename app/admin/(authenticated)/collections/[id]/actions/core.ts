@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult = { ok: true } | { ok: false; error: string; needsConfirmation?: boolean };
@@ -10,7 +10,7 @@ export async function updateCollectionCore(
   collectionId: string,
   input: { title: string; descriptionHtml: string | null; templateSuffix: string | null }
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!input.title.trim()) return { ok: false, error: "Titel krävs." };
 
   const { data: collection } = await supabaseService.from("collections").select("handle").eq("id", collectionId).maybeSingle();
@@ -34,7 +34,7 @@ export async function updateCollectionCore(
 }
 
 export async function updateCollectionSeo(collectionId: string, input: { seoTitle: string | null; seoDescription: string | null }): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { data: collection } = await supabaseService.from("collections").select("handle").eq("id", collectionId).maybeSingle();
   if (!collection) return { ok: false, error: "Kollektionen hittades inte." };
 
@@ -53,7 +53,7 @@ export async function updateCollectionSeo(collectionId: string, input: { seoTitl
 /** Same needsConfirmation guard as products -- the homepage hardcodes ~9 collection handles
  * directly with no referential-integrity check. */
 export async function updateCollectionHandle(collectionId: string, newHandle: string, confirmed: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const handle = newHandle.trim().toLowerCase();
   if (!handle) return { ok: false, error: "Handle krävs." };
 

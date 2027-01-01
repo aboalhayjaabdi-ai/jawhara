@@ -25,7 +25,7 @@ function SortableRow({ product, onRemove }: { product: ComplementaryProduct; onR
       <Link href={`/admin/products/${product.id}`} className="flex-1 text-gray-900 hover:underline">
         {product.title}
       </Link>
-      <button type="button" onClick={() => onRemove(product.id)} className="text-xs text-rose-600 hover:text-rose-700">
+      <button type="button" onClick={() => onRemove(product.id)} className="text-xs text-[#c70a24] hover:text-[#8e0b21]">
         Ta bort
       </button>
     </div>
@@ -96,11 +96,11 @@ export function ProductComplementaryManager({ productId, initial }: { productId:
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Passar med ({items.length})</div>
+    <div className="adm-card adm-card-pad">
+      <div className="mb-1 adm-card-title">Passar med ({items.length})</div>
       <p className="mb-3 text-xs text-gray-400">
-        Manuellt utvalda produkter som visas under rubriken "Passar med" på produktsidan. Separat från de automatiska
-        förslagen under "Du kanske också gillar".
+        Manuellt utvalda produkter som visas under rubriken ”Passar med” på produktsidan. Separat från de automatiska
+        förslagen under ”Du kanske också gillar”.
       </p>
 
       <div className="relative mb-3">
@@ -108,10 +108,10 @@ export function ProductComplementaryManager({ productId, initial }: { productId:
           value={query}
           onChange={(e) => search(e.target.value)}
           placeholder="Sök och lägg till produkt…"
-          className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+          className="adm-input w-full"
         />
         {results.length > 0 && (
-          <div className="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white shadow-lg">
+          <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-[var(--adm-shadow-pop)]">
             {results.map((p) => (
               <button key={p.id} type="button" onClick={() => addItem(p)} className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50">
                 {p.title}

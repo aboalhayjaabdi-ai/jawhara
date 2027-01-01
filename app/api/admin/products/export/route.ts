@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
-import { parseProductsListFilters, applyProductsListFilters } from "@/lib/admin/products-filters";
+import { parseProductsListFilters, applyProductsListFilters, productsListSource } from "@/lib/admin/products-filters";
 
 const LOW_STOCK_THRESHOLD = 5;
 
@@ -32,13 +32,13 @@ export async function GET(req: NextRequest) {
     baseIds = baseIds ? baseIds.filter((id) => stockIds.has(id)) : Array.from(stockIds);
   }
 
-  let query = supabaseService
-    .from("products")
-    .select(
-      "handle, title, vendor, product_type, tags, status, source, template_suffix, seo_title, seo_description, description_html, " +
-        "media(storage_path, position), " +
-        "product_variants(sku, barcode, price, compare_at_price, inventory_quantity, inventory_tracked, inventory_policy, weight, weight_unit, option1, option2, option3)"
-    );
+  let query = productsListSource(
+    supabaseService,
+    filters,
+    "handle, title, vendor, product_type, tags, status, source, template_suffix, seo_title, seo_description, description_html, " +
+      "media(storage_path, position), " +
+      "product_variants(sku, barcode, price, compare_at_price, inventory_quantity, inventory_tracked, inventory_policy, weight, weight_unit, option1, option2, option3)"
+  );
   query = applyProductsListFilters(query as any, filters, baseIds);
   const { data: products } = await query;
 

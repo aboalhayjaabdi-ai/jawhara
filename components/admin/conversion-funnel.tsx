@@ -22,17 +22,17 @@ export function ConversionFunnel({ stages }: { stages: FunnelStage[] }) {
         const pct = baseline > 0 ? (stage.value / baseline) * 100 : 0;
         return (
           <div key={stage.label}>
-            <div className="mb-1 flex items-center justify-between text-sm">
+            <div className="mb-1 flex items-center justify-between text-[13px]">
               <span className="font-medium text-gray-900">
                 {i + 1}. {stage.label}
               </span>
               <span className="text-gray-500">
                 {formatCount(stage.value)}
-                {i > 0 && <span className="ml-1.5 text-xs text-gray-400">({pct.toFixed(0)}%)</span>}
+                {i > 0 && <span className="ml-1.5 text-xs text-gray-500">({pct.toFixed(0)}%)</span>}
               </span>
             </div>
-            <div className="h-2.5 w-full rounded-full bg-gray-100">
-              <div className="h-2.5 rounded-full bg-gray-900" style={{ width: `${Math.max(pct, stage.value > 0 ? 2 : 0)}%` }} />
+            <div className="h-2 w-full rounded-full bg-gray-100">
+              <div className="h-2 rounded-full bg-gray-700" style={{ width: `${Math.max(pct, stage.value > 0 ? 2 : 0)}%` }} />
             </div>
           </div>
         );

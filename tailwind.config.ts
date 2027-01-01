@@ -11,6 +11,23 @@ const config: Config = {
         bg: "#ffffff",
         line: "#e4e4e4",
         muted: "#6f6f6f",
+        // Admin-only neutral scale (the storefront uses fg/bg/line/muted above and never `gray-*`).
+        // Replaces Tailwind's blue-tinted gray with the neutral, Shopify-Polaris-like grays the
+        // admin design system is built on (app/admin/admin.css). 800 is deliberately darker than
+        // 900 so the many `bg-gray-900 hover:bg-gray-800` primary buttons darken on hover.
+        gray: {
+          50: "#f7f7f7",
+          100: "#f1f1f1",
+          200: "#e3e3e3",
+          300: "#cccccc",
+          400: "#767676",
+          500: "#616161",
+          600: "#4a4a4a",
+          700: "#383838",
+          800: "#1a1a1a",
+          900: "#303030",
+          950: "#1a1a1a",
+        },
       },
       fontFamily: {
         serif: ["var(--font-newsreader)", "serif"],

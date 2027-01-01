@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, requireRole, logAdminAction, type AdminRole, type AdminLocale } from "@/lib/admin/auth";
+import { requireFullAdminSession, requireRole, logAdminAction, type AdminRole, type AdminLocale } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult<T = undefined> = (T extends undefined ? { ok: true } : { ok: true; data: T }) | { ok: false; error: string };
@@ -20,7 +20,7 @@ const VALID_ROLES: AdminRole[] = ["admin", "staff", "fulfillment_staff"];
 const VALID_LOCALES: AdminLocale[] = ["sv", "zh"];
 
 export async function inviteStaff(email: string, role: AdminRole, locale: AdminLocale = "sv"): Promise<ActionResult<{ id: string }>> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const roleCheck = requireRole(admin, "admin");
   if (!roleCheck.ok) return roleCheck;
 
@@ -52,7 +52,7 @@ export async function inviteStaff(email: string, role: AdminRole, locale: AdminL
 }
 
 export async function updateStaffRole(adminUserId: string, role: AdminRole): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const roleCheck = requireRole(admin, "admin");
   if (!roleCheck.ok) return roleCheck;
   if (!VALID_ROLES.includes(role)) return { ok: false, error: "Okänd roll." };
@@ -76,7 +76,7 @@ export async function updateStaffRole(adminUserId: string, role: AdminRole): Pro
 }
 
 export async function updateStaffLocale(adminUserId: string, locale: AdminLocale): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const roleCheck = requireRole(admin, "admin");
   if (!roleCheck.ok) return roleCheck;
   if (!VALID_LOCALES.includes(locale)) return { ok: false, error: "Okänt språk." };
@@ -90,7 +90,7 @@ export async function updateStaffLocale(adminUserId: string, locale: AdminLocale
 }
 
 export async function setStaffDisabled(adminUserId: string, disabled: boolean): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const roleCheck = requireRole(admin, "admin");
   if (!roleCheck.ok) return roleCheck;
 
@@ -113,7 +113,7 @@ export async function setStaffDisabled(adminUserId: string, disabled: boolean): 
 }
 
 export async function removeStaff(adminUserId: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const roleCheck = requireRole(admin, "admin");
   if (!roleCheck.ok) return roleCheck;
 

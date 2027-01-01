@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -20,7 +20,7 @@ async function setSetting(key: string, value: unknown) {
 }
 
 export async function updateStoreSettings(input: StoreSettingsInput): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   if (!input.businessName.trim()) return { ok: false, error: "Butiksnamn krävs." };
   if (input.vatRatePercent < 0 || input.vatRatePercent > 100) return { ok: false, error: "Momssats måste vara mellan 0 och 100." };
@@ -42,7 +42,7 @@ export async function updateStoreSettings(input: StoreSettingsInput): Promise<Ac
 }
 
 export async function updateLogoUrl(logoUrl: string | null): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const error = await setSetting("logo_url", logoUrl);
   if (error) return { ok: false, error: error.message };
   await logAdminAction(admin.adminId, "settings.update_logo", "store_settings", undefined, { logoUrl });

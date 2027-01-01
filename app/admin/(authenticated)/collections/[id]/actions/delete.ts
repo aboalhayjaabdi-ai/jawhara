@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { checkCollectionDiscountImpact, type DiscountImpact } from "@/lib/admin/discount-guard";
 
@@ -19,7 +19,7 @@ export async function getCollectionDeleteImpact(collectionId: string): Promise<{
 /** Deleting cascades collection_products only (collections.id → on delete cascade) -- never the
  * member products themselves. */
 export async function deleteCollection(collectionId: string, confirmed: boolean): Promise<DeleteResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!confirmed) return { ok: false, error: "Bekräfta för att radera permanent." };
 
   const { data: collection } = await supabaseService.from("collections").select("handle, title").eq("id", collectionId).maybeSingle();

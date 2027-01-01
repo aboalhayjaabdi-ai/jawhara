@@ -93,10 +93,10 @@ export function CustomersCsvImportWizard() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-gray-200 bg-white p-6">
+      <div className="adm-card adm-card-pad">
         <p className="mb-4 text-sm text-gray-600">
           Ladda upp en CSV-fil i samma format som exporten (<Link href="/admin/customers" className="underline">Kunder → Exportera CSV</Link>).
-          Kunder matchas på <strong>e-post</strong> (skiftlägesokänsligt) -- en befintlig e-post uppdateras, annars skapas en ny kund. En rad utan
+          Kunder matchas på <strong>e-post</strong> (skiftlägesokänsligt) – en befintlig e-post uppdateras, annars skapas en ny kund. En rad utan
           e-post kan inte matchas och skapas alltid som ny. Tomma celler lämnar befintliga värden oförändrade.
         </p>
         <input
@@ -107,23 +107,23 @@ export function CustomersCsvImportWizard() {
             const file = e.target.files?.[0];
             if (file) onFileChosen(file);
           }}
-          className="block text-sm"
+          className="block w-full max-w-full text-[13px] text-gray-700 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-gray-300 file:bg-white file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-gray-900 hover:file:bg-gray-50"
         />
         {fileName && <div className="mt-2 text-xs text-gray-500">Vald fil: {fileName}</div>}
         <button
           type="button"
           onClick={runPreview}
           disabled={!csvText || loading !== null}
-          className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+          className="adm-btn-primary mt-4"
         >
           {loading === "preview" ? "Förhandsgranskar…" : "Förhandsgranska"}
         </button>
       </div>
 
-      {error && <div className="rounded-md border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
+      {error && <div className="adm-banner adm-banner-critical">{error}</div>}
 
       {parseErrors.length > 0 && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <div className="adm-banner adm-banner-warning">
           <div className="font-medium">Rader som hoppades över:</div>
           <ul className="mt-1 list-inside list-disc">
             {parseErrors.map((e, i) => (
@@ -134,21 +134,21 @@ export function CustomersCsvImportWizard() {
       )}
 
       {preview && (
-        <div className="rounded-lg border border-gray-200 bg-white">
+        <div className="adm-card">
           <div className="flex items-center justify-between border-b border-gray-200 p-4">
-            <div className="text-sm font-medium text-gray-900">{preview.length} kunder i filen -- {selected.size} markerade för import</div>
+            <div className="text-sm font-medium text-gray-900">{preview.length} kunder i filen – {selected.size} markerade för import</div>
             <button
               type="button"
               onClick={runCommit}
               disabled={selected.size === 0 || loading !== null}
-              className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+              className="adm-btn-primary"
             >
               {loading === "commit" ? "Importerar…" : `Importera ${selected.size} markerade`}
             </button>
           </div>
-          <table className="w-full text-sm">
+          <div className="adm-scroll-x"><table className="adm-table">
             <thead>
-              <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
+              <tr className="border-b border-gray-200 text-left adm-card-title">
                 <th className="p-3"></th>
                 <th className="p-3">E-post</th>
                 <th className="p-3">Namn</th>
@@ -158,7 +158,7 @@ export function CustomersCsvImportWizard() {
             </thead>
             <tbody>
               {preview.map((r) => (
-                <tr key={r.rowNumber} className={`border-b border-gray-100 ${r.errors.length > 0 ? "bg-rose-50" : ""}`}>
+                <tr key={r.rowNumber} className={`border-b border-gray-100 ${r.errors.length > 0 ? "bg-[#fff4f4]" : ""}`}>
                   <td className="p-3">
                     <input type="checkbox" checked={selected.has(r.rowNumber)} disabled={r.errors.length > 0} onChange={() => toggle(r.rowNumber)} />
                   </td>
@@ -167,27 +167,27 @@ export function CustomersCsvImportWizard() {
                   <td className="p-3">{r.action === "create" ? "Skapa ny" : "Uppdatera"}</td>
                   <td className="p-3 text-xs">
                     {r.errors.map((e, i) => (
-                      <div key={i} className="text-rose-600">{e}</div>
+                      <div key={i} className="text-[#c70a24]">{e}</div>
                     ))}
                     {r.warnings.map((w, i) => (
-                      <div key={i} className="text-amber-700">{w}</div>
+                      <div key={i} className="text-[#8a6116]">{w}</div>
                     ))}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
 
       {results && (
-        <div className="rounded-lg border border-gray-200 bg-white">
+        <div className="adm-card">
           <div className="border-b border-gray-200 p-4 text-sm font-medium text-gray-900">
-            Import klar -- {results.filter((r) => r.ok).length} av {results.length} lyckades
+            Import klar – {results.filter((r) => r.ok).length} av {results.length} lyckades
           </div>
-          <table className="w-full text-sm">
+          <div className="adm-scroll-x"><table className="adm-table">
             <thead>
-              <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
+              <tr className="border-b border-gray-200 text-left adm-card-title">
                 <th className="p-3">E-post</th>
                 <th className="p-3">Resultat</th>
                 <th className="p-3">Åtgärd</th>
@@ -195,7 +195,7 @@ export function CustomersCsvImportWizard() {
             </thead>
             <tbody>
               {results.map((r) => (
-                <tr key={r.rowNumber} className="border-b border-gray-100">
+                <tr key={r.rowNumber} className="">
                   <td className="p-3 font-mono text-xs text-gray-600">
                     {r.customerId ? (
                       <Link href={`/admin/customers/${r.customerId}`} className="underline">
@@ -205,12 +205,12 @@ export function CustomersCsvImportWizard() {
                       r.email ?? "(ingen e-post)"
                     )}
                   </td>
-                  <td className={`p-3 text-xs ${r.ok ? "text-emerald-700" : "text-rose-600"}`}>{r.ok ? "OK" : r.error}</td>
+                  <td className="p-3 text-xs">{r.ok ? <span className="adm-badge adm-badge-success">OK</span> : <span className="text-[#8e0b21]">{r.error}</span>}</td>
                   <td className="p-3 text-xs text-gray-600">{r.action === "create" ? "Skapad" : "Uppdaterad"}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
     </div>

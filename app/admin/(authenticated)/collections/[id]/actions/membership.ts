@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { checkCollectionDiscountImpact, type DiscountImpact } from "@/lib/admin/discount-guard";
 
@@ -9,7 +9,7 @@ export type ActionResult = { ok: true } | { ok: false; error: string };
 export type RemoveResult = ActionResult & { discountWarning?: string[] };
 
 export async function addProductsToCollection(collectionId: string, productIds: string[]): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (productIds.length === 0) return { ok: false, error: "Inga produkter valda." };
 
   const { data: existing } = await supabaseService.from("collection_products").select("product_id").eq("collection_id", collectionId);
@@ -35,7 +35,7 @@ export async function addProductsToCollection(collectionId: string, productIds: 
 }
 
 export async function removeProductFromCollection(collectionId: string, productId: string): Promise<RemoveResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
 
   const { data: collection } = await supabaseService.from("collections").select("shopify_id").eq("id", collectionId).maybeSingle();
   const impact = await checkCollectionDiscountImpact(collection?.shopify_id ?? null);
@@ -49,7 +49,7 @@ export async function removeProductFromCollection(collectionId: string, productI
 }
 
 export async function reorderCollectionProducts(collectionId: string, orderedProductIds: string[]): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   for (let i = 0; i < orderedProductIds.length; i++) {
     await supabaseService.from("collection_products").update({ position: i }).eq("collection_id", collectionId).eq("product_id", orderedProductIds[i]);
   }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin, requireFullAdmin, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
+import { syncPricesToStore3 } from "@/lib/shopify/store3-price-sync";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -62,6 +63,13 @@ export async function saveVariants(productId: string, patches: VariantPatch[]): 
   await logAdminAction(admin.adminId, "products.save_variants", "product", productId, { count: patches.length });
   revalidatePath(`/admin/products/${productId}`);
   revalidatePath(`/products/${product.handle}`);
+
+  // The checkout (store3) must get the same price, or the cart's price check blocks the purchase.
+  // Only price and compare-at price are sent. A failure is retried by the 5-minute cron.
+  const prices = await syncPricesToStore3({ productIds: [productId] });
+  if (prices.failed.length) {
+    return { ok: false, error: `Sparat, men priset kunde inte skickas till kassan än (försöker igen inom 5 minuter): ${prices.failed[0].error}` };
+  }
   return { ok: true };
 }
 

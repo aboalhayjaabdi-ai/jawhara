@@ -1,3 +1,4 @@
+import { isCancelledByPaymentControl } from "@/lib/betalkontroll/cancel-reason";
 import { supabaseService } from "@/lib/supabase/service-client";
 import { sendOrderCancellationEmail } from "@/lib/email/order-cancellation";
 import { buildEmailLineItems } from "@/lib/email/build-line-items";
@@ -33,6 +34,8 @@ export async function reportNewlyPaidPurchase(orderId: string, source: PurchaseR
 export async function maybeSendCancellationEmail(orderId: string): Promise<void> {
   const { data: order } = await supabaseService.from("orders").select("order_number, email, cancel_reason").eq("id", orderId).single();
   if (!order?.email) return;
+  // Betalsystemet (docs/klarna-kontroll.md) mejlar själv kunden om ordrar det avbryter.
+  if (isCancelledByPaymentControl(order.cancel_reason)) return;
 
   // Atomic claim -- also guards against double-sending when an order was already cancelled
   // through Jawhara admin's own cancelOrder() action (which sets this same column directly)
@@ -63,5 +66,5 @@ export async function maybeSendCancellationEmail(orderId: string): Promise<void>
       variantTitleSnapshot: i.variant_title_snapshot,
     }))
   );
-  await sendOrderCancellationEmail({ to: order.email, orderNumber: order.order_number, items: lineItems, reason: order.cancel_reason || null });
+  await sendOrderCancellationEmail({ to: order.email, orderNumber: order.order_number, items: lineItems, reason: order.cancel_reason || null, orderId });
 }

@@ -9,6 +9,15 @@
  * page) -- those are enforced separately, at the point of mutation, via requireFullAdmin() in
  * each sensitive Server Action.
  */
+/**
+ * Every role except "admin" is restricted to the fulfillment view: orders and products only, no
+ * sales figures, prices, customers or settings (the owner's rule 2026-12-29: "alla utom admin").
+ * Today that is "fulfillment_staff"; a "staff" row gets the same limits.
+ */
+export function isRestrictedRole(role: string | null | undefined): boolean {
+  return role !== "admin";
+}
+
 const FULFILLMENT_STAFF_ALLOWED_PREFIXES = ["/admin/orders", "/admin/products", "/admin/print"];
 
 // Checked before the allowlist above -- these sub-paths sit under an allowed prefix but are

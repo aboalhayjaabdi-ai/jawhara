@@ -107,7 +107,7 @@ export async function createRefund(
         })
       );
     }
-    await sendRefundNotificationEmail({ to: order.email, orderNumber: order.order_number, refundAmount: input.amount, reason: input.reason, items: lineItems });
+    await sendRefundNotificationEmail({ to: order.email, orderNumber: order.order_number, refundAmount: input.amount, reason: input.reason, items: lineItems, orderId, refundId, partial: !isFull });
   }
 
   await logAdminAction(admin.adminId, "orders.refund_manual", "order", orderId, {

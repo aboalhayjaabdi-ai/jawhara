@@ -12,12 +12,14 @@ export async function GET(request: Request) {
   if (q.length < 2) return NextResponse.json({ products: [] });
 
   const supabase = await createAuthServerClient();
-  const { data: products } = await supabase
-    .from("products")
+  // Same engine as the global search: title (typo-tolerant), SKU, barcode, variant, tag, id.
+  const { data: products, error } = await supabase
+    .rpc("admin_search_products", { p_q: q })
     .select("id, title, product_variants(id, title, sku, price, compare_at_price)")
-    .ilike("title", `%${q}%`)
     .eq("status", "active")
+    .order("title")
     .limit(8);
+  if (error) console.error("[admin/products/search] failed", error);
 
   return NextResponse.json({ products: products ?? [] });
 }

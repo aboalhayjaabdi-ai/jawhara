@@ -1,4 +1,5 @@
 import { supabaseService } from "@/lib/supabase/service-client";
+import { escapeLike } from "@/lib/like";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/admin/review-verified-purchase.ts must never be imported into client code");
@@ -19,7 +20,7 @@ export async function checkVerifiedPurchase(customerEmail: string | null, produc
   const { data: orders } = await supabaseService
     .from("orders")
     .select("id, financial_status")
-    .ilike("email", customerEmail);
+    .ilike("email", escapeLike(customerEmail));
 
   const paidOrderIds = (orders ?? [])
     .filter((o) => ["paid", "partially_refunded"].includes((o.financial_status ?? "").toLowerCase()))

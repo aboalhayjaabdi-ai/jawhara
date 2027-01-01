@@ -1,12 +1,12 @@
 "use server";
 
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type CreateDiscountResult = { ok: true; discountId: string } | { ok: false; error: string };
 
 export async function createDiscount(input: { title: string; kind: "automatic" | "code"; code?: string }): Promise<CreateDiscountResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const title = input.title.trim();
   if (!title) return { ok: false, error: "Titel krävs." };
   if (input.kind === "code" && !input.code?.trim()) return { ok: false, error: "Kod krävs för kodbaserade rabatter." };

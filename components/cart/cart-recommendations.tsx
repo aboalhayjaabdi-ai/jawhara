@@ -8,44 +8,48 @@ import type { RecommendationMode } from "@/lib/cart-recommendations";
 import { getRecentlyViewed } from "@/lib/recently-viewed";
 import { normalizeVariantTitle } from "@/lib/variant-title";
 import { useCartActions, type CartItem } from "./cart-provider";
-import { findPromos, walletStatus } from "./cart-offers";
+import { findPromos, giftStatus } from "./cart-offers";
 
 function formatSek(amount: number) {
   return `${Math.round(amount)} kr`;
 }
 
 const HEADINGS: Record<RecommendationMode, string> = {
-  wallet: "Välj din gratis plånbok 🎁",
+  gift: "Välj ditt gratis smycke 🎁",
   "complete-3for2": "Välj ett smycke till och få ett gratis",
-  "bags-wallets": "Utvalt för dig",
+  "bags-wallets": "Du kanske också gillar",
+  "with-bag": "Du kanske också gillar",
+  "with-wallet": "Du kanske också gillar",
   "match-bag": "Matcha din väska med dessa favoriter",
   viewed: "Du kanske också gillar",
   mixed: "Utvalt för dig",
   curated: "Utvalt för dig",
 };
 
-/** Priority order from the cart's own authoritative promotion status (lib/discounts.ts
- * promoProgress): an unclaimed free wallet first; with both bags and jewelry in the cart, the
- * visitor's own browsing or mixed bestsellers; then, with 1-2 jewelry pieces, more jewelry to
- * reach 3 för 2; once 3 för 2 is earned, bags and wallets instead of more jewelry; jewelry to go
- * with a bag; then the visitor's own browsing; then the store's curated picks. */
-function pickMode(totals: CheckoutTotals, viewedCount: number): RecommendationMode {
-  const { jewelry, wallet } = findPromos(totals);
-  const walletInfo = walletStatus(wallet);
-  if (walletInfo?.needsChoice) return "wallet";
-  // Bag(s) AND jewelry in the cart (free wallet already chosen): what they've been looking at,
-  // or -- without any history -- bestsellers mixed from every category.
-  if (walletInfo && jewelry && jewelry.buyUnits > 0) return viewedCount >= 1 ? "viewed" : "mixed";
-  if (jewelry && jewelry.freeUnits === 0 && jewelry.buyUnits > 0 && jewelry.buyUnits < jewelry.buyQuantity + jewelry.getQuantity) {
-    return "complete-3for2";
-  }
-  if (jewelry && jewelry.freeUnits > 0) return "bags-wallets";
-  if (walletInfo) return "match-bag";
+type CartKinds = { bag: boolean; wallet: boolean };
+
+/** Priority order, from the cart's own authoritative promotion status (lib/discounts.ts
+ * promoProgress) and the kinds of products in it (server-side, by the store's collections):
+ *   1. an unclaimed free gift (when the bag gift offer is on);
+ *   2. 1-2 jewelry pieces: more jewelry, to reach 3 för 2;
+ *   3. 3 för 2 reached (3+ jewelry): bags and wallets, mostly bags;
+ *   4. a bag in the cart: jewelry and wallets, mostly jewelry;
+ *   5. a wallet in the cart: bags and jewelry, mixed;
+ *   6. otherwise the visitor's own browsing, or the store's curated picks. */
+function pickMode(totals: CheckoutTotals, viewedCount: number, kinds: CartKinds | null): RecommendationMode {
+  const { jewelry, gift } = findPromos(totals);
+  const giftInfo = giftStatus(gift);
+  if (giftInfo?.needsChoice) return "gift";
+  const groupSize = jewelry ? jewelry.buyQuantity + jewelry.getQuantity : 0;
+  if (jewelry && jewelry.freeUnits === 0 && jewelry.buyUnits > 0 && jewelry.buyUnits < groupSize) return "complete-3for2";
+  if (jewelry && (jewelry.freeUnits > 0 || jewelry.buyUnits >= groupSize)) return "bags-wallets";
+  if (kinds?.bag || giftInfo) return "with-bag";
+  if (kinds?.wallet) return "with-wallet";
   if (viewedCount >= 2) return "viewed";
   return "curated";
 }
 
-type Bundle = Partial<Record<RecommendationMode, ProductCard[]>>;
+type Bundle = { byMode: Partial<Record<RecommendationMode, ProductCard[]>>; cartKinds: CartKinds | null };
 
 // Bundles already fetched for an exact cart (+ viewing history), kept for up to BUNDLE_TTL_MS so
 // going back to a cart state seen moments ago is instant -- but never longer, so a changed price
@@ -75,7 +79,7 @@ function fetchBundle(key: string, body: object): Promise<Bundle> {
   })
     .then((r) => r.json())
     .then((data) => {
-      const bundle = (data?.byMode ?? {}) as Bundle;
+      const bundle: Bundle = { byMode: data?.byMode ?? {}, cartKinds: data?.cartKinds ?? null };
       bundleCache.set(key, bundle);
       bundleFetchedAt.set(key, Date.now());
       if (bundleCache.size > 30) {
@@ -92,7 +96,7 @@ function fetchBundle(key: string, body: object): Promise<Bundle> {
 
 export function CartRecommendations({ items, totals }: { items: CartItem[]; totals: CheckoutTotals | null }) {
   const { addItem } = useCartActions();
-  const [bundle, setBundle] = useState<{ key: string; byMode: Bundle } | null>(null);
+  const [bundle, setBundle] = useState<{ key: string; data: Bundle } | null>(null);
   const [shown, setShown] = useState<{ mode: RecommendationMode; products: ProductCard[] } | null>(null);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
@@ -118,12 +122,12 @@ export function CartRecommendations({ items, totals }: { items: CartItem[]; tota
     let cancelled = false;
     const cached = freshBundle(bundleKey);
     if (cached) {
-      setBundle({ key: bundleKey, byMode: cached });
+      setBundle({ key: bundleKey, data: cached });
       return;
     }
     fetchBundle(bundleKey, { cartProductIds, cartVariantIds: [...cartVariantIds], viewedHandles })
-      .then((byMode) => {
-        if (!cancelled) setBundle({ key: bundleKey, byMode });
+      .then((data) => {
+        if (!cancelled) setBundle({ key: bundleKey, data });
       })
       .catch(() => {
         // Recommendations are optional -- keep whatever is on screen.
@@ -137,8 +141,9 @@ export function CartRecommendations({ items, totals }: { items: CartItem[]; tota
   // The mode follows the authoritative totals; the products come from the bundle (filtered against
   // the live cart, so something just added disappears from the carousel immediately). While either
   // is still on its way, whatever was shown last stays on screen instead of flickering.
-  const mode = totals ? pickMode(totals, viewedHandles.length) : null;
-  const available = mode && bundle ? (bundle.byMode[mode] ?? []) : null;
+  // The cart's product kinds come with the bundle, so the mode waits for both.
+  const mode = totals && bundle ? pickMode(totals, viewedHandles.length, bundle.data.cartKinds) : null;
+  const available = mode && bundle ? (bundle.data.byMode[mode] ?? []) : null;
   const fresh = available
     ? available.filter((p) => p.variants.some((v) => v.available && !cartVariantIds.has(v.id)) && !(p.quickAddVariantId && cartVariantIds.has(p.quickAddVariantId)))
     : null;
@@ -160,7 +165,7 @@ export function CartRecommendations({ items, totals }: { items: CartItem[]; tota
   if (items.length === 0 || !shown || shown.products.length === 0) return null;
   const shownMode = shown.mode;
   const products = shown.products;
-  const isWallet = shownMode === "wallet";
+  const isGift = shownMode === "gift";
   // "3 för 2" heading follows how many pieces are still missing (1 or 2).
   const jewelryPromo = findPromos(totals).jewelry;
   const jewelryMissing = jewelryPromo ? jewelryPromo.buyQuantity + jewelryPromo.getQuantity - jewelryPromo.buyUnits : 1;
@@ -173,8 +178,8 @@ export function CartRecommendations({ items, totals }: { items: CartItem[]; tota
     const v = product.variants.find((x) => x.id === variantId);
     if (!v) return;
     const label = [v.option1, v.option2, v.option3].filter(Boolean).join(" / ");
-    // The same addItem every other add-to-cart uses -- for a free wallet that IS the store's
-    // existing "valfri plånbok" mechanism: the live automatic discount makes it free, both in
+    // The same addItem every other add-to-cart uses -- for a free gift that IS the store's
+    // existing "valfritt smycke" mechanism: the live automatic discount makes it free, both in
     // /api/cart/totals and in Shopify's checkout.
     addItem({
       productId: product.id,
@@ -219,13 +224,13 @@ export function CartRecommendations({ items, totals }: { items: CartItem[]; tota
             // Compact horizontal card (small image left, details right) keeps the carousel short;
             // ~1.3 cards are visible, so it's obvious there's more to swipe/scroll to.
             <div key={p.id} className="relative flex w-[78%] max-w-[300px] flex-shrink-0 snap-start gap-3 border border-line p-2.5">
-              <div className="relative h-[84px] w-[84px] flex-shrink-0 bg-[#f4f4f4]">
+              <div className="relative h-[84px] w-[84px] flex-shrink-0 bg-[#f0efeb]">
                 {p.image && <Image src={p.image} alt={p.title} fill sizes="84px" loading="eager" className="object-contain" />}
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="truncate text-xs">{p.title}</div>
                 <div className="mt-0.5 flex items-baseline gap-1.5 text-xs">
-                  {isWallet ? (
+                  {isGift ? (
                     <>
                       <span className="font-semibold">Gratis</span>
                       <span className="text-muted line-through">{formatSek(p.price)}</span>
@@ -242,16 +247,16 @@ export function CartRecommendations({ items, totals }: { items: CartItem[]; tota
                     </>
                   )}
                 </div>
-                {isWallet && <div className="text-[10px] text-muted">Ingår utan extra kostnad</div>}
+                {isGift && <div className="text-[10px] text-muted">Ingår utan extra kostnad</div>}
                 <button
                   type="button"
                   aria-expanded={singleVariantId ? undefined : pickerFor === p.id}
                   onClick={() => (singleVariantId ? add(p, singleVariantId) : setPickerFor((id) => (id === p.id ? null : p.id)))}
                   className={`btn-fx mt-auto flex h-8 w-full items-center justify-center text-[10px] font-semibold uppercase tracking-[0.14em] ${
-                    isWallet ? "bg-fg text-bg" : "border border-fg"
+                    isGift ? "bg-fg text-bg" : "border border-fg"
                   }`}
                 >
-                  {added ? "Tillagd ✓" : isWallet ? "Välj gratis" : "Lägg till +"}
+                  {added ? "Tillagd ✓" : isGift ? "Välj gratis" : "Lägg till +"}
                 </button>
               </div>
               {pickerFor === p.id && (

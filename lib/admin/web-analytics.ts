@@ -1,4 +1,7 @@
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
+import { stockholmDayStart } from "@/lib/stockholm-time";
+
+const PURCHASED_STATUSES = ["paid", "partially_refunded", "refunded"].flatMap((s) => [s, s.toUpperCase()]);
 
 const STOCKHOLM_TZ = "Europe/Stockholm";
 
@@ -70,7 +73,8 @@ export function resolveWebAnalyticsRange(range: WebAnalyticsRange, from?: string
  * cookie consent). Purchases deliberately come straight from `orders` rather than a client-fired
  * "purchase" event, for two reasons: (1) it can never under/over-count from a dropped beacon or a
  * double-fire, and (2) it's restricted to orders a website visit could actually have produced --
- * `source in ('stripe', 'shopify')`, excluding only 'manual' (admin-entered) orders. Both real
+ * `source in ('stripe', 'shopify')`, excluding only 'manual' (admin-entered) orders, and to orders
+ * that were actually paid (in either case – Shopify writes "PAID"), not cancelled and not test orders. Both real
  * sources count today: checkout fully migrated from this app's own Stripe flow to Shopify's
  * hosted checkout (see app/(storefront)/kassa/page.tsx's redirect and the "Add Phase 3: redirect
  * checkout to Shopify's hosted checkout page" commit) -- a version of this query that only
@@ -90,10 +94,15 @@ export async function getWebAnalyticsMetrics(range: WebAnalyticsRange, from?: st
       .from("orders")
       .select("id", { count: "exact", head: true })
       .in("source", ["stripe", "shopify"])
-      .eq("financial_status", "paid")
+      // Shopify stores statuses in upper case ("PAID"), the Stripe flow in lower case ("paid").
+      // A purchase that was later (partly) refunded was still a completed purchase that day.
+      .in("financial_status", PURCHASED_STATUSES)
+      .is("cancelled_at", null)
+      .not("is_test_order", "is", true)
       .is("hidden_at", null)
-      .gte("created_at", `${fromDate}T00:00:00Z`)
-      .lt("created_at", `${addDaysToDateString(toDate, 1)}T00:00:00Z`),
+      // Stockholm calendar days, as for the visit numbers (not UTC midnight).
+      .gte("created_at", stockholmDayStart(fromDate).toISOString())
+      .lt("created_at", stockholmDayStart(addDaysToDateString(toDate, 1)).toISOString()),
   ]);
 
   const summary = (summaryRes.data ?? {

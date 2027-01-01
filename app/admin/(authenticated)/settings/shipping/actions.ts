@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
+import { requireFullAdminSession, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
 
 export type ActionResult<T = undefined> = (T extends undefined ? { ok: true } : { ok: true; data: T }) | { ok: false; error: string };
@@ -16,7 +16,7 @@ function parseCountries(raw: string[]): { ok: true; countries: string[] } | { ok
 }
 
 export async function createShippingZone(name: string, countries: string[]): Promise<ActionResult<{ id: string }>> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!name.trim()) return { ok: false, error: "Namn krävs." };
   const parsed = parseCountries(countries);
   if (!parsed.ok) return parsed;
@@ -33,7 +33,7 @@ export async function createShippingZone(name: string, countries: string[]): Pro
 }
 
 export async function updateShippingZone(id: string, name: string, countries: string[]): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!name.trim()) return { ok: false, error: "Namn krävs." };
   const parsed = parseCountries(countries);
   if (!parsed.ok) return parsed;
@@ -47,7 +47,7 @@ export async function updateShippingZone(id: string, name: string, countries: st
 }
 
 export async function deleteShippingZone(id: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { error } = await supabaseService.from("shipping_zones").delete().eq("id", id);
   if (error) return { ok: false, error: error.message };
 
@@ -57,7 +57,7 @@ export async function deleteShippingZone(id: string): Promise<ActionResult> {
 }
 
 export async function createShippingRate(zoneId: string, name: string, price: number, minOrderValue: number | null): Promise<ActionResult<{ id: string }>> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!name.trim()) return { ok: false, error: "Namn krävs." };
   if (price < 0) return { ok: false, error: "Pris kan inte vara negativt." };
   if (minOrderValue != null && minOrderValue < 0) return { ok: false, error: "Minsta ordervärde kan inte vara negativt." };
@@ -78,7 +78,7 @@ export async function createShippingRate(zoneId: string, name: string, price: nu
 }
 
 export async function updateShippingRate(id: string, name: string, price: number, minOrderValue: number | null): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   if (!name.trim()) return { ok: false, error: "Namn krävs." };
   if (price < 0) return { ok: false, error: "Pris kan inte vara negativt." };
   if (minOrderValue != null && minOrderValue < 0) return { ok: false, error: "Minsta ordervärde kan inte vara negativt." };
@@ -92,7 +92,7 @@ export async function updateShippingRate(id: string, name: string, price: number
 }
 
 export async function deleteShippingRate(id: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireFullAdminSession();
   const { error } = await supabaseService.from("shipping_rates").delete().eq("id", id);
   if (error) return { ok: false, error: error.message };
 

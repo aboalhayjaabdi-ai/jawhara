@@ -2,6 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createAuthServerClient } from "@/lib/supabase/server-auth";
 import { supabaseService } from "@/lib/supabase/service-client";
+import { isRestrictedRole } from "@/lib/admin/permissions";
 
 if (typeof window !== "undefined") {
   throw new Error("lib/admin/auth.ts must never be imported into client code");
@@ -104,10 +105,26 @@ export function requireRole(admin: AdminSession, role: AdminRole): { ok: true } 
  * one with narrower-than-"any admin_users row" capabilities today.
  */
 export function requireFullAdmin(admin: AdminSession): { ok: false; error: string } | null {
-  if (admin.role === "fulfillment_staff") {
+  if (isRestrictedRole(admin.role)) {
     return { ok: false, error: "Den här åtgärden är inte tillåten för den här rollen." };
   }
   return null;
+}
+
+/**
+ * requireAdmin() for every Server Action the restricted "fulfillment_staff" role must never run --
+ * everything outside its own fulfillment work (discounts, settings, customers, content, collections,
+ * reviews, storefront, email templates, manual orders, delay e-mails). Middleware only keeps that
+ * role away from those PAGES; a Server Action can be posted to any allowed page, so the role is
+ * checked here too, at the point of mutation. Throws (a hard failure, like requireAdmin's own
+ * "not authorized") -- this role is never shown these actions, so there is no form error to render.
+ */
+export async function requireFullAdminSession(): Promise<AdminSession> {
+  const admin = await requireAdmin();
+  if (isRestrictedRole(admin.role)) {
+    throw new Error("Not authorized: this action is not allowed for this role.");
+  }
+  return admin;
 }
 
 /**
@@ -124,12 +141,15 @@ export async function logAdminAction(
   detail?: Record<string, unknown>
 ): Promise<void> {
   try {
+    // audit_log.entity_id is a uuid column. Some callers name a settings row by key ("balance",
+    // "home", "1"): that key goes into detail.entity_key instead, so the row is still written.
+    const isUuid = !!entityId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId);
     const { error } = await supabaseService.from("audit_log").insert({
       actor_id: actorId,
       action,
       entity_type: entityType ?? null,
-      entity_id: entityId ?? null,
-      detail: detail ?? null,
+      entity_id: isUuid ? entityId : null,
+      detail: entityId && !isUuid ? { ...(detail ?? {}), entity_key: entityId } : detail ?? null,
     });
     if (error) console.error("logAdminAction insert failed", error);
   } catch (err) {
