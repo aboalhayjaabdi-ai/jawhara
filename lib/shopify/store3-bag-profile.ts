@@ -2,40 +2,56 @@ import { supabaseService } from "@/lib/supabase/service-client";
 import { shopifyGraphQL } from "@/lib/shopify/client";
 import { store3Configured } from "@/lib/shopify/store3-price-sync";
 
-// Bags in the checkout store (store3) belong in the delivery profile with the longer delivery time
-// (a custom profile made in Shopify admin), not in Shopify's default profile. Products created by
-// the "Synka nya produkter till Shopify" button (store3-product-sync.ts) land in the default
-// profile, so this moves every bag's variants into the bag profile.
+// Bags in the checkout store (store3) get the longer delivery time through their weight. Shipping
+// in store3 is set up in Shopify admin under Markets → Sweden as two weight-based rates, both
+// "PostNord Hemleverans" and free: 0–2 kg with the shorter transit time (jewelry) and 2 kg and up
+// with the longer one (bags). So every bag variant must weigh at least 2 kg; this sets BAG_WEIGHT_KG
+// on those that don't. Products created by the "Synka nya produkter till Shopify" button
+// (store3-product-sync.ts) are created with weight 0, so new bags need this. It runs right after the
+// product sync, once an hour from the sync-orders cron and from a button on the Shopify-synk page.
 //
 // Bags = the site's collection "Väskor" (handle vaskor-och-tillbehor), the same collection the
-// site's own delivery times use (delivery_time_rules). The bag profile is not stored anywhere: it is
-// the custom (non-default) profile that most bags are already in, so renaming it in Shopify is fine.
-// Nothing else is changed: no other products, rates or zones.
+// site's own delivery times use (delivery_time_rules). Nothing else is changed: only the weight of
+// bag variants, never rates, zones or other products.
 
 if (typeof window !== "undefined") {
   throw new Error("lib/shopify/store3-bag-profile.ts must never be imported into client code");
 }
 
 const BAG_COLLECTION_HANDLE = "vaskor-och-tillbehor";
+/** The lower bound of store3's longer weight-based rate. */
+export const BAG_MIN_WEIGHT_KG = 2;
+/** The weight set on bags (the one the bags already in the longer rate have). */
+export const BAG_WEIGHT_KG = 5;
 
 const gql = <T = any>(query: string, variables?: Record<string, unknown>) => shopifyGraphQL<T>(query, variables ?? {}, "store3");
 
 export type BagProfileReport = {
   bags: number;
-  profile: { id: string; name: string } | null;
-  inProfile: number;
-  wrong: { title: string; profile: string; variantIds: string[] }[];
-  moved: number;
+  /** Bags whose every variant weighs at least BAG_MIN_WEIGHT_KG. */
+  ok: number;
+  wrong: { title: string; productId: string; weights: string; variantIds: string[] }[];
+  /** Variants whose weight was set to BAG_WEIGHT_KG. */
+  fixed: number;
+  /** Bags left for the next run because the time ran out. */
+  remaining: number;
   notInShopify: number;
   error?: string;
 };
 
-type VariantNode = { id: string; deliveryProfile: { id: string; name: string; default: boolean } | null };
+type VariantNode = { id: string; inventoryItem: { measurement: { weight: { value: number; unit: string } | null } } | null };
 
-/** Reads (and with apply: true, moves) bags that are not in the bag delivery profile. Never throws. */
-export async function syncBagDeliveryProfile(opts: { apply: boolean }): Promise<BagProfileReport> {
-  const report: BagProfileReport = { bags: 0, profile: null, inProfile: 0, wrong: [], moved: 0, notInShopify: 0 };
+const kg = (w: { value: number; unit: string } | null | undefined) => {
+  if (!w) return 0;
+  const f: Record<string, number> = { KILOGRAMS: 1, GRAMS: 0.001, POUNDS: 0.45359237, OUNCES: 0.028349523125 };
+  return w.value * (f[w.unit] ?? 1);
+};
+
+/** Reads (and with apply: true, fixes) bags that weigh too little for the longer delivery rate. Never throws. */
+export async function syncBagDeliveryProfile(opts: { apply: boolean; deadlineMs?: number }): Promise<BagProfileReport> {
+  const report: BagProfileReport = { bags: 0, ok: 0, wrong: [], fixed: 0, remaining: 0, notInShopify: 0 };
   if (!store3Configured()) return { ...report, error: "store3 är inte konfigurerad" };
+  const started = Date.now();
   try {
     const { data: coll, error: e1 } = await supabaseService.from("collections").select("id").eq("handle", BAG_COLLECTION_HANDLE).single();
     if (e1 || !coll) throw new Error(`Hittade inte kollektionen ${BAG_COLLECTION_HANDLE}`);
@@ -50,15 +66,14 @@ export async function syncBagDeliveryProfile(opts: { apply: boolean }): Promise<
       const p = Array.isArray(l.products) ? l.products[0] : l.products;
       if (p?.store3_shopify_product_id) ids.add(p.store3_shopify_product_id);
     }
-    const productIds = Array.from(ids);
+    const productIds = Array.from(ids).map((id) => (id.startsWith("gid://") ? id : `gid://shopify/Product/${id}`));
     report.bags = productIds.length;
     if (!productIds.length) return report;
 
-    // Each bag's variants and the profile each variant is in (25 products a call keeps the query cost low).
-    const products: { id: string; title: string; variants: VariantNode[] }[] = [];
+    // Each bag's variants and their weight (25 products a call keeps the query cost low).
     for (let i = 0; i < productIds.length; i += 25) {
       const res = await gql<{ nodes: Array<{ id: string; title: string; variants: { nodes: VariantNode[]; pageInfo: { hasNextPage: boolean } } } | null> }>(
-        `query($ids:[ID!]!){ nodes(ids:$ids){ ... on Product { id title variants(first:20){ nodes { id deliveryProfile { id name default } } pageInfo { hasNextPage } } } } }`,
+        `query($ids:[ID!]!){ nodes(ids:$ids){ ... on Product { id title variants(first:20){ nodes { id inventoryItem { measurement { weight { value unit } } } } pageInfo { hasNextPage } } } } }`,
         { ids: productIds.slice(i, i + 25) },
       );
       for (const n of res.nodes) {
@@ -67,46 +82,33 @@ export async function syncBagDeliveryProfile(opts: { apply: boolean }): Promise<
           continue;
         }
         if (n.variants.pageInfo.hasNextPage) throw new Error(`${n.title} har fler än 20 varianter`);
-        products.push({ id: n.id, title: n.title, variants: n.variants.nodes });
+        const light = n.variants.nodes.filter((v) => kg(v.inventoryItem?.measurement.weight) < BAG_MIN_WEIGHT_KG);
+        if (!light.length) {
+          report.ok++;
+          continue;
+        }
+        const weights = Array.from(new Set(light.map((v) => { const w = v.inventoryItem?.measurement.weight; return w ? `${w.value} ${w.unit === "KILOGRAMS" ? "kg" : w.unit}` : "ingen vikt"; })));
+        report.wrong.push({ title: n.title, productId: n.id, weights: weights.join(", "), variantIds: light.map((v) => v.id) });
       }
-    }
-
-    // The bag profile: the custom profile most bag variants are in.
-    const counts = new Map<string, { id: string; name: string; n: number }>();
-    for (const p of products) {
-      for (const v of p.variants) {
-        const d = v.deliveryProfile;
-        if (!d || d.default) continue;
-        const c = counts.get(d.id) ?? { id: d.id, name: d.name, n: 0 };
-        c.n++;
-        counts.set(d.id, c);
-      }
-    }
-    const best = Array.from(counts.values()).sort((a, b) => b.n - a.n)[0];
-    if (!best) throw new Error("Ingen väska ligger i en egen leveransprofil i Shopify, så det finns ingen väskprofil att flytta till.");
-    report.profile = { id: best.id, name: best.name };
-
-    for (const p of products) {
-      const off = p.variants.filter((v) => v.deliveryProfile?.id !== best.id);
-      if (!off.length) {
-        report.inProfile++;
-        continue;
-      }
-      const names = Array.from(new Set(off.map((v) => v.deliveryProfile?.name ?? "ingen profil")));
-      report.wrong.push({ title: p.title, profile: names.join(", "), variantIds: off.map((v) => v.id) });
     }
     if (!opts.apply || !report.wrong.length) return report;
 
-    // A variant is in exactly one profile: associating it with the bag profile takes it out of the other.
-    const variantIds = report.wrong.flatMap((w) => w.variantIds);
-    for (let i = 0; i < variantIds.length; i += 100) {
-      const chunk = variantIds.slice(i, i + 100);
+    // One call per product; what the deadline leaves is done on the next run.
+    const deadline = started + (opts.deadlineMs ?? 60_000);
+    for (const [idx, w] of report.wrong.entries()) {
+      if (Date.now() > deadline) {
+        report.remaining = report.wrong.length - idx;
+        break;
+      }
       const res = await gql(
-        `mutation($id:ID!,$profile:DeliveryProfileInput!){ deliveryProfileUpdate(id:$id, profile:$profile){ profile { id } userErrors { field message } } }`,
-        { id: best.id, profile: { variantsToAssociate: chunk } },
+        `mutation($productId:ID!,$variants:[ProductVariantsBulkInput!]!){ productVariantsBulkUpdate(productId:$productId, variants:$variants){ productVariants { id } userErrors { field message } } }`,
+        {
+          productId: w.productId,
+          variants: w.variantIds.map((id) => ({ id, inventoryItem: { measurement: { weight: { value: BAG_WEIGHT_KG, unit: "KILOGRAMS" } } } })),
+        },
       );
-      if (res.deliveryProfileUpdate.userErrors.length) throw new Error(`deliveryProfileUpdate: ${JSON.stringify(res.deliveryProfileUpdate.userErrors)}`);
-      report.moved += chunk.length;
+      if (res.productVariantsBulkUpdate.userErrors.length) throw new Error(`${w.title}: ${JSON.stringify(res.productVariantsBulkUpdate.userErrors)}`);
+      report.fixed += w.variantIds.length;
     }
     return report;
   } catch (e) {

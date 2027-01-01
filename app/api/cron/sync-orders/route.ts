@@ -95,14 +95,14 @@ export async function GET(req: NextRequest) {
   const prices = await syncPricesToStore3({ limit: 50 });
   if (prices.failed.length) await logIntegrationError("cron_sync", `store3 price sync: ${prices.failed[0].error}`, { failed: prices.failed.length, source });
 
-  // Bags in store3 that are not in the delivery profile with the longer delivery time are moved
-  // there (lib/shopify/store3-bag-profile.ts). Once an hour (the first run after the full hour),
+  // Bags in store3 that weigh less than the longer delivery rate's 2 kg get 5 kg
+  // (lib/shopify/store3-bag-profile.ts). Once an hour (the first run after the full hour),
   // not every five minutes: it reads every bag from Shopify. Never fails the sync.
-  let bagProfile: { moved: number; error?: string } | undefined;
+  let bagProfile: { fixed: number; remaining: number; error?: string } | undefined;
   if (new Date().getUTCMinutes() < 5) {
     const r = await syncBagDeliveryProfile({ apply: true });
-    bagProfile = { moved: r.moved, ...(r.error ? { error: r.error } : {}) };
-    if (r.error) await logIntegrationError("cron_sync", `store3 bag delivery profile: ${r.error}`, { source });
+    bagProfile = { fixed: r.fixed, remaining: r.remaining, ...(r.error ? { error: r.error } : {}) };
+    if (r.error) await logIntegrationError("cron_sync", `store3 bag weight: ${r.error}`, { source });
   }
 
   return NextResponse.json({ ...result, shipments, discounts, attributionPruned, prices: { pending: prices.pending, synced: prices.synced, failed: prices.failed.length }, bagProfile });

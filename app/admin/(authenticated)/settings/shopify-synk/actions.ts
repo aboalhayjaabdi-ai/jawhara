@@ -19,12 +19,12 @@ export async function applyStore3ProductSync() {
   let result: string;
   try {
     const r = await syncMissingProductsToStore3({ apply: true, limit: 500, deadlineMs: 270_000 });
-    // New bags land in Shopify's default delivery profile: move them to the bag profile right away.
+    // New bags are created with weight 0, which gives them jewelry's shorter delivery rate: fix it right away.
     const bags = r.created.length ? await syncBagDeliveryProfile({ apply: true }) : null;
     await logAdminAction(admin.adminId, "shopify.store3_product_sync", "product", undefined, {
       created: r.created.map((c) => ({ handle: c.handle, shopify_handle: c.shopifyHandle, shopify_product_id: c.productId })),
       failed: r.failed,
-      ...(bags ? { bag_profile: { profile: bags.profile?.name ?? null, moved: bags.moved, error: bags.error ?? null } } : {}),
+      ...(bags ? { bag_weight: { fixed: bags.fixed, remaining: bags.remaining, error: bags.error ?? null } } : {}),
     });
     result = `klart-${r.created.length}-${r.failed.length}-${r.remaining}`;
   } catch (e) {
@@ -43,12 +43,12 @@ export async function previewBagDeliveryProfile() {
 export async function applyBagDeliveryProfile() {
   const admin = await requireAdmin();
   if (requireFullAdmin(admin)) throw new Error("Inte tillåtet för den här rollen.");
-  const r = await syncBagDeliveryProfile({ apply: true });
-  await logAdminAction(admin.adminId, "shopify.store3_bag_profile", "product", undefined, {
-    profile: r.profile?.name ?? null,
-    moved: r.moved,
+  const r = await syncBagDeliveryProfile({ apply: true, deadlineMs: 240_000 });
+  await logAdminAction(admin.adminId, "shopify.store3_bag_weight", "product", undefined, {
+    fixed: r.fixed,
+    remaining: r.remaining,
     products: r.wrong.map((w) => w.title),
     error: r.error ?? null,
   });
-  redirect(`/admin/settings/shopify-synk?vaskor=${r.error ? "fel" : `klart-${r.moved}`}`);
+  redirect(`/admin/settings/shopify-synk?vaskor=${r.error ? "fel" : `klart-${r.fixed}`}`);
 }

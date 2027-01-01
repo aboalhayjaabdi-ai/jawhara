@@ -1,5 +1,6 @@
 import { requireAdmin, requireFullAdmin } from "@/lib/admin/auth";
 import { PageHeader, Banner } from "@/components/admin/ui";
+import { BAG_MIN_WEIGHT_KG, BAG_WEIGHT_KG } from "@/lib/shopify/store3-bag-profile";
 import { applyBagDeliveryProfile, applyStore3ProductSync, previewBagDeliveryProfile, previewStore3ProductSync } from "./actions";
 
 // Creates the site's new active products in store3 (no images, random handles, nothing that
@@ -77,26 +78,26 @@ export default async function Store3ProductSyncPage({ searchParams }: { searchPa
       )}
 
       <div className="adm-card adm-card-pad mb-4 text-[13px]">
-        <h2 className="mb-2 adm-card-title">Väskornas leveransprofil i Shopify</h2>
-        {bagsDone && <Banner tone="success" className="mb-3">{bagsDone} varianter flyttades till väskprofilen.</Banner>}
-        {sp.vaskor === "fel" && <Banner tone="critical" className="mb-3">Det gick inte att flytta väskorna. Se felet nedan.</Banner>}
+        <h2 className="mb-2 adm-card-title">Väskornas leveranstid i Shopify</h2>
+        {bagsDone && <Banner tone="success" className="mb-3">{bagsDone} varianter fick vikten {BAG_WEIGHT_KG} kg.</Banner>}
+        {sp.vaskor === "fel" && <Banner tone="critical" className="mb-3">Det gick inte att ändra väskornas vikt. Se felet nedan.</Banner>}
         {bags.error ? (
           <p className="text-red-700">Kunde inte läsa: {bags.error}</p>
         ) : (
           <>
             <p>
-              Alla väskor ska ligga i leveransprofilen med den längre leveranstiden
-              {bags.profile ? <> (<strong>{bags.profile.name}</strong>)</> : null}. {bags.inProfile} av {bags.bags - bags.notInShopify} väskor ligger där.
-              Nya väskor flyttas dit automatiskt när de synkas och varje timme.
+              Väskorna får den längre leveranstiden i kassan genom vikten: fraktsättet för {BAG_MIN_WEIGHT_KG} kg och uppåt
+              (Markets → Sverige i Shopify). {bags.ok} av {bags.bags - bags.notInShopify} väskor väger minst {BAG_MIN_WEIGHT_KG} kg.
+              Nya väskor får vikten {BAG_WEIGHT_KG} kg automatiskt när de synkas och varje timme.
             </p>
             {bags.wrong.length > 0 ? (
               <form action={applyBagDeliveryProfile} className="mt-3">
-                <p className="mb-2">{bags.wrong.length} väskor ligger i en annan profil:</p>
-                <ul className="mb-3 list-disc pl-5">{bags.wrong.map((w) => <li key={w.variantIds[0]}>{w.title} · {w.profile}</li>)}</ul>
-                <button type="submit" className="adm-btn-primary">Flytta väskorna till väskprofilen</button>
+                <p className="mb-2">{bags.wrong.length} väskor väger för lite:</p>
+                <ul className="mb-3 list-disc pl-5">{bags.wrong.map((w) => <li key={w.variantIds[0]}>{w.title} · {w.weights}</li>)}</ul>
+                <button type="submit" className="adm-btn-primary">Sätt {BAG_WEIGHT_KG} kg på väskorna</button>
               </form>
             ) : (
-              <p className="mt-2 text-green-700">Alla väskor ligger i rätt profil.</p>
+              <p className="mt-2 text-green-700">Alla väskor har rätt vikt.</p>
             )}
           </>
         )}
