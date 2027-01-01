@@ -421,7 +421,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (!jawharaRes || typeof jawharaRes.total !== "number" || (jawharaRes.errors?.length ?? 0) > 0) {
       return { ok: false, error: "Kunde inte bekräfta priset innan kassan. Försök igen." };
     }
-    if (shopifyData.discountCodeApplicable === false) {
+    // A code the cart itself left out (another promotion gives more, see lib/discounts.ts) is left
+    // out by Shopify too: that is expected, and the totals check below still has to agree.
+    if (shopifyData.discountCodeApplicable === false && jawharaRes.codeApplied !== false) {
       return { ok: false, error: "Rabattkoden gäller inte i Shopifys kassa just nu. Ta bort den eller försök igen senare." };
     }
     if (shopifyData.shopifyTotal == null || Math.abs(shopifyData.shopifyTotal - jawharaRes.total) > 1) {

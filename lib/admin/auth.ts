@@ -141,12 +141,15 @@ export async function logAdminAction(
   detail?: Record<string, unknown>
 ): Promise<void> {
   try {
+    // audit_log.entity_id is a uuid column. Some callers name a settings row by key ("balance",
+    // "home", "1"): that key goes into detail.entity_key instead, so the row is still written.
+    const isUuid = !!entityId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entityId);
     const { error } = await supabaseService.from("audit_log").insert({
       actor_id: actorId,
       action,
       entity_type: entityType ?? null,
-      entity_id: entityId ?? null,
-      detail: detail ?? null,
+      entity_id: isUuid ? entityId : null,
+      detail: entityId && !isUuid ? { ...(detail ?? {}), entity_key: entityId } : detail ?? null,
     });
     if (error) console.error("logAdminAction insert failed", error);
   } catch (err) {

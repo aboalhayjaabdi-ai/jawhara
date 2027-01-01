@@ -46,6 +46,10 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
   useEffect(() => {
     if (discountCode && !discountFromLink) setDiscountCode(null);
   }, [discountCode, discountFromLink, setDiscountCode]);
+  // A code the cart left out on purpose (another promotion gives more; the notice above says so) is
+  // reported by Shopify as not applicable too (lib/shopify/cart-sync.ts finalize): no second warning.
+  const visibleShopifyWarnings =
+    totals?.codeApplied === false ? shopifyWarnings.filter((w) => !w.startsWith("Rabattkoden gäller inte")) : shopifyWarnings;
   const linkCodeLine = discountCode && discountFromLink && totals?.codeDiscountId ? totals.appliedDiscounts.find((d) => d.discountId === totals.codeDiscountId) ?? null : null;
 
   // While the cart is open, the page behind it must not scroll -- only the cart's own list does.
@@ -307,9 +311,9 @@ export function CartDrawer({ giftBoxOffer }: { giftBoxOffer: GiftBoxOffer | null
             </div>
           )}
 
-          {items.length > 0 && shopifyWarnings.length > 0 && (
+          {items.length > 0 && visibleShopifyWarnings.length > 0 && (
             <div className="border border-line bg-[#f4f4f4] px-3 py-2.5 text-xs text-muted">
-              {shopifyWarnings.map((w, i) => (
+              {visibleShopifyWarnings.map((w, i) => (
                 <div key={i}>{w}</div>
               ))}
             </div>

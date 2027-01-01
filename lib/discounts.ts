@@ -112,6 +112,9 @@ export type CheckoutTotals = {
   // appliedDiscounts into "automatic promotions" vs "the code I just typed" without guessing
   // from title text, which isn't guaranteed to equal the code string in general.
   codeDiscountId: string | null;
+  // Whether that code is part of the discounts applied. False when it cannot be combined with an
+  // automatic promotion that gives more on this cart (Shopify then also leaves the code out).
+  codeApplied?: boolean | null;
   // variantId -> titles of active BXGY promotions this product/variant is eligible for (e.g.
   // "3 för 2"), independent of whether this cart currently earns a free unit from it. Display
   // only -- never used for pricing. See computeCheckoutTotals for how it's derived.
@@ -380,18 +383,74 @@ export async function computeCheckoutTotals(
 
   // Exclusivity: a discount whose own combinesWith is false on order/product stacking is exclusive --
   // if present, nothing else applies alongside it (mirrors Shopify's own "both sides must agree" rule,
-  // simplified since only one code can be entered at a time in this checkout).
-  const exclusive = eligible.find((d) => !d.combines_with_order || !d.combines_with_product);
-  const toApply = exclusive ? [exclusive] : eligible;
+  // simplified since only one code can be entered at a time in this checkout). When an exclusive
+  // discount competes with others, Shopify's checkout applies whichever side gives the customer the
+  // larger discount (e.g. "3 för 2" on three pieces of jewelry beats a 10 % code), so the cart does
+  // the same -- otherwise the two totals differ and the price check before the checkout stops the
+  // customer.
+  const applyWithExclusivity = (set: DiscountRow[]): { applied: DiscountRow[]; result: ReturnType<typeof applyDiscountSet> } => {
+    const ex = set.find((d) => !d.combines_with_order || !d.combines_with_product);
+    const all = applyDiscountSet(set, units, variantMap, subtotal);
+    if (!ex) return { applied: set, result: all };
+    const alone = { applied: [ex], result: applyDiscountSet([ex], units, variantMap, subtotal) };
+    const rest = set.filter((d) => d.id !== ex.id);
+    if (rest.length === 0) return alone;
+    const others = applyWithExclusivity(rest);
+    return others.result.discountTotal > alone.result.discountTotal ? others : alone;
+  };
+  const { applied: toApply, result: chosen } = applyWithExclusivity(eligible);
+  const { appliedDiscounts, promoProgress } = chosen;
 
   const discountNotices: string[] = [];
-  if (exclusive) {
-    for (const d of eligible) {
-      if (d.id === exclusive.id) continue;
-      discountNotices.push(`"${d.title}" kan inte kombineras med "${exclusive.title}" och har därför inte lagts till.`);
+  const appliedIds = new Set(toApply.map((d) => d.id));
+  // A promotion this cart would not earn anything from anyway (one bag and a code vs "3 för 2") needs
+  // no notice; an entered code always gets one.
+  const notApplied = eligible.filter(
+    (d) => !appliedIds.has(d.id) && (d.id === codeMatch?.id || applyDiscountSet([d], units, variantMap, subtotal).discountTotal > 0)
+  );
+  if (notApplied.length) {
+    // A code is named by the code itself: its admin title can hold internal notes (a customer's
+    // name, why the code was made) that the customer must not see.
+    const label = (d: DiscountRow) => `"${d.kind === "code" && d.code ? d.code.toUpperCase() : d.title}"`;
+    const winners = toApply.map(label).join(" och ");
+    for (const d of notApplied) {
+      discountNotices.push(
+        d.id === codeMatch?.id
+          ? `Rabattkoden ${label(d)} kan inte kombineras med ${winners}, som ger mer rabatt på den här varukorgen. ${winners} används i stället.`
+          : `${label(d)} kan inte kombineras med ${winners} och har därför inte lagts till.`
+      );
     }
   }
 
+  const discountTotal = Math.round(appliedDiscounts.reduce((sum, a) => sum + a.amountOff, 0) * 100) / 100;
+  const taxableAmount = Math.max(0, subtotal - discountTotal);
+  const vat = Math.round(taxableAmount * (vatRatePercent / 100) * 100) / 100;
+  const total = Math.round((taxableAmount + vat) * 100) / 100;
+
+  return {
+    lines,
+    subtotal,
+    appliedDiscounts,
+    discountTotal,
+    vat,
+    shipping: 0,
+    total,
+    errors,
+    discountNotices,
+    eligibleDiscountsByVariant,
+    promoProgress,
+    codeDiscountId: codeMatch?.id ?? null,
+    codeApplied: codeMatch ? appliedIds.has(codeMatch.id) : null,
+  };
+}
+
+/** Applies one set of discounts (already cleared for combining) to the cart's units. */
+function applyDiscountSet(
+  toApply: DiscountRow[],
+  units: Unit[],
+  variantMap: Map<string, EligibleVariant>,
+  subtotal: number
+): { appliedDiscounts: AppliedDiscountLine[]; promoProgress: PromoProgress[]; discountTotal: number } {
   const appliedDiscounts: AppliedDiscountLine[] = [];
   const promoProgress: PromoProgress[] = [];
 
@@ -438,24 +497,6 @@ export async function computeCheckoutTotals(
       }
     }
   }
-
   const discountTotal = Math.round(appliedDiscounts.reduce((sum, a) => sum + a.amountOff, 0) * 100) / 100;
-  const taxableAmount = Math.max(0, subtotal - discountTotal);
-  const vat = Math.round(taxableAmount * (vatRatePercent / 100) * 100) / 100;
-  const total = Math.round((taxableAmount + vat) * 100) / 100;
-
-  return {
-    lines,
-    subtotal,
-    appliedDiscounts,
-    discountTotal,
-    vat,
-    shipping: 0,
-    total,
-    errors,
-    discountNotices,
-    eligibleDiscountsByVariant,
-    promoProgress,
-    codeDiscountId: codeMatch?.id ?? null,
-  };
+  return { appliedDiscounts, promoProgress, discountTotal };
 }
