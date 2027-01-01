@@ -86,6 +86,10 @@ are synced; others are listed as skipped.
 handles are appended to `docs/shopify-handles.csv`. The temporary API route used for that run was
 removed.
 
+2027-01-01: 38 more new bags (Siv to Juliana) synced the same way, through a temporary API route that
+was removed right after; handles appended to `docs/shopify-handles.csv`. At that time no bag was in a
+custom delivery profile in store3 (all in the default profile), so the bag-profile step moved nothing.
+
 ## Bags' delivery profile (2026-12-31)
 
 Every bag (site collection "Väskor", handle `vaskor-och-tillbehor`) must be in store3's custom delivery profile with
