@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
+import { canRoleSeeOrderId } from "@/lib/admin/staff-orders";
 import { updateShopifyFulfillmentTracking, cancelShopifyFulfillment } from "@/lib/shopify/fulfillment-sync";
 import { registerFulfillmentsForTracking } from "@/lib/tracking/lookup";
 import { detectCarrierFromTrackingNumber } from "@/lib/tracking/detect-carrier";
@@ -24,6 +25,7 @@ export async function editFulfillmentTracking(
   input: { trackingNumber: string; trackingUrl?: string }
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
+  if (!(await canRoleSeeOrderId(admin.role, orderId))) return { ok: false, error: "Ordern hittades inte." };
 
   const { data: fulfillment } = await supabaseService
     .from("fulfillments")
@@ -68,6 +70,7 @@ export async function editFulfillmentTracking(
  */
 export async function cancelFulfillment(fulfillmentId: string, orderId: string): Promise<ActionResult> {
   const admin = await requireAdmin();
+  if (!(await canRoleSeeOrderId(admin.role, orderId))) return { ok: false, error: "Ordern hittades inte." };
 
   const { data: fulfillment } = await supabaseService
     .from("fulfillments")

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
+import { canRoleSeeOrderId } from "@/lib/admin/staff-orders";
 import { detectCarrierFromTrackingNumber } from "@/lib/tracking/detect-carrier";
 import { createShopifyFulfillment } from "@/lib/shopify/fulfillment-sync";
 import { beginShipment, completeShipment, markShopifyFailed, ShipmentInProgressError } from "@/lib/fulfillment/shipment-intents";
@@ -20,6 +21,7 @@ export async function createFulfillment(
   }
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
+  if (!(await canRoleSeeOrderId(admin.role, orderId))) return { ok: false, error: "Ordern hittades inte." };
   // Carrier is never entered by hand -- this store ships exclusively via 4PX/YunExpress,
   // distinguishable by their tracking-number prefix (see lib/tracking/detect-carrier.ts).
   const trackingCompany = input.trackingNumber ? detectCarrierFromTrackingNumber(input.trackingNumber) : null;

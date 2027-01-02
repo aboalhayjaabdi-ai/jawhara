@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { supabaseService } from "@/lib/supabase/service-client";
+import { requireAdmin } from "@/lib/admin/auth";
+import { canRoleSeeOrder } from "@/lib/admin/staff-orders";
 import { PrintButton } from "@/components/admin/print-button";
 
 export const dynamic = "force-dynamic";
@@ -10,13 +12,14 @@ function formatDate(iso: string) {
 
 export default async function PackingSlipPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const admin = await requireAdmin();
 
   const { data: order } = await supabaseService
     .from("orders")
-    .select("id, order_number, created_at, phone, email, shipping_address_id, customers(first_name, last_name)")
+    .select("id, order_number, created_at, phone, email, shipping_address_id, financial_status, cancelled_at, hidden_at, customers(first_name, last_name)")
     .eq("id", id)
     .maybeSingle();
-  if (!order) notFound();
+  if (!order || !canRoleSeeOrder(admin.role, order)) notFound();
 
   const [{ data: items }, { data: address }] = await Promise.all([
     supabaseService.from("order_items").select("title, sku, quantity").eq("order_id", order.id),

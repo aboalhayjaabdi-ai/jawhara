@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin, logAdminAction } from "@/lib/admin/auth";
 import { supabaseService } from "@/lib/supabase/service-client";
+import { canRoleSeeOrderId } from "@/lib/admin/staff-orders";
 import { createShopifyFulfillment } from "@/lib/shopify/fulfillment-sync";
 import { beginShipment, completeShipment, markShopifyFailed } from "@/lib/fulfillment/shipment-intents";
 
@@ -26,6 +27,10 @@ export async function bulkFulfillOrders(orderIds: string[]): Promise<BulkFulfill
   const skipped: string[] = [];
 
   for (const orderId of orderIds) {
+    if (!(await canRoleSeeOrderId(admin.role, orderId))) {
+      skipped.push(orderId);
+      continue;
+    }
     const { data: order } = await supabaseService.from("orders").select("id, order_number, email, cancelled_at, shopify_id").eq("id", orderId).maybeSingle();
     if (!order || order.cancelled_at) {
       skipped.push(orderId);

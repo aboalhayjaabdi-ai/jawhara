@@ -28,6 +28,7 @@ import { OrderEmailCard } from "@/components/admin/email/order-email-card";
 import { OrderProfitSection } from "@/components/admin/profit/order-profit-section";
 import { isRestrictedRole } from "@/lib/admin/permissions";
 import { supabaseService } from "@/lib/supabase/service-client";
+import { canRoleSeeOrder } from "@/lib/admin/staff-orders";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Order" };
@@ -69,7 +70,8 @@ export default async function AdminOrderDetailPage({ params, searchParams }: { p
     .eq("id", id)
     .maybeSingle();
 
-  if (!order) notFound();
+  // Freight staff only reach paid orders, also by direct link.
+  if (!order || !canRoleSeeOrder(admin.role, order)) notFound();
   const orderId = order.id;
 
   const [{ data: items }, { data: payments }, { data: fulfillments }, { data: refunds }, { data: shippingAddress }, { data: chinaTracking }] = await Promise.all([

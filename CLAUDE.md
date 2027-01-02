@@ -33,7 +33,7 @@ Startsidans vinst, admin → Kostnader och vinstkortet på ordersidan beskrivs i
 
 ## Personalens behörighet
 
-Alla roller utom `admin` (i dag `fulfillment_staff`) ser bara ordrar och produkter, **aldrig siffror**: inga summor, priser, betalningar, inköpspriser eller försäljning (ägaren 2026-12-29). Använd `isRestrictedRole()` i `lib/admin/permissions.ts`. `is_admin()` i databasen gäller bara `admin` (migration 0098), så personalens sidor läser via servern (`supabaseService`) och tar bort pengafält innan något visas.
+Alla roller utom `admin` (i dag `fulfillment_staff`) ser bara ordrar och produkter, **aldrig siffror**: inga summor, priser, betalningar, inköpspriser eller försäljning (ägaren 2026-12-29). Använd `isRestrictedRole()` i `lib/admin/permissions.ts`. `is_admin()` i databasen gäller bara `admin` (migration 0098), så personalens sidor läser via servern (`supabaseService`) och tar bort pengafält innan något visas. Personalen ser bara **betalda** ordrar (ej avbrutna, återbetalda eller dolda), även via direktlänk, följesedel och leveransåtgärder: `lib/admin/staff-orders.ts`.
 
 ## Vinstuttag
 

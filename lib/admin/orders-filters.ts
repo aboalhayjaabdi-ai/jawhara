@@ -59,7 +59,7 @@ export function parseOrdersListFilters(sp: SearchParams): OrdersListFilters {
  * real values seen in the data: our own action writes PARTIALLY_FULFILLED, Shopify-imported
  * orders carry IN_PROGRESS for the same real-world state. */
 /** financial_status values that count as a paid order (stored upper- or lowercase depending on source). */
-const PAID_STATUSES = ["PAID", "paid", "PARTIALLY_REFUNDED", "partially_refunded"];
+export const PAID_STATUSES = ["PAID", "paid", "PARTIALLY_REFUNDED", "partially_refunded"];
 
 const PARTIALLY_FULFILLED_VALUES = ["PARTIALLY_FULFILLED", "IN_PROGRESS"];
 
